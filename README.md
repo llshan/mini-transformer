@@ -1,0 +1,77 @@
+# mini-transformer：一周手写一个现代 Transformer
+
+每天 45 分钟，7 天，只用 PyTorch 的基础张量操作，从零写出一个现代的 decoder-only 语言模型（Llama / OLMo 2 这一路的结构）。
+
+## 每天的节奏
+
+| 时间 | 做什么 |
+|---|---|
+| 前 10 分钟 | 白板：画数据流，标张量形状，讲清楚为什么要这样设计。不碰键盘 |
+| 中间 25 分钟 | 手写当天的组件。不用 `nn.Linear`、`nn.Embedding`、`nn.Transformer` 等现成封装 |
+| 最后 10 分钟 | 跑 pytest，和 PyTorch 自带的实现对齐，误差在 1e-5 以内；再训练一次，更新下面的 loss 阶梯 |
+
+## 一周安排
+
+Day 1 已完成，Day 2–7 是草案。
+
+| 天 | 主题 | 手写 | 验收 |
+|---|---|---|---|
+| 1 | 全景：文字怎么变成下一个字 | 字符分词器、Embedding、LM Head、带温度的 softmax、生成循环 | 测试；训练成 Bigram |
+| 2 | 残差流与逐位置的 MLP | RMSNorm、SwiGLU、残差相加 | 前向和梯度与 `nn.RMSNorm` 一致 |
+| 3 | 因果自注意力（单头） | 缩放点积注意力、下三角 mask | 改动最后一个字，前面所有位置的输出不变 |
+| 4 | 多头、GQA、QK-Norm | 拆头与合头、KV 头共享、QK-Norm | 8 个 Q 头配 2 个 KV 头时形状正确；算清 KV 显存省了多少 |
+| 5 | 位置信息：RoPE | 频率表、旋转 | 内积只取决于相对位置 m − n |
+| 6 | 组装与训练 | Block（Pre-Norm、Post-Norm、OLMo 2 三种归一化放法）、堆叠多层、手写交叉熵 | 单个 batch 能把 loss 压到接近 0；正式训练后看 val loss 和生成的文本 |
+| 7 | 推理与可解释性 | KV Cache 增量解码；读取和干预残差流的 hook | 有无缓存的输出逐位一致，并比较速度；注入向量后看概率分布的变化 |
+| 加餐 | 对齐真模型 | 把 OLMo 2 1B 的权重装进自己写的模型 | logits 与 Hugging Face 的实现一致 |
+
+## loss 阶梯
+
+数据：Tiny Shakespeare，字符级，验证集取最后 10%。每天加完组件后训练一次，记录在这里。
+
+| 天 | 模型 | val loss |
+|---|---|---|
+| — | 均匀瞎猜（ln 65） | 4.174 |
+| 1 | Bigram，共享权重 | 3.06 |
+| 1 | Bigram，不共享权重 | 2.49 |
+| 2 | + RMSNorm + SwiGLU | |
+| 3 | + 因果注意力 | |
+| 5 | + RoPE | |
+| 6 | 多层完整模型 | |
+
+## 环境
+
+```bash
+cd ~/src/mini-transformer
+source .venv/bin/activate        # 已装好 torch、pytest、numpy、jupyterlab
+jupyter lab day1_codelab.ipynb   # codelab 方式
+# 或者用 .py 文件：
+pytest -v test_day1.py
+python train_day1.py
+```
+
+在 Colab 里用：打开 colab.research.google.com，选"文件 → 上传笔记本"，上传 `day1_codelab.ipynb`。语料会自动下载，不需要 GPU。
+
+在新机器上从头搭环境：
+
+```bash
+cd mini-transformer
+python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/jupyter lab day1_codelab.ipynb
+```
+
+需要 Python 3.10 到 3.12。`python3 --version` 显示更新的版本时，PyTorch 可能还没有对应的安装包，可以先用 `brew install python@3.12` 装一个 3.12。语料 `data/tinyshakespeare.txt` 已经包含在项目里。
+
+这台机器默认的 `python3` 是 3.15，没试过能不能装 PyTorch，所以用的是 3.12。这台 Mac 没有 CUDA。从 Day 6 开始模型变大以后，设备用 `"mps"`；之前的模型很小，直接用 CPU 更快。
+
+## 文件
+
+| 路径 | 内容 |
+|---|---|
+| `docs/dayN.md`、`docs/dayN.html` | 每天的教程：白板提纲、编码指引、验收、讨论 |
+| `dayN_codelab.ipynb` | 动手版 codelab：每一步填空，运行检查单元即时看到 ✅ / ❌，最后训练和做实验。本地或 Google Colab 都能用 |
+| `dayN_skeleton.py` | 当天要填的骨架 |
+| `test_dayN.py` | 验收测试。默认测骨架；加上 `IMPL=solutions.dayN_solution` 测参考答案 |
+| `train_dayN.py` | 当天的训练脚本 |
+| `solutions/` | 参考答案 |
+| `data/` | 语料 |
