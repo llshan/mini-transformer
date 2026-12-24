@@ -1,0 +1,37 @@
+# tools：生成教程的脚本
+
+这里的脚本只在改教程内容时用，上课不需要。都在仓库根目录运行。
+
+| 文件 | 作用 |
+|---|---|
+| `build_day1_codelab.py` | 生成 `day1_codelab.ipynb` |
+| `build_day2_codelab.py` | 生成 `day2_codelab.ipynb` |
+| `build_day2_html.py` | 生成 `docs/day2.html`：样式和脚本取自 `docs/day1.html`，正文是 `day2_body.html`，图（SVG）在脚本里画 |
+| `day2_body.html` | `docs/day2.html` 的正文。里面的 `{{...}}` 由 `build_day2_html.py` 填上 |
+| `day2_train_output.txt` | `train_day2.py` 用参考答案跑出来的输出，`docs/day2.html` 里的训练结果取自这里 |
+
+## 改 Day 2 的步骤
+
+1. 改 `docs/day2.md`，再把同样的改动写进 `tools/day2_body.html`；codelab 里有对应内容的，也改 `tools/build_day2_codelab.py`。
+2. 训练脚本的输出变了，就重新生成输出：
+
+   ```bash
+   python train_day2.py --impl solutions.day2_solution > tools/day2_train_output.txt
+   ```
+
+   再把新数字更新到 `docs/day2.md`。
+3. 重新生成：
+
+   ```bash
+   python tools/build_day2_html.py
+   python tools/build_day2_codelab.py --filled /tmp/day2_filled.ipynb
+   ```
+
+4. 验证：填好答案的 notebook 应该能从头跑完，没有 ❌；测试应该全部通过。
+
+   ```bash
+   jupyter nbconvert --to notebook --execute /tmp/day2_filled.ipynb --output /tmp/day2_run.ipynb
+   IMPL=solutions.day2_solution pytest -q test_day2.py
+   ```
+
+notebook 的 cell id 是固定的，重新生成时只有内容真正变了的地方才会出现在 git diff 里。

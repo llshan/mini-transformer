@@ -1,0 +1,663 @@
+<nav class="toc" aria-label="目录">
+  <div class="t">目录</div>
+  <a href="#prep">准备</a>
+  <a href="#board">一、白板</a>
+  <a class="sub" href="#overview">1.1 全景</a>
+  <a class="sub" href="#residual">1.2 残差流</a>
+  <a class="sub" href="#rmsnorm">1.3 RMSNorm</a>
+  <a class="sub" href="#swiglu">1.4 SwiGLU</a>
+  <a class="sub sub2" href="#gating">什么是门控</a>
+  <a class="sub" href="#placement">1.5 归一化放在哪儿</a>
+  <a class="sub" href="#quiz">1.6 快问快答</a>
+  <a href="#code">二、写代码</a>
+  <a href="#test">三、验收</a>
+  <a href="#train">四、训练与深度实验</a>
+  <a href="#wrap">五、收尾讨论</a>
+  <a href="#after">课后</a>
+</nav>
+
+<div class="wrap">
+
+<header>
+  <div class="kicker">MINI-TRANSFORMER · 一周手写现代 TRANSFORMER</div>
+  <h1>Day 2：残差流与逐位置的 MLP</h1>
+  <p class="lede">今天往 Day 1 留空的 <code>blocks</code> 里放进第一个真正的组件：RMSNorm 加 SwiGLU，用残差连起来。先说结果：loss 几乎不会降。今天要弄明白的，正是它为什么不降，以及为什么"残差 + 归一化"是以后叠几十层的前提。</p>
+  <div class="chips">
+    <span class="chip">45 分钟</span><span class="chip">纯 PyTorch 张量操作</span><span class="chip">D = 64，H = 176</span><span class="chip">接着 Day 1 的底盘</span>
+  </div>
+</header>
+
+<div class="timeline" role="list">
+  <a class="s1" href="#board" role="listitem"><b>0–12 分钟</b>白板</a>
+  <a class="s2" href="#code" role="listitem"><b>12–35 分钟</b>写代码：4 个 TODO</a>
+  <a class="s3" href="#test" role="listitem"><b>35–38</b>测试</a>
+  <a class="s4" href="#train" role="listitem"><b>38–45</b>训练、收尾</a>
+</div>
+<div class="timeline-caption">白板只讲正文，折叠起来的"课后读"课上跳过。训练脚本约 45 秒，可以边跑边讲。</div>
+
+<div class="goal">
+  <div style="font-weight:650;margin-bottom:4px">今天结束时</div>
+  <ul>
+    <li>说清楚一个 Transformer block 里四样东西各管什么：注意力在位置之间搬运信息，MLP 在每个位置内部加工，RMSNorm 把输入调到统一大小，残差把结果加回主干道。今天写后三样。</li>
+    <li>能在白板上画出残差流：每个 block 读它、算一个增量、再加回去，也就是 <span class="math">x ← x + F(<span class="up">Norm</span>(x))</span>。</li>
+    <li>亲手写出 4 个部件：不带偏置的线性层、RMSNorm、SwiGLU、Pre-Norm 残差块。前向和梯度都与 PyTorch 自带的实现一致。</li>
+    <li>训练后看到两件事：共享权重的模型从 Day 1 的 3.06 降到 <strong>2.49</strong>，Day 1 留下的问题解决了；但不管共享不共享，都突破不了 Bigram 的天花板 <strong>2.48</strong>。</li>
+    <li>用一个"拆零件"实验看清残差和归一化各自的作用：叠 8 层，去掉残差，loss 卡在 3.3；去掉 RMSNorm，10 次训练里有 4 次在前几步就变成 NaN。</li>
+  </ul>
+</div>
+
+<h2 id="prep">准备</h2>
+
+<p><strong>课前（可选，不占 45 分钟）</strong></p>
+<ul>
+  <li>3Blue1Brown 深度学习系列第 7 章《<a href="https://www.3blue1brown.com/lessons/mlp">How might LLMs store facts</a>》。讲的正是今天的 MLP：它在每个位置上做什么，为什么大模型的参数大部分在这里。</li>
+</ul>
+
+<pre><code>cd mini-transformer
+git pull                  <span class="c"># 拿到今天的文件</span>
+source .venv/bin/activate</code></pre>
+
+<table>
+  <tr><th>文件</th><th>用途</th></tr>
+  <tr><td><code>day2_skeleton.py</code></td><td>今天要填的 4 个 TODO</td></tr>
+  <tr><td><code>test_day2.py</code></td><td>验收测试</td></tr>
+  <tr><td><code>train_day2.py</code></td><td>训练和深度实验，现成的，不用写</td></tr>
+  <tr><td><code>solutions/day2_solution.py</code></td><td>参考答案，写完或卡住再看</td></tr>
+  <tr><td><code>day2_codelab.ipynb</code></td><td>同样的内容做成 codelab，二选一</td></tr>
+</table>
+
+<p>Day 1 的部件（分词器、Embedding、softmax、生成循环）直接从参考答案导入，今天的结果不受 Day 1 代码的影响。</p>
+
+<hr>
+
+<!-- ============================================================ -->
+<h2 id="board">一、白板 <span class="time">12 分钟</span></h2>
+
+<p class="cap">标着"课后读"的折叠段落课上跳过，留到课后自己看。</p>
+
+<h3 id="overview">1.1 全景：今天的零件装在哪儿 <span class="time">2 分钟</span></h3>
+
+<p>先看一个完整的现代 Transformer。Llama、OLMo 2 都是这个结构，区别只在层数和宽度：</p>
+
+<figure class="fig">{{ARCH_SVG}}</figure>
+
+<table>
+  <tr><th>零件</th><th>在网络里干什么</th><th>打个比方</th><th>去掉会怎样</th></tr>
+  <tr><td><strong>残差流</strong></td><td>贯穿所有层的主干道，形状一直是 <code>[B, T, D]</code>。每个子层的结果都加到它上面</td><td>所有人共用的一块黑板</td><td>层数一多就训不动（今天的实验：8 层卡在 3.3）</td></tr>
+  <tr><td><strong>RMSNorm</strong></td><td>每个子层动手之前，先把读到的向量调到统一的大小（RMS = 1）</td><td>调音量：不管原来多大声，先调到标准音量再处理</td><td>数值失控（今天的实验：10 次训练炸了 4 次）</td></tr>
+  <tr><td><strong>注意力</strong>（Day 3）</td><td>让每个位置去看前面的位置，把需要的信息搬过来</td><td>开会，互相交流</td><td>每个位置只看得到自己，模型就是 Bigram</td></tr>
+  <tr><td><strong>SwiGLU（MLP）</strong></td><td>每个位置各自加工手上的信息，算出要写回黑板的内容</td><td>散会以后各自消化、查资料</td><td>少了非词表参数的约 2/3，也少了存放知识的地方</td></tr>
+</table>
+
+<div class="note">
+  <div class="h">一个 block = 先开会，再各自消化</div>
+  注意力让位置之间交流，MLP 让每个位置消化交流来的东西。两个子层动手之前都先用 RMSNorm 调音量，算完都把结果加回残差流。
+</div>
+
+<p><strong>今天只写后半个 block。</strong>没有注意力，每个位置只看得到自己：</p>
+
+<figure class="fig">{{POS_SVG}}</figure>
+
+<p><strong>那今天的 MLP 能干什么？</strong>它把"当前是什么字"翻译成"下一个字可能是什么"。训练完会看到（<a href="#lens">第四部分</a>）：</p>
+<ul>
+  <li>在 'q' 这个位置，加 MLP 的增量之前，LM Head 从残差流里读出的是 'q' 自己（58%）。黑板上只写着"我是 q"。</li>
+  <li>加上增量以后，读出的是 'u'（99%）。MLP 把"我是 q"改写成了"下一个是 u"。</li>
+</ul>
+
+<h3 id="residual">1.2 残差流 <span class="time">2 分钟</span></h3>
+
+<p>把今天的模型画出来。block 里只有 MLP 子层，Day 3 起每个 block 前面再加一个注意力子层：</p>
+
+<div class="stream">
+  <div class="srow">
+    <div class="snode"><span class="math">x<sub>0</sub></span> = Embedding(idx) <span class="tag">残差流从这里开始</span></div>
+    <span class="shape">[B, T, D]</span>
+  </div>
+  <div class="sblk">
+    <span class="plus">+</span>
+    <div class="scard"><b>block 1</b>　读残差流 → RMSNorm → SwiGLU → 算出增量 <span class="math">F<sub>1</sub></span>，加回去</div>
+  </div>
+  <div class="srow">
+    <div class="snode"><span class="math">x<sub>1</sub> = x<sub>0</sub> + F<sub>1</sub>(<span class="up">Norm</span>(x<sub>0</sub>))</span></div>
+    <span class="shape">[B, T, D]</span>
+  </div>
+  <div class="sblk">
+    <span class="plus">+</span>
+    <div class="scard"><b>block 2</b>　同样的结构，参数不同</div>
+  </div>
+  <div class="srow">
+    <div class="snode"><span class="math">x<sub>2</sub> = x<sub>1</sub> + F<sub>2</sub>(<span class="up">Norm</span>(x<sub>1</sub>))</span>　……</div>
+    <span class="shape">[B, T, D]</span>
+  </div>
+  <div class="srow end">
+    <div class="snode">norm_f（最后一次 RMSNorm）→ LM Head → logits</div>
+    <span class="shape">[B, T, V]</span>
+  </div>
+</div>
+
+<div class="point">
+  <div class="h">残差流像一块所有层共用的黑板</div>
+  <ul>
+    <li>把每一层展开，最后的结果是 <span class="math">x<sub>L</sub> = x<sub>0</sub> + F<sub>1</sub> + F<sub>2</sub> + … + F<sub>L</sub></span>。</li>
+    <li>Embedding 先在黑板上写下初稿。之后每一层读一读黑板，再往上添一笔。</li>
+    <li>没有哪一层能擦掉别人写的东西，只能往上加。</li>
+    <li>每一层进出的形状都是 <code>[B, T, D]</code>，所以 block 可以随便叠多少层。</li>
+  </ul>
+</div>
+
+<div class="point">
+  <div class="h">为什么要"加回去"，而不是直接 x ← F(x)？</div>
+  <ul>
+    <li><strong>梯度有一条直通车。</strong><span class="math">∂x<sub>l+1</sub> / ∂x<sub>l</sub> = I + ∂F / ∂x<sub>l</sub></span>。不管 F 学成什么样，那个 <span class="math">I</span> 都会把梯度原封不动地传回前一层。叠 8 层、32 层，梯度都不会在半路消失。</li>
+    <li><strong>每层只需要学一个小修正。</strong>初始化时 F 的输出很小，整个网络接近"什么都不做"，从一个不坏的起点开始。</li>
+  </ul>
+</div>
+
+<h3 id="rmsnorm">1.3 RMSNorm <span class="time">2 分钟</span></h3>
+
+<div class="eq">
+  <span class="math"><span class="up">RMSNorm</span>(x)</span> <span>=</span>
+  <span class="frac math">
+    <span style="align-self:stretch;text-align:center">x</span>
+    <span>√<span style="text-decoration:overline"><span class="up">mean</span>(x<sup class="up">2</sup>) + ε</span></span>
+  </span>
+  <span class="math">⊙ g</span>
+</div>
+
+<ul>
+  <li>分母叫 RMS（root mean square，平方的平均再开根号），衡量向量整体有多大。</li>
+  <li><span class="math">ε</span> 是一个很小的数（比如 10<sup>−6</sup>），防止输入全是 0 时除以 0。</li>
+  <li><span class="math">g</span> 是可学习的参数，每一维一个，初始化为 1，让每一维自己决定放大多少。</li>
+</ul>
+
+<p><strong>手算</strong>（D = 2，g 取 1）：</p>
+<ol class="steps">
+  <li><code>x = [1, 7]</code>：平方的平均 = (1 + 49) / 2 = 25，RMS = 5，结果 <strong><code>[0.2, 1.4]</code></strong>。</li>
+  <li><code>x = [10, 70]</code>：平方的平均 = 2500，RMS = 50，结果还是 <strong><code>[0.2, 1.4]</code></strong>。只保留方向和各维之间的比例，丢掉整体大小。</li>
+</ol>
+
+<figure class="fig">{{VOL_SVG}}</figure>
+
+<p><strong>在网络里的作用：</strong>每个子层动手之前都先过一次 RMSNorm。残差流一层层往上加，越往后可能越大，但每个子层看到的输入大小始终一样。再乘上 <span class="math">g</span>，每一维按自己学到的倍数放大或缩小。</p>
+
+<div class="point">
+  <div class="h">为什么 MLP 前面非要有它？</div>
+  <p>今天的 SwiGLU 大约是输入的二次函数：输入放大 10 倍，输出放大约 100 倍。下面是实测（D = 64，H = 176，随机初始化）：</p>
+  <div class="scale">
+    <span>输入 RMS</span><span></span><span class="p">输出 RMS</span>
+    <span class="p">0.01</span><div class="bar" style="width:2%"></div><span class="p">3.5e-7</span>
+    <span class="p">0.1</span><div class="bar" style="width:22%"></div><span class="p">3.5e-5</span>
+    <span class="p">1</span><div class="bar" style="width:42%"></div><span class="p">3.5e-3</span>
+    <span class="p">10</span><div class="bar" style="width:63%"></div><span class="p">0.45</span>
+    <span class="p">100</span><div class="bar warnbar" style="width:84%"></div><span class="p">49</span>
+  </div>
+  <p class="cap">条的长度按对数刻度画：输入每大 10 倍，输出大约大 100 倍。</p>
+  <ul>
+    <li>输入太小，输出小得更快，梯度几乎为 0，学不动。</li>
+    <li>输入太大，输出大得更快，叠几层就溢出成 inf。</li>
+    <li>RMSNorm 把每个 MLP 的输入固定在 RMS = 1 附近，两头的问题都没了。</li>
+  </ul>
+</div>
+
+<details class="more">
+<summary>课后读：和 LayerNorm 的区别；为什么要先转成 float32</summary>
+<div class="point">
+  <div class="h">和 LayerNorm 的区别</div>
+  <p>LayerNorm 先减去均值，再除以标准差，最后还加一个偏置。RMSNorm 去掉了减均值和偏置，计算更省，效果差不多（Zhang &amp; Sennrich, 2019）。Llama 和 OLMo 2 都用 RMSNorm。</p>
+</div>
+
+<div class="note">
+  <div class="h">为什么要先转成 float32 再算？</div>
+  Day 1 讲过，fp16 能表示的最大数是 65,504。向量里只要有一个数是 300，它的平方 90,000 就已经溢出。所以先转成 float32 算完，再转回原来的类型。Llama 和 OLMo 2 的代码都是这么写的。
+</div>
+</details>
+
+<h3 id="swiglu">1.4 SwiGLU <span class="time">4 分钟</span></h3>
+
+<div class="point">
+  <div class="h">先说清楚 SwiGLU 和 MLP 的关系</div>
+  <p>MLP（Multi-Layer Perceptron，多层感知机）是 block 里那个子层的名字，也叫 FFN（Feed-Forward Network，前馈网络：信号只往前走，没有回路），套路是"线性层 → 非线性 → 线性层"。SwiGLU 是这个子层现在最常用的一种写法：</p>
+  <table>
+    <tr><th>年代</th><th>模型</th><th>MLP 子层怎么写</th><th class="num">矩阵数</th><th class="num">中间宽度 H</th></tr>
+    <tr><td>2017</td><td>原版 Transformer</td><td><span class="math">W<sub>2</sub> · <span class="up">ReLU</span>(W<sub>1</sub>x)</span></td><td class="num">2</td><td class="num">4D</td></tr>
+    <tr><td>2018–19</td><td>BERT、GPT-2</td><td><span class="math">W<sub>2</sub> · <span class="up">GELU</span>(W<sub>1</sub>x)</span></td><td class="num">2</td><td class="num">4D</td></tr>
+    <tr class="hl"><td>2022 起</td><td>PaLM、Llama、OLMo 2</td><td><span class="math"><span class="up">down</span>( <span class="up">SiLU</span>(<span class="up">gate</span>(x)) ⊙ <span class="up">up</span>(x) )</span></td><td class="num">3</td><td class="num">8D/3</td></tr>
+  </table>
+</div>
+
+<p>SwiGLU 的结构：</p>
+<figure class="fig">{{SWIGLU_SVG}}</figure>
+
+<p><strong>图里的字母：</strong></p>
+<table>
+  <tr><th>字母</th><th>含义</th><th class="num">今天的值</th></tr>
+  <tr><td>B</td><td>batch：一次喂几段文字（Day 1 讲过）</td><td class="num">32</td></tr>
+  <tr><td>T</td><td>每段有几个字符（Day 1 讲过）</td><td class="num">64</td></tr>
+  <tr><td>D</td><td>每个位置的向量有几维，也就是残差流的宽度（Day 1 讲过）</td><td class="num">64</td></tr>
+  <tr class="hl"><td>H</td><td>SwiGLU 中间层的宽度，代码里叫 <code>hidden_dim</code>（今天新出现）</td><td class="num">176</td></tr>
+</table>
+<ul>
+  <li>每个位置的向量先从 D 维拉宽到 H 维，在更宽的空间里加工，再压回 D 维。必须回到 D，因为结果要加回残差流。</li>
+  <li>中间层的每一维是一个"通道"，由 <code>gate_proj</code> 的一行、<code>up_proj</code> 的一行、<code>down_proj</code> 的一列组成。下面 Michael Jordan 的例子只用了 1 个通道，今天的模型每层有 176 个。</li>
+  <li>H 为什么取 176，见本节末尾的"课后读"。</li>
+</ul>
+
+<div class="twocol">
+  <div>
+    <p><strong>SiLU：</strong><span class="math"><span class="up">SiLU</span>(z) = z · σ(z)</span>，其中 <span class="math">σ</span> 是 sigmoid。</p>
+    <table>
+      <tr><th>z</th><th class="num">−2</th><th class="num">0</th><th class="num">2</th></tr>
+      <tr><td>SiLU(z)</td><td class="num">−0.24</td><td class="num">0</td><td class="num">1.76</td></tr>
+    </table>
+    <p>像 ReLU，但处处光滑，负数那一边留了一点点。</p>
+  </div>
+  <figure class="fig">{{SILU_SVG}}</figure>
+</div>
+
+<h4 id="gating">什么是门控</h4>
+
+<p><strong>像水龙头上的阀门。</strong>一路信号是"内容"（水），另一路信号是"门"（阀门），决定放多少内容过去：</p>
+<div class="eq"><span class="math"><span class="up">输出</span> = <span class="up">内容</span> ⊙ <span class="up">门</span></span></div>
+
+<p>最常见的门是 sigmoid，它把任何数压到 0 到 1 之间。内容 v = 3 时：</p>
+<table>
+  <tr><th class="num">门的输入 z</th><th class="num">σ(z)</th><th>阀门</th><th>输出 3 × σ(z)</th></tr>
+  <tr><td class="num">−5</td><td class="num">0.01</td><td>几乎关上</td><td><span class="ibar" style="width:1px"></span>0.02</td></tr>
+  <tr><td class="num">0</td><td class="num">0.50</td><td>半开</td><td><span class="ibar" style="width:60px"></span>1.50</td></tr>
+  <tr><td class="num">5</td><td class="num">0.99</td><td>几乎全开</td><td><span class="ibar" style="width:119px"></span>2.98</td></tr>
+</table>
+<p>关键在于：<strong>阀门开多大，是由输入本身算出来的。</strong>同一个通道，遇到这个输入就放行，遇到那个输入就挡住。</p>
+
+<details class="more">
+<summary>课后读：激活函数也是一种门；GLU 和 SwiGLU 的来历</summary>
+<div class="point">
+  <div class="h">激活函数其实也是一种门，只不过是"自己给自己开门"</div>
+  <table>
+    <tr><th>写法</th><th>公式</th><th>谁决定开多大</th><th>谁是内容</th></tr>
+    <tr><td>ReLU</td><td><span class="math">z × [z &gt; 0]</span></td><td>z 自己（只有开、关两档）</td><td>z</td></tr>
+    <tr><td>SiLU</td><td><span class="math">z × σ(z)</span></td><td>z 自己（可以半开）</td><td>z</td></tr>
+    <tr><td>GLU（2017）</td><td><span class="math"><span class="up">up</span>(x) ⊙ σ(<span class="up">gate</span>(x))</span></td><td>另一路投影 gate</td><td>另一路投影 up</td></tr>
+    <tr class="hl"><td>SwiGLU</td><td><span class="math"><span class="up">up</span>(x) ⊙ <span class="up">SiLU</span>(<span class="up">gate</span>(x))</span></td><td>另一路投影 gate</td><td>另一路投影 up</td></tr>
+  </table>
+  <ul>
+    <li>普通 MLP 里，同一个数既决定开不开，又是被放过去的内容。</li>
+    <li>GLU（Gated Linear Unit，门控线性单元）把这两件事拆给两路投影：gate 决定开多大，up 提供内容。</li>
+    <li>SwiGLU 的门用 SiLU（又叫 Swish，这就是 "Swi" 的来历）。它不像 sigmoid 那样限制在 0 到 1 之间：gate 为负时接近 0，相当于关上；gate 为正时不只是放行，还会按比例放大。</li>
+    <li>门控不是 Transformer 发明的。1997 年提出的 LSTM 就用门来决定记住什么、忘掉什么。</li>
+  </ul>
+  <p>小例子：gate = <code>[2, −2]</code>，up = <code>[3, 3]</code>。SiLU(gate) = <code>[1.76, −0.24]</code>，乘上 up 得到 <code>[5.28, −0.72]</code>。第一个通道几乎全开，第二个几乎关上。</p>
+</div>
+</details>
+
+<h4 id="and">例子：门控能表达"并且"</h4>
+
+<p>3Blue1Brown 第 7 章用过这个例子："Michael Jordan plays the sport of ___"。</p>
+<ul>
+  <li>注意力已经把 "Michael" 的信息搬到了 "Jordan" 这个位置。</li>
+  <li>现在这个位置的 MLP 要做的是：<strong>名是 Michael，并且姓是 Jordan → 往残差流里写"篮球"</strong>。</li>
+  <li>Michael Phelps（游泳运动员）和单独一个 Jordan（约旦）都不该写。</li>
+</ul>
+<p>把这个位置的残差流简化成 3 维：x = [名是 Michael, 姓是 Jordan, 和篮球有关]。SwiGLU 中间层的一个通道这样设：</p>
+
+<figure class="fig">{{MJ_SVG}}</figure>
+
+<table>
+  <tr><th>输入</th><th>x</th><th>门 SiLU(gate)</th><th class="num">内容 up</th><th class="num">h = 门 × 内容</th><th>加回残差流以后</th></tr>
+  <tr class="hl"><td>Michael Jordan</td><td><code>[1, 1, 0]</code></td><td>SiLU(4) = 3.93</td><td class="num">1</td><td class="num">3.93</td><td><code>[1, 1, 3.93]</code> 多了"篮球"</td></tr>
+  <tr><td>Michael Phelps</td><td><code>[1, 0, 0]</code></td><td>3.93</td><td class="num">0</td><td class="num">0</td><td>不变</td></tr>
+  <tr><td>Jordan（约旦）</td><td><code>[0, 1, 0]</code></td><td>SiLU(0) = 0</td><td class="num">1</td><td class="num">0</td><td>不变</td></tr>
+</table>
+<p>两个条件各占一路，相乘以后只有都满足才不是 0，这就是"并且"。</p>
+<ul>
+  <li><strong>把门拿掉会怎样？</strong>把 up 那一路换成常数 1，h = SiLU(4x<sub>1</sub>)。Michael Phelps 也得到 3.93，所有叫 Michael 的人都会被写上"篮球"。这就退回了普通 MLP。</li>
+  <li>真模型里不会有这么干净的"Michael Jordan 通道"，一个事实通常分散在很多通道上。这里是为了能手算做的简化。</li>
+</ul>
+<div class="note">
+  <div class="h">一句话</div>
+  SwiGLU = 普通 MLP（gate 那一路）再乘上另一路内容（up）。
+</div>
+
+<details class="more">
+<summary>课后读：普通 MLP 能不能表达"并且"；H 为什么是 8D/3；门控为什么效果更好</summary>
+<p><strong>普通 MLP 能不能表达"并且"？</strong>只有一路时，比如 SiLU(4x<sub>1</sub> + 4x<sub>2</sub>)，三个输入分别得到 8.00、3.93、3.93，只满足一个条件也有一半的强度。GPT-2 的 MLP 带偏置，可以用偏置当门槛：ReLU(x<sub>1</sub> + x<sub>2</sub> − 1) 得到 1、0、0。Llama 和 OLMo 2 的线性层没有偏置，门控的乘法正好能做这件事。</p>
+
+<div class="point">
+  <div class="h">中间层宽度 H 为什么是 8D/3？</div>
+  <ul>
+    <li>GPT-2 的 MLP 只有两个矩阵，H = 4D，参数量 2 × D × 4D = 8D²。</li>
+    <li>SwiGLU 有三个矩阵，参数量 3 × D × H。令它也等于 8D²，得 H = 8D/3。</li>
+  </ul>
+  <table>
+    <tr><th class="num">D</th><th class="num">8D/3</th><th>取整</th><th class="num">H</th><th>例子</th></tr>
+    <tr><td class="num">64</td><td class="num">170.7</td><td>向上取到 16 的倍数</td><td class="num"><strong>176</strong></td><td>今天的模型</td></tr>
+    <tr><td class="num">4,096</td><td class="num">10,922.7</td><td>向上取到 256 的倍数</td><td class="num"><strong>11,008</strong></td><td>Llama 2 7B、OLMo 2 7B</td></tr>
+  </table>
+  <p>大模型的参数大部分在 MLP 里。OLMo 2 7B 每层 MLP 有 3 × 4096 × 11008 ≈ 1.35 亿个参数，32 层共约 43 亿，占全部 73 亿的六成左右。</p>
+</div>
+
+<div class="note">
+  <div class="h">门控为什么效果更好？</div>
+  提出 SwiGLU 的论文（Shazeer, 2020）结尾写道：<em>"We offer no explanation as to why these architectures seem to work; we attribute their success, as all else, to divine benevolence."</em> 作者自己也说不清，只知道实验效果好。
+</div>
+</details>
+
+<h3 id="placement">1.5 归一化放在哪儿 <span class="time">课后读，Day 6 再细比</span></h3>
+
+<details class="more">
+<summary>展开：三种放法的对比</summary>
+<table>
+  <tr><th>放法</th><th>一层怎么算</th><th>谁在用</th></tr>
+  <tr><td>Post-Norm</td><td><span class="math">x ← <span class="up">Norm</span>(x + F(x))</span></td><td>2017 年原版 Transformer、BERT</td></tr>
+  <tr class="hl"><td>Pre-Norm</td><td><span class="math">x ← x + F(<span class="up">Norm</span>(x))</span></td><td>GPT-2、Llama；今天的写法</td></tr>
+  <tr><td>OLMo 2</td><td><span class="math">x ← x + <span class="up">Norm</span>(F(x))</span></td><td>OLMo 2</td></tr>
+</table>
+<ul>
+  <li><strong>Pre-Norm：</strong>残差流本身从来不被归一化，所以出口前要补一次，就是 <code>norm_f</code>。</li>
+  <li><strong>Post-Norm：</strong>每一层都把残差流整个归一化一遍，梯度的直通车被打断。层数一多就难训，学习率要很小心地从小慢慢加大（warmup）。</li>
+  <li><strong>OLMo 2：</strong>把归一化挪到增量上，先把 F 的输出归一化，再加回去。残差流仍然是直通的，每层加进去的量也被控制住了。OLMo 2 的论文说这让训练更稳定。</li>
+</ul>
+</details>
+
+<h3 id="quiz">1.6 快问快答 <span class="time">2 分钟，挑 2–3 道问</span></h3>
+
+<ol class="quiz">
+  <li>一个 block 里，注意力和 MLP 怎么分工？RMSNorm 和残差又各管什么？</li>
+  <li>今天共享权重的模型，参数是 Day 1 的 9 倍，为什么 loss 还是降不到 2.48 以下？</li>
+  <li>RMSNorm([10, 70]) 和 RMSNorm([1, 7]) 是什么关系？</li>
+  <li><span class="math">x<sub>l+1</sub> = x<sub>l</sub> + F(x<sub>l</sub>)</span> 对 <span class="math">x<sub>l</sub></span> 求导是什么？去掉 "<span class="math">x<sub>l</sub> +</span>" 之后呢？</li>
+  <li>D = 4096 时，SwiGLU 的 H 取多少？一层 MLP 有多少参数？</li>
+  <li>SwiGLU 和普通 MLP 差在哪里？把 up 那一路换成常数 1 会变成什么？</li>
+</ol>
+
+<details>
+  <summary>答案</summary>
+  <ol>
+    <li>注意力在位置之间搬运信息，MLP 在每个位置内部加工。RMSNorm 在两个子层动手之前把输入调到统一大小，残差把它们算出的增量加回主干道。</li>
+    <li>MLP 是逐位置的，第 t 位只看得到第 t 个字符，所以模型仍然是 Bigram。2.48 是直接数"a 后面接 b"出现的次数算出来的，是只看当前字符时最好的预测。参数再多也越不过它。</li>
+    <li>一样（忽略 ε）。RMSNorm 只保留方向和比例，整体放大多少倍都会被除掉。</li>
+    <li>有残差时是 <span class="math">I + ∂F/∂x<sub>l</sub></span>。去掉之后只剩 <span class="math">∂F/∂x<sub>l</sub></span>，8 层就是 8 个矩阵连乘，很容易整体变得极小或极大。</li>
+    <li>8 × 4096 / 3 ≈ 10,923，取到 256 的倍数是 11,008。一层 MLP 有 3 × 4096 × 11,008 ≈ 1.35 亿个参数。</li>
+    <li>SwiGLU 多了一路门控：gate 决定开多大，up 提供内容，两者相乘，所以能表达"并且"。把 up 换成常数 1，就退回只有一路的普通 MLP：down(SiLU(gate(x)))。</li>
+  </ol>
+</details>
+
+<hr>
+
+<!-- ============================================================ -->
+<h2 id="code">二、写代码 <span class="time">23 分钟</span></h2>
+
+<p>打开 <code>day2_skeleton.py</code>，把 4 个 TODO 填完。</p>
+
+<div class="warn">
+  <div class="h">规则</div>
+  <ul style="margin:0">
+    <li>不能用 <code>nn.Linear</code> / <code>F.linear</code>、<code>nn.RMSNorm</code> / <code>F.rms_norm</code> / <code>nn.LayerNorm</code>、<code>F.silu</code> / <code>nn.SiLU</code>。</li>
+    <li>只用 <code>nn.Parameter</code>、<code>@</code>、<code>pow</code>、<code>mean</code>、<code>torch.rsqrt</code>、<code>torch.sigmoid</code>、<code>.float()</code>、<code>.to()</code> 这些基础操作。</li>
+    <li>每写完一个 TODO，删掉那一行 <code>raise NotImplementedError</code>。</li>
+    <li>测试会检查源码，用了上面这些现成的实现会报错。</li>
+  </ul>
+</div>
+
+<p>建议节奏：TODO 1 用 3 分钟，TODO 2 用 7 分钟，TODO 3 用 6 分钟，TODO 4 用 7 分钟。</p>
+
+<div class="todo">
+  <h3>TODO 1：<code>ManualLinear</code> <span class="time">3 分钟</span></h3>
+  <ul>
+    <li><strong>做什么：</strong>
+      <ul>
+        <li><code>__init__</code> 里创建 <code>self.weight</code>，形状 <code>[out_features, in_features]</code>，和 Day 1 一样用标准正态分布乘 0.02，再包成 <code>nn.Parameter</code>。</li>
+        <li><code>forward</code> 里返回 <code>x @ self.weight.T</code>。</li>
+      </ul>
+    </li>
+    <li><strong>为什么形状是 <code>[out, in]</code>：</strong>和 <code>nn.Linear</code>、Hugging Face 的权重文件一致。加餐时可以直接把 OLMo 2 的权重装进来。</li>
+    <li><strong>为什么没有偏置：</strong>Llama、OLMo 2 这一代模型去掉了线性层的偏置，省参数，效果没有变差。</li>
+  </ul>
+</div>
+
+<div class="todo">
+  <h3>TODO 2：<code>RMSNorm</code> <span class="time">7 分钟</span></h3>
+  <ul>
+    <li><strong><code>__init__</code>：</strong><code>self.weight = nn.Parameter(torch.ones(d_model))</code>。</li>
+    <li><strong><code>forward</code> 四步：</strong>
+      <ol>
+        <li><code>x32 = x.float()</code>。</li>
+        <li><code>x32.pow(2).mean(dim=-1, keepdim=True)</code>，加上 <code>self.eps</code>，用 <code>torch.rsqrt</code> 求 1/√。</li>
+        <li><code>x32</code> 乘以这个系数，再乘 <code>self.weight</code>。</li>
+        <li><code>.to(x.dtype)</code> 转回输入的类型。</li>
+      </ol>
+    </li>
+    <li><strong>坑 1：</strong>用 <code>sum</code> 代替 <code>mean</code>。结果会整体小 √D 倍，测试会报前向不一致。</li>
+    <li><strong>坑 2：</strong>忘了 <code>keepdim=True</code>。形状 <code>[B, T]</code> 和 <code>[B, T, D]</code> 对不上，广播出错。</li>
+    <li><strong>坑 3：</strong>跳过第 1 步。平时看不出来，但测试会喂一个 fp16 的 300，你的输出会变成全 0。</li>
+  </ul>
+</div>
+
+<div class="todo">
+  <h3>TODO 3：<code>silu</code> 和 <code>SwiGLU</code> <span class="time">6 分钟</span></h3>
+  <ul>
+    <li><strong><code>silu</code>：</strong>一行，<code>x * torch.sigmoid(x)</code>。</li>
+    <li><strong><code>__init__</code>：</strong>三个 <code>ManualLinear</code>，名字必须是 <code>gate_proj</code>、<code>up_proj</code>、<code>down_proj</code>，和 Hugging Face 一致：
+      <ul>
+        <li><code>gate_proj</code>：D → H</li>
+        <li><code>up_proj</code>：D → H</li>
+        <li><code>down_proj</code>：H → D</li>
+      </ul>
+    </li>
+    <li><strong><code>forward</code>：</strong><code>self.down_proj(silu(self.gate_proj(x)) * self.up_proj(x))</code>。</li>
+  </ul>
+  <div class="warn">
+    <div class="h">常见错误</div>
+    SiLU 套在 up 那一路上，或者两路都套了。形状都对，结果却不对，测试会和参考实现比出来。
+  </div>
+</div>
+
+<div class="todo">
+  <h3>TODO 4：<code>MLPBlock.forward</code> 和 <code>MinimalLM.forward</code> <span class="time">7 分钟</span></h3>
+  <p><strong>MLPBlock：</strong>一行，<code>return x + self.mlp(self.norm(x))</code>。</p>
+  <div class="warn">
+    <div class="h">常见错误：写成两行</div>
+<pre><code>x = self.norm(x)
+return x + self.mlp(x)</code></pre>
+    这样加回去的是归一化<strong>以后</strong>的 x，残差流每过一层就被归一化一次，等于偷偷变成了 Post-Norm 的一种变形。测试会把 MLP 的输出置零，检查 block 是否原样输出原来的 x。
+  </div>
+  <p><strong>MinimalLM.forward：</strong>和 Day 1 一样，只在投影之前多一步 <code>x = self.norm_f(x)</code>。<code>generate</code> 直接继承 Day 1 的，不用改。</p>
+</div>
+
+<hr>
+
+<!-- ============================================================ -->
+<h2 id="test">三、验收 <span class="time">3 分钟</span></h2>
+
+<pre><code>pytest -v test_day2.py</code></pre>
+
+<table>
+  <tr><th>测试</th><th>检查什么</th></tr>
+  <tr><td><code>test_linear_matches_pytorch</code></td><td>TODO 1：形状是 <code>[out, in]</code>；前向和梯度都与 <code>nn.Linear(bias=False)</code> 一致</td></tr>
+  <tr><td><code>test_rmsnorm_matches_pytorch</code></td><td>TODO 2：前向、对输入的梯度、对 weight 的梯度，都与 <code>nn.RMSNorm</code> 一致</td></tr>
+  <tr><td><code>test_rmsnorm_scale_invariance_and_fp16</code></td><td>TODO 2：白板上的 [1, 7] → [0.2, 1.4]；放大 10 倍结果不变；fp16 的 300 不溢出</td></tr>
+  <tr><td><code>test_silu_matches_pytorch</code></td><td>TODO 3：与 <code>F.silu</code> 一致；白板上的 −0.24、0、1.76</td></tr>
+  <tr><td><code>test_swiglu_matches_reference</code></td><td>TODO 3：三个线性层的名字和形状；参数量 3DH；前向与参考实现一致</td></tr>
+  <tr><td><code>test_mlp_block_residual_and_positionwise</code></td><td>TODO 4：MLP 输出为 0 时原样通过；改一个位置，其他位置不变</td></tr>
+  <tr><td><code>test_model_uses_blocks_and_final_norm</code></td><td>TODO 4：参数量、经过 blocks、用了 norm_f、共享与不共享、generate</td></tr>
+  <tr><td><code>test_no_forbidden_apis</code></td><td>规则：源码里没有用 <code>nn.Linear</code>、<code>F.silu</code> 这些现成的实现</td></tr>
+</table>
+
+<p>8 个全部通过后继续。</p>
+
+<hr>
+
+<!-- ============================================================ -->
+<h2 id="train">四、训练与深度实验 <span class="time">5 分钟</span></h2>
+
+<div class="note">
+  <div class="h">停一下，先猜</div>
+  跑之前先猜两件事，写下来再对答案：
+  <ol style="margin:6px 0 0">
+    <li>共享权重的模型能从 Day 1 的 3.06 降到多少？能不能降到天花板 2.48 以下？</li>
+    <li>叠 8 层时，去掉残差和去掉 RMSNorm，哪个更糟？</li>
+  </ol>
+</div>
+
+<pre><code>python train_day2.py</code></pre>
+
+<p>CPU 上约 45 秒，可以边跑边讲。下面是参考答案在一台 Mac 上的实际输出。换一台机器，loss 的第三位小数可能不一样，(c) 里炸的次数也可能差一两次，这不说明代码写错了。</p>
+
+<h3>0. 门控的小例子</h3>
+<pre class="out"><code>{{OUT_MJ}}</code></pre>
+<p>用你写的 SwiGLU 跑 1.4 节的 Michael Jordan 例子，结果应该和手算的一样：3.93、0、0。</p>
+
+<h3>1. Bigram 的天花板</h3>
+<pre class="out"><code>{{OUT_FLOOR}}</code></pre>
+<ul>
+  <li>脚本数了一遍训练集里每一对"a 后面接 b"出现了多少次，换成概率，再到验证集上算 loss。</li>
+  <li>这是只看当前字符时能做到的最好成绩。今天的模型再大，也还是只看当前字符。</li>
+</ul>
+
+<h3>2. 主实验：加一个 MLPBlock</h3>
+<pre class="out"><code>{{OUT_MAIN}}</code></pre>
+
+
+<div class="ladder">
+  <div class="lrow"><span>Day 1 共享</span><div class="lbar bad" style="width:{{W_D1}}%"></div><span class="p">{{V_D1}}</span></div>
+  <div class="lrow"><span>Day 2 共享</span><div class="lbar" style="width:{{W_D2T}}%"></div><span class="p">{{V_D2T}}</span></div>
+  <div class="lrow"><span>Day 2 不共享</span><div class="lbar" style="width:{{W_D2U}}%"></div><span class="p">{{V_D2U}}</span></div>
+  <div class="lrow ceil"><span>Bigram 天花板</span><div class="lbar floor" style="width:{{W_FLOOR}}%"></div><span class="p">{{V_FLOOR}}</span></div>
+</div>
+<p class="cap">val loss，越短越好。横轴从 2.4 开始画，差距看得更清楚。</p>
+
+<ul>
+  <li><strong>表里是验证集 loss</strong>，每 500 步估一次，可以直接和天花板比。Day 2 的两个模型最低到 2.488，始终没有低于 2.482。</li>
+  <li><strong>共享权重的模型从 3.06 降到 2.49。</strong>Day 1 说过，共享权重的毛病是打分左右对称，"h 后面接 h" 的得分天然偏大。现在中间多了一个 block，最后一位的向量 <span class="math">h<sub>t</sub></span> 不再等于输入向量 <span class="math">e<sub>x<sub>t</sub></sub></span>，对称被打破，'h' 后面终于是 'e' 了。</li>
+  <li><strong>不共享的模型没有变好</strong>：2.491，和 Day 1 一模一样，两个都贴着天花板 2.48。</li>
+  <li><strong>block 做了什么：</strong>下面的图把同一个位置的残差流读了两次。
+    <ul>
+      <li>加之前，残差流里只有 Embedding 写的初稿。共享权重时，初稿和自己的点积最大，所以读出来是"我自己"：'q' 读出 'q'，'h' 读出 'h'。</li>
+      <li>MLP 读了初稿，算出一个增量加上去，把"我是 q"改成了"下一个是 u"（99%）。这就是 MLP 在今天这个模型里的全部工作：每个位置各自把"当前是什么字"翻译成"下一个字可能是什么"。</li>
+      <li>这种在中间直接用 LM Head 读残差流的方法叫 logit lens。Day 7 读取残差流时还会用到。</li>
+    </ul>
+  </li>
+</ul>
+
+<div class="lens" id="lens">
+  <div class="lcard">
+    <div class="lh">'q' 这个位置</div>
+    <div class="lsub">加增量之前：黑板上只有"我是 q"</div>
+    <div class="bars">
+      <span>q</span><div class="bar before" style="width:58%"></div><span class="p">58%</span>
+      <span>&amp;</span><div class="bar before" style="width:24%"></div><span class="p">24%</span>
+      <span>$</span><div class="bar before" style="width:8%"></div><span class="p">8%</span>
+    </div>
+    <div class="lsub">加增量之后：MLP 改写成"下一个是 u"</div>
+    <div class="bars">
+      <span><b>u</b></span><div class="bar" style="width:99%"></div><span class="p"><b>99%</b></span>
+      <span>o</span><div class="bar" style="width:0.5%"></div><span class="p">0%</span>
+      <span>r</span><div class="bar" style="width:0.5%"></div><span class="p">0%</span>
+    </div>
+  </div>
+  <div class="lcard">
+    <div class="lh">'h' 这个位置</div>
+    <div class="lsub">加增量之前：黑板上只有"我是 h"</div>
+    <div class="bars">
+      <span>h</span><div class="bar before" style="width:100%"></div><span class="p">100%</span>
+      <span>w</span><div class="bar before" style="width:0.5%"></div><span class="p">0%</span>
+      <span>H</span><div class="bar before" style="width:0.5%"></div><span class="p">0%</span>
+    </div>
+    <div class="lsub">加增量之后：下一个多半是元音</div>
+    <div class="bars">
+      <span><b>e</b></span><div class="bar" style="width:36%"></div><span class="p"><b>36%</b></span>
+      <span>a</span><div class="bar" style="width:17%"></div><span class="p">17%</span>
+      <span>i</span><div class="bar" style="width:14%"></div><span class="p">14%</span>
+    </div>
+  </div>
+</div>
+<p class="cap">同一个位置的残差流读两次：一次在 MLP 加增量之前，一次在之后。都用 norm_f 和 LM Head 来读，只列前 3 名。</p>
+
+<h3>3. 深度实验：叠 8 层，拆掉零件</h3>
+
+<p><strong>(a) 训练前</strong>，信号能不能传到最后一层，梯度能不能传回第一层：</p>
+
+<table>
+  <tr><th>做法</th><th class="num" style="white-space:nowrap">第 8 层 RMS</th><th class="num" style="white-space:nowrap">第 1 层梯度</th><th class="num" style="white-space:nowrap">第 8 层梯度</th><th>结论</th></tr>
+  <tr class="hl"><td>标准（残差 + RMSNorm）</td><td class="num">2.2e-02</td><td class="num">1.2e-01</td><td class="num">9.8e-02</td><td><span class="ok">✓</span> 信号传到底，各层梯度均匀</td></tr>
+  <tr><td>去掉残差</td><td class="num">3.1e-03</td><td class="num">6.8e+00</td><td class="num">6.5e-01</td><td><span class="bad">✗</span> 第 1 层的梯度是第 8 层的 10 倍</td></tr>
+  <tr><td>去掉 RMSNorm</td><td class="num">2.0e-02</td><td class="num">4.3e-05</td><td class="num">4.4e-05</td><td><span class="bad">✗</span> MLP 几乎学不动</td></tr>
+  <tr><td>两个都去掉</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td><span class="bad">✗</span> 信号在第 3 层就没了</td></tr>
+</table>
+
+<ul>
+  <li><strong>标准：</strong>信号原样传到底，每层的梯度都在 0.1 左右，很均匀。</li>
+  <li><strong>去掉残差：</strong>梯度从后往前一路变大，第 1 层是第 8 层的 10 倍。各层步调不一致，很难一起训练。</li>
+  <li><strong>去掉 RMSNorm：</strong>信号靠残差传到了底，但 MLP 的输入只有 0.02 这么大，平方以后更小，梯度只有 0.00004，MLP 几乎学不动。</li>
+  <li><strong>两个都去掉：</strong>每过一层，信号大约变成 0.0035 × x²，相当于平方一次再缩小几百倍。0.02 → 0.0000014 → 0.000000000000007，到第 3 层已经是 0，梯度也全是 0。</li>
+</ul>
+
+<p><strong>(b) 训练 500 步：</strong></p>
+<pre class="out"><code>{{OUT_DEEP}}</code></pre>
+<p>去掉残差的模型卡在 3.3，比 Day 1 什么都没有的 Bigram 还差。</p>
+
+<p><strong>(c) 稳定性：</strong>各换 10 个随机种子，训练 40 步，数一数 loss 变成 NaN 的次数。</p>
+<div class="seeds">
+  <div><span class="lab">标准</span>{{SEEDS_STD}}<span class="cnt">0 / 10</span></div>
+  <div><span class="lab">去掉 RMSNorm</span>{{SEEDS_NONORM}}<span class="cnt">4 / 10</span></div>
+</div>
+<p class="cap">每个圆点是一次训练：绿色正常，红色表示 loss 变成了 NaN。</p>
+<p>去掉 RMSNorm 以后，MLP 一旦学大了，二次放大就会失控，几步之内变成 inf，接着是 NaN。能不能训成功全看运气。</p>
+
+<hr>
+
+<!-- ============================================================ -->
+<h2 id="wrap">五、收尾讨论 <span class="time">2 分钟</span></h2>
+
+<div class="point">
+  <div class="h">今天 loss 为什么不降？</div>
+  <ul>
+    <li>MLP 再深再宽，也只是在每个位置上把当前字符"想"得更透。它不知道前面是什么字，所以越不过 Bigram 的天花板。</li>
+    <li>要越过 2.48，模型必须看到前文。这就是明天 Day 3 的因果自注意力。</li>
+  </ul>
+</div>
+
+<div class="point">
+  <div class="h">那今天写的东西有什么用？</div>
+  <ul>
+    <li><strong>MLP 是大模型的主体。</strong>大约三分之二的非词表参数在这里。研究发现 MLP 像一张"键值表"：<code>gate_proj</code> 和 <code>up_proj</code> 的每一行检测某种模式，<code>down_proj</code> 的对应列把相关信息写回残差流（Geva 等, 2021）。3Blue1Brown 第 7 章讲的就是这个。</li>
+    <li><strong>残差和归一化让深度成为可能。</strong>深度实验说明，去掉任何一个，8 层就训不动或者不稳定。Day 6 要叠多层完整的 block，靠的就是今天这套结构。</li>
+  </ul>
+</div>
+
+<p><strong>loss 阶梯更新：</strong></p>
+<table>
+  <tr><th>天</th><th>模型</th><th class="num">val loss</th></tr>
+  <tr><td>—</td><td>Bigram 天花板（直接数数）</td><td class="num">2.48</td></tr>
+  <tr><td>1</td><td>Bigram，共享权重</td><td class="num">3.06</td></tr>
+  <tr><td>1</td><td>Bigram，不共享权重</td><td class="num">2.49</td></tr>
+  <tr class="hl"><td>2</td><td>+ RMSNorm + SwiGLU（共享权重）</td><td class="num">2.49</td></tr>
+</table>
+
+<hr>
+
+<h2 id="after">课后（可选）</h2>
+<ul>
+  <li>Shazeer《GLU Variants Improve Transformer》（2020）：只有 4 页，比较了各种门控 MLP，结尾就是那句 "divine benevolence"。</li>
+  <li><strong>思考题：</strong>一个 block 都不加，只在 LM Head 前面加一个 <code>norm_f</code>，共享权重的模型 loss 能到多少？比 3.06 好还是比 2.49 好？为什么？
+    <details>
+      <summary>提示</summary>
+      "a 后面接 b" 的得分变成 <span class="math"><span class="up">Σ</span><sub>i</sub> g<sub>i</sub> e<sub>a,i</sub> e<sub>b,i</sub> / <span class="up">RMS</span>(e<sub>a</sub>)</span>。<span class="math">g<sub>i</sub></span> 可以是负数。
+    </details>
+    <details>
+      <summary>答案</summary>
+      <p>实测约 2.71，介于两者之间。</p>
+      <ul>
+        <li><span class="math">g<sub>i</sub></span> 可以是负数，所以 "a 后面接 a" 的得分 <span class="math"><span class="up">Σ</span><sub>i</sub> g<sub>i</sub> e<sub>a,i</sub><sup class="up">2</sup></span> 不再一定最大，"hh" 的问题解决了。</li>
+        <li>但 <span class="math"><span class="up">Σ</span><sub>i</sub> g<sub>i</sub> e<sub>a,i</sub> e<sub>b,i</sub></span> 对 a、b 仍然是对称的，只差一个只和 a 有关的缩放 <span class="math">1 / <span class="up">RMS</span>(e<sub>a</sub>)</span>。"h 后面接 e" 和 "e 后面接 h" 还是被绑在一起，所以到不了 2.49。</li>
+        <li>实测 'h' 后面排第一的是 't'（22%）："th" 非常常见，对称的打分让 "ht" 也跟着变高。</li>
+      </ul>
+      <p>codelab 的最后一步可以直接跑这个实验。</p>
+    </details>
+  </li>
+</ul>
+
+<footer>
+  mini-transformer · Day 2 · 由 <code>docs/day2.md</code> 生成。训练输出为参考答案在 Apple M1 Ultra 的 CPU（单线程）上的实测结果。
+</footer>
+
+</div>

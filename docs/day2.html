@@ -207,6 +207,8 @@ svg .att{stroke:var(--c4);stroke-width:2;fill:none}
 svg .ahc{fill:var(--accent)} svg .aho{fill:var(--c4)}
 svg .vec{stroke:var(--accent);stroke-width:2.5;fill:none}
 h4{font-size:17px;margin:28px 0 8px}
+.timeline .s1{flex:12} .timeline .s2{flex:23} .timeline .s3{flex:3} .timeline .s4{flex:7}
+details.more>summary{color:var(--accent);font-weight:600}
 .ibar{display:inline-block;height:12px;border-radius:3px;background:var(--accent);vertical-align:middle;margin-right:8px}
 nav.toc a.sub2{padding-left:36px;font-size:12px}
 .lens{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:12px 0 4px}
@@ -249,12 +251,12 @@ nav.toc a.sub2{padding-left:36px;font-size:12px}
 </header>
 
 <div class="timeline" role="list">
-  <a class="s1" href="#board" role="listitem"><b>0–10 分钟</b>白板</a>
-  <a class="s2" href="#code" role="listitem"><b>10–35 分钟</b>写代码：4 个 TODO</a>
-  <a class="s3" href="#test" role="listitem"><b>35–40</b>测试</a>
-  <a class="s4" href="#train" role="listitem"><b>40–45</b>训练</a>
+  <a class="s1" href="#board" role="listitem"><b>0–12 分钟</b>白板</a>
+  <a class="s2" href="#code" role="listitem"><b>12–35 分钟</b>写代码：4 个 TODO</a>
+  <a class="s3" href="#test" role="listitem"><b>35–38</b>测试</a>
+  <a class="s4" href="#train" role="listitem"><b>38–45</b>训练、收尾</a>
 </div>
-<div class="timeline-caption">训练脚本约 40 秒，可以边跑边讲。</div>
+<div class="timeline-caption">白板只讲正文，折叠起来的"课后读"课上跳过。训练脚本约 45 秒，可以边跑边讲。</div>
 
 <div class="goal">
   <div style="font-weight:650;margin-bottom:4px">今天结束时</div>
@@ -292,7 +294,9 @@ source .venv/bin/activate</code></pre>
 <hr>
 
 <!-- ============================================================ -->
-<h2 id="board">一、白板 <span class="time">10 分钟</span></h2>
+<h2 id="board">一、白板 <span class="time">12 分钟</span></h2>
+
+<p class="cap">标着"课后读"的折叠段落课上跳过，留到课后自己看。</p>
 
 <h3 id="overview">1.1 全景：今天的零件装在哪儿 <span class="time">2 分钟</span></h3>
 
@@ -346,7 +350,7 @@ source .venv/bin/activate</code></pre>
   <tr><td><strong>残差流</strong></td><td>贯穿所有层的主干道，形状一直是 <code>[B, T, D]</code>。每个子层的结果都加到它上面</td><td>所有人共用的一块黑板</td><td>层数一多就训不动（今天的实验：8 层卡在 3.3）</td></tr>
   <tr><td><strong>RMSNorm</strong></td><td>每个子层动手之前，先把读到的向量调到统一的大小（RMS = 1）</td><td>调音量：不管原来多大声，先调到标准音量再处理</td><td>数值失控（今天的实验：10 次训练炸了 4 次）</td></tr>
   <tr><td><strong>注意力</strong>（Day 3）</td><td>让每个位置去看前面的位置，把需要的信息搬过来</td><td>开会，互相交流</td><td>每个位置只看得到自己，模型就是 Bigram</td></tr>
-  <tr><td><strong>SwiGLU（MLP）</strong></td><td>每个位置各自加工手上的信息，算出要写回黑板的内容</td><td>散会以后各自消化、查资料</td><td>少了大约 2/3 的参数，也少了存放知识的地方</td></tr>
+  <tr><td><strong>SwiGLU（MLP）</strong></td><td>每个位置各自加工手上的信息，算出要写回黑板的内容</td><td>散会以后各自消化、查资料</td><td>少了非词表参数的约 2/3，也少了存放知识的地方</td></tr>
 </table>
 
 <div class="note">
@@ -473,6 +477,8 @@ source .venv/bin/activate</code></pre>
   </ul>
 </div>
 
+<details class="more">
+<summary>课后读：和 LayerNorm 的区别；为什么要先转成 float32</summary>
 <div class="point">
   <div class="h">和 LayerNorm 的区别</div>
   <p>LayerNorm 先减去均值，再除以标准差，最后还加一个偏置。RMSNorm 去掉了减均值和偏置，计算更省，效果差不多（Zhang &amp; Sennrich, 2019）。Llama 和 OLMo 2 都用 RMSNorm。</p>
@@ -482,6 +488,7 @@ source .venv/bin/activate</code></pre>
   <div class="h">为什么要先转成 float32 再算？</div>
   Day 1 讲过，fp16 能表示的最大数是 65,504。向量里只要有一个数是 300，它的平方 90,000 就已经溢出。所以先转成 float32 算完，再转回原来的类型。Llama 和 OLMo 2 的代码都是这么写的。
 </div>
+</details>
 
 <h3 id="swiglu">1.4 SwiGLU <span class="time">4 分钟</span></h3>
 
@@ -531,7 +538,7 @@ source .venv/bin/activate</code></pre>
 <ul>
   <li>每个位置的向量先从 D 维拉宽到 H 维，在更宽的空间里加工，再压回 D 维。必须回到 D，因为结果要加回残差流。</li>
   <li>中间层的每一维是一个"通道"，由 <code>gate_proj</code> 的一行、<code>up_proj</code> 的一行、<code>down_proj</code> 的一列组成。下面 Michael Jordan 的例子只用了 1 个通道，今天的模型每层有 176 个。</li>
-  <li>H 为什么取 176，见本节后面的"中间层宽度 H 为什么是 8D/3"。</li>
+  <li>H 为什么取 176，见本节末尾的"课后读"。</li>
 </ul>
 
 <div class="twocol">
@@ -566,6 +573,8 @@ source .venv/bin/activate</code></pre>
 </table>
 <p>关键在于：<strong>阀门开多大，是由输入本身算出来的。</strong>同一个通道，遇到这个输入就放行，遇到那个输入就挡住。</p>
 
+<details class="more">
+<summary>课后读：激活函数也是一种门；GLU 和 SwiGLU 的来历</summary>
 <div class="point">
   <div class="h">激活函数其实也是一种门，只不过是"自己给自己开门"</div>
   <table>
@@ -583,6 +592,7 @@ source .venv/bin/activate</code></pre>
   </ul>
   <p>小例子：gate = <code>[2, −2]</code>，up = <code>[3, 3]</code>。SiLU(gate) = <code>[1.76, −0.24]</code>，乘上 up 得到 <code>[5.28, −0.72]</code>。第一个通道几乎全开，第二个几乎关上。</p>
 </div>
+</details>
 
 <h4 id="and">例子：门控能表达"并且"</h4>
 
@@ -625,7 +635,6 @@ source .venv/bin/activate</code></pre>
 </table>
 <p>两个条件各占一路，相乘以后只有都满足才不是 0，这就是"并且"。</p>
 <ul>
-  <li><strong>普通 MLP 做不到吗？</strong>只有一路时，比如 SiLU(4x<sub>1</sub> + 4x<sub>2</sub>)，三个输入分别得到 8.00、3.93、3.93，只满足一个条件也有一半的强度。GPT-2 的 MLP 带偏置，可以用偏置当门槛：ReLU(x<sub>1</sub> + x<sub>2</sub> − 1) 得到 1、0、0。Llama 和 OLMo 2 的线性层没有偏置，门控的乘法正好能做这件事。</li>
   <li><strong>把门拿掉会怎样？</strong>把 up 那一路换成常数 1，h = SiLU(4x<sub>1</sub>)。Michael Phelps 也得到 3.93，所有叫 Michael 的人都会被写上"篮球"。这就退回了普通 MLP。</li>
   <li>真模型里不会有这么干净的"Michael Jordan 通道"，一个事实通常分散在很多通道上。这里是为了能手算做的简化。</li>
 </ul>
@@ -633,6 +642,10 @@ source .venv/bin/activate</code></pre>
   <div class="h">一句话</div>
   SwiGLU = 普通 MLP（gate 那一路）再乘上另一路内容（up）。
 </div>
+
+<details class="more">
+<summary>课后读：普通 MLP 能不能表达"并且"；H 为什么是 8D/3；门控为什么效果更好</summary>
+<p><strong>普通 MLP 能不能表达"并且"？</strong>只有一路时，比如 SiLU(4x<sub>1</sub> + 4x<sub>2</sub>)，三个输入分别得到 8.00、3.93、3.93，只满足一个条件也有一半的强度。GPT-2 的 MLP 带偏置，可以用偏置当门槛：ReLU(x<sub>1</sub> + x<sub>2</sub> − 1) 得到 1、0、0。Llama 和 OLMo 2 的线性层没有偏置，门控的乘法正好能做这件事。</p>
 
 <div class="point">
   <div class="h">中间层宽度 H 为什么是 8D/3？</div>
@@ -652,14 +665,12 @@ source .venv/bin/activate</code></pre>
   <div class="h">门控为什么效果更好？</div>
   提出 SwiGLU 的论文（Shazeer, 2020）结尾写道：<em>"We offer no explanation as to why these architectures seem to work; we attribute their success, as all else, to divine benevolence."</em> 作者自己也说不清，只知道实验效果好。
 </div>
+</details>
 
-<div class="warn">
-  <div class="h">逐位置</div>
-  同一个 MLP 对每个位置各算一遍，位置之间不交流。所以今天的模型里，第 t 位仍然只看得到第 t 个字符。
-</div>
+<h3 id="placement">1.5 归一化放在哪儿 <span class="time">课后读，Day 6 再细比</span></h3>
 
-<h3 id="placement">1.5 归一化放在哪儿 <span class="time">选讲，时间不够就留到 Day 6</span></h3>
-
+<details class="more">
+<summary>展开：三种放法的对比</summary>
 <table>
   <tr><th>放法</th><th>一层怎么算</th><th>谁在用</th></tr>
   <tr><td>Post-Norm</td><td><span class="math">x ← <span class="up">Norm</span>(x + F(x))</span></td><td>2017 年原版 Transformer、BERT</td></tr>
@@ -671,8 +682,9 @@ source .venv/bin/activate</code></pre>
   <li><strong>Post-Norm：</strong>每一层都把残差流整个归一化一遍，梯度的直通车被打断。层数一多就难训，学习率要很小心地从小慢慢加大（warmup）。</li>
   <li><strong>OLMo 2：</strong>把归一化挪到增量上，先把 F 的输出归一化，再加回去。残差流仍然是直通的，每层加进去的量也被控制住了。OLMo 2 的论文说这让训练更稳定。</li>
 </ul>
+</details>
 
-<h3 id="quiz">1.6 快问快答 <span class="time">开始写代码前 1 分钟</span></h3>
+<h3 id="quiz">1.6 快问快答 <span class="time">2 分钟，挑 2–3 道问</span></h3>
 
 <ol class="quiz">
   <li>一个 block 里，注意力和 MLP 怎么分工？RMSNorm 和残差又各管什么？</li>
@@ -698,7 +710,7 @@ source .venv/bin/activate</code></pre>
 <hr>
 
 <!-- ============================================================ -->
-<h2 id="code">二、写代码 <span class="time">25 分钟</span></h2>
+<h2 id="code">二、写代码 <span class="time">23 分钟</span></h2>
 
 <p>打开 <code>day2_skeleton.py</code>，把 4 个 TODO 填完。</p>
 
@@ -708,10 +720,11 @@ source .venv/bin/activate</code></pre>
     <li>不能用 <code>nn.Linear</code> / <code>F.linear</code>、<code>nn.RMSNorm</code> / <code>F.rms_norm</code> / <code>nn.LayerNorm</code>、<code>F.silu</code> / <code>nn.SiLU</code>。</li>
     <li>只用 <code>nn.Parameter</code>、<code>@</code>、<code>pow</code>、<code>mean</code>、<code>torch.rsqrt</code>、<code>torch.sigmoid</code>、<code>.float()</code>、<code>.to()</code> 这些基础操作。</li>
     <li>每写完一个 TODO，删掉那一行 <code>raise NotImplementedError</code>。</li>
+    <li>测试会检查源码，用了上面这些现成的实现会报错。</li>
   </ul>
 </div>
 
-<p>建议节奏：TODO 1 用 3 分钟，TODO 2 用 8 分钟，TODO 3 和 TODO 4 各 7 分钟。</p>
+<p>建议节奏：TODO 1 用 3 分钟，TODO 2 用 7 分钟，TODO 3 用 6 分钟，TODO 4 用 7 分钟。</p>
 
 <div class="todo">
   <h3>TODO 1：<code>ManualLinear</code> <span class="time">3 分钟</span></h3>
@@ -728,7 +741,7 @@ source .venv/bin/activate</code></pre>
 </div>
 
 <div class="todo">
-  <h3>TODO 2：<code>RMSNorm</code> <span class="time">8 分钟</span></h3>
+  <h3>TODO 2：<code>RMSNorm</code> <span class="time">7 分钟</span></h3>
   <ul>
     <li><strong><code>__init__</code>：</strong><code>self.weight = nn.Parameter(torch.ones(d_model))</code>。</li>
     <li><strong><code>forward</code> 四步：</strong>
@@ -746,7 +759,7 @@ source .venv/bin/activate</code></pre>
 </div>
 
 <div class="todo">
-  <h3>TODO 3：<code>silu</code> 和 <code>SwiGLU</code> <span class="time">7 分钟</span></h3>
+  <h3>TODO 3：<code>silu</code> 和 <code>SwiGLU</code> <span class="time">6 分钟</span></h3>
   <ul>
     <li><strong><code>silu</code>：</strong>一行，<code>x * torch.sigmoid(x)</code>。</li>
     <li><strong><code>__init__</code>：</strong>三个 <code>ManualLinear</code>，名字必须是 <code>gate_proj</code>、<code>up_proj</code>、<code>down_proj</code>，和 Hugging Face 一致：
@@ -779,7 +792,7 @@ return x + self.mlp(x)</code></pre>
 <hr>
 
 <!-- ============================================================ -->
-<h2 id="test">三、验收 <span class="time">5 分钟</span></h2>
+<h2 id="test">三、验收 <span class="time">3 分钟</span></h2>
 
 <pre><code>pytest -v test_day2.py</code></pre>
 
@@ -792,18 +805,36 @@ return x + self.mlp(x)</code></pre>
   <tr><td><code>test_swiglu_matches_reference</code></td><td>TODO 3：三个线性层的名字和形状；参数量 3DH；前向与参考实现一致</td></tr>
   <tr><td><code>test_mlp_block_residual_and_positionwise</code></td><td>TODO 4：MLP 输出为 0 时原样通过；改一个位置，其他位置不变</td></tr>
   <tr><td><code>test_model_uses_blocks_and_final_norm</code></td><td>TODO 4：参数量、经过 blocks、用了 norm_f、共享与不共享、generate</td></tr>
+  <tr><td><code>test_no_forbidden_apis</code></td><td>规则：源码里没有用 <code>nn.Linear</code>、<code>F.silu</code> 这些现成的实现</td></tr>
 </table>
 
-<p>7 个全部通过后继续。</p>
+<p>8 个全部通过后继续。</p>
 
 <hr>
 
 <!-- ============================================================ -->
 <h2 id="train">四、训练与深度实验 <span class="time">5 分钟</span></h2>
 
+<div class="note">
+  <div class="h">停一下，先猜</div>
+  跑之前先猜两件事，写下来再对答案：
+  <ol style="margin:6px 0 0">
+    <li>共享权重的模型能从 Day 1 的 3.06 降到多少？能不能降到天花板 2.48 以下？</li>
+    <li>叠 8 层时，去掉残差和去掉 RMSNorm，哪个更糟？</li>
+  </ol>
+</div>
+
 <pre><code>python train_day2.py</code></pre>
 
-<p>CPU 上约 40 秒，可以边跑边讲。下面是参考答案的实际输出。</p>
+<p>CPU 上约 45 秒，可以边跑边讲。下面是参考答案在一台 Mac 上的实际输出。换一台机器，loss 的第三位小数可能不一样，(c) 里炸的次数也可能差一两次，这不说明代码写错了。</p>
+
+<h3>0. 门控的小例子</h3>
+<pre class="out"><code>0. 门控的小例子：x = [名是 Michael, 姓是 Jordan, 和篮球有关]，SwiGLU 中间层只有 1 个通道
+   Michael Jordan  往'篮球'那一维写入 3.93
+   Michael Phelps  往'篮球'那一维写入 0.00
+   Jordan（约旦）  往'篮球'那一维写入 0.00
+   两个条件都满足才写入，这就是门控表达的"并且"。</code></pre>
+<p>用你写的 SwiGLU 跑 1.4 节的 Michael Jordan 例子，结果应该和手算的一样：3.93、0、0。</p>
 
 <h3>1. Bigram 的天花板</h3>
 <pre class="out"><code>1. Bigram 天花板：直接数数得到的 val loss = 2.482</code></pre>
@@ -813,36 +844,38 @@ return x + self.mlp(x)</code></pre>
 </ul>
 
 <h3>2. 主实验：加一个 MLPBlock</h3>
-<pre class="out"><code>  step     Day1 共享     Day2 共享   Day2 不共享
-     0         4.174         4.191         4.181
-   500         3.100         2.523         2.525
-  1000         3.071         2.470         2.470
-  1500         3.060         2.464         2.463
-  2000         3.079         2.474         2.475
+<pre class="out"><code>   验证集 loss（训练了多少步之后）
+  step     Day1 共享     Day2 共享   Day2 不共享
+     0         4.174         4.187         4.185
+   500         3.076         2.502         2.501
+  1000         3.063         2.489         2.488
+  1500         3.072         2.491         2.490
+  2000         3.063         2.494         2.491
 
-最终 val loss：Day1 共享 3.062，Day2 共享 2.493，Day2 不共享 2.491
+最终 val loss：Day1 共享 3.063，Day2 共享 2.494，Day2 不共享 2.491
 （Bigram 天花板 2.482）
 
 'h' 后面最可能跟什么：
-   Day1 共享：'t':0.15  'h':0.14  ' ':0.13  'e':0.08  'a':0.07
-   Day2 共享：'e':0.34  'a':0.17  'i':0.15  'o':0.10  ' ':0.10
+   Day1 共享：'t':0.16  ' ':0.14  'h':0.13  'e':0.08  'a':0.07
+   Day2 共享：'e':0.36  'a':0.17  'i':0.14  ' ':0.10  'o':0.10
 
 这个 block 做了什么（Day2 共享）：MLP 的增量加上去之前和之后，LM Head 分别读出什么
    'q'  加之前：'q':0.58  '&amp;':0.24  '$':0.08  'j':0.02  'X':0.02
         加之后：'u':0.99  'o':0.00  'r':0.00  'y':0.00  'e':0.00
    'h'  加之前：'h':1.00  'w':0.00  'H':0.00  'q':0.00  'B':0.00
-        加之后：'e':0.34  'a':0.17  'i':0.15  'o':0.10  ' ':0.10</code></pre>
+        加之后：'e':0.36  'a':0.17  'i':0.14  ' ':0.10  'o':0.10</code></pre>
 
 
 <div class="ladder">
-  <div class="lrow"><span>Day 1 共享</span><div class="lbar bad" style="width:94.6%"></div><span class="p">3.062</span></div>
-  <div class="lrow"><span>Day 2 共享</span><div class="lbar" style="width:13.3%"></div><span class="p">2.493</span></div>
+  <div class="lrow"><span>Day 1 共享</span><div class="lbar bad" style="width:94.7%"></div><span class="p">3.063</span></div>
+  <div class="lrow"><span>Day 2 共享</span><div class="lbar" style="width:13.4%"></div><span class="p">2.494</span></div>
   <div class="lrow"><span>Day 2 不共享</span><div class="lbar" style="width:13.0%"></div><span class="p">2.491</span></div>
   <div class="lrow ceil"><span>Bigram 天花板</span><div class="lbar floor" style="width:11.7%"></div><span class="p">2.482</span></div>
 </div>
 <p class="cap">val loss，越短越好。横轴从 2.4 开始画，差距看得更清楚。</p>
 
 <ul>
+  <li><strong>表里是验证集 loss</strong>，每 500 步估一次，可以直接和天花板比。Day 2 的两个模型最低到 2.488，始终没有低于 2.482。</li>
   <li><strong>共享权重的模型从 3.06 降到 2.49。</strong>Day 1 说过，共享权重的毛病是打分左右对称，"h 后面接 h" 的得分天然偏大。现在中间多了一个 block，最后一位的向量 <span class="math">h<sub>t</sub></span> 不再等于输入向量 <span class="math">e<sub>x<sub>t</sub></sub></span>，对称被打破，'h' 后面终于是 'e' 了。</li>
   <li><strong>不共享的模型没有变好</strong>：2.491，和 Day 1 一模一样，两个都贴着天花板 2.48。</li>
   <li><strong>block 做了什么：</strong>下面的图把同一个位置的残差流读了两次。
@@ -880,9 +913,9 @@ return x + self.mlp(x)</code></pre>
     </div>
     <div class="lsub">加增量之后：下一个多半是元音</div>
     <div class="bars">
-      <span><b>e</b></span><div class="bar" style="width:34%"></div><span class="p"><b>34%</b></span>
+      <span><b>e</b></span><div class="bar" style="width:36%"></div><span class="p"><b>36%</b></span>
       <span>a</span><div class="bar" style="width:17%"></div><span class="p">17%</span>
-      <span>i</span><div class="bar" style="width:15%"></div><span class="p">15%</span>
+      <span>i</span><div class="bar" style="width:14%"></div><span class="p">14%</span>
     </div>
   </div>
 </div>
@@ -908,10 +941,11 @@ return x + self.mlp(x)</code></pre>
 </ul>
 
 <p><strong>(b) 训练 500 步：</strong></p>
-<pre class="out"><code>  step          标准      去掉残差
-     0         4.180         4.176
-   250         2.531         3.292
-   500         2.525         3.357</code></pre>
+<pre class="out"><code>   验证集 loss（训练了多少步之后）
+  step          标准      去掉残差
+     0         4.175         4.177
+   250         2.516         3.344
+   500         2.508         3.342</code></pre>
 <p>去掉残差的模型卡在 3.3，比 Day 1 什么都没有的 Bigram 还差。</p>
 
 <p><strong>(c) 稳定性：</strong>各换 10 个随机种子，训练 40 步，数一数 loss 变成 NaN 的次数。</p>
@@ -968,7 +1002,7 @@ return x + self.mlp(x)</code></pre>
       <ul>
         <li><span class="math">g<sub>i</sub></span> 可以是负数，所以 "a 后面接 a" 的得分 <span class="math"><span class="up">Σ</span><sub>i</sub> g<sub>i</sub> e<sub>a,i</sub><sup class="up">2</sup></span> 不再一定最大，"hh" 的问题解决了。</li>
         <li>但 <span class="math"><span class="up">Σ</span><sub>i</sub> g<sub>i</sub> e<sub>a,i</sub> e<sub>b,i</sub></span> 对 a、b 仍然是对称的，只差一个只和 a 有关的缩放 <span class="math">1 / <span class="up">RMS</span>(e<sub>a</sub>)</span>。"h 后面接 e" 和 "e 后面接 h" 还是被绑在一起，所以到不了 2.49。</li>
-        <li>实测 'h' 后面排第一的是 't'（21%）："th" 非常常见，对称的打分让 "ht" 也跟着变高。</li>
+        <li>实测 'h' 后面排第一的是 't'（22%）："th" 非常常见，对称的打分让 "ht" 也跟着变高。</li>
       </ul>
       <p>codelab 的最后一步可以直接跑这个实验。</p>
     </details>

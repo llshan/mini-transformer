@@ -75,4 +75,6 @@ python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt
 | `test_dayN.py` | 验收测试。默认测骨架；加上 `IMPL=solutions.dayN_solution` 测参考答案 |
 | `train_dayN.py` | 当天的训练脚本 |
 | `solutions/` | 参考答案 |
+| `dayN_guide.html` | 逐行代码精讲：参考答案一行一行讲，每处带一个具体的数字例子 |
+| `tools/` | 生成 `docs/day2.html` 和各天 codelab 的脚本。改教程内容时用，见 `tools/README.md` |
 | `data/` | 语料 |

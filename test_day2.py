@@ -2,8 +2,11 @@
 
 默认测试你写的 day2_skeleton.py。想用参考答案跑：IMPL=solutions.day2_solution pytest -v test_day2.py
 """
+import ast
 import importlib
+import inspect
 import os
+import textwrap
 
 import torch
 import torch.nn as nn
@@ -163,3 +166,30 @@ def test_model_uses_blocks_and_final_norm():
 
     out = MinimalLM(V, D, n_layers=1).generate(idx[:, :3], max_new_tokens=4)
     assert out.shape == (2, 7) and torch.equal(out[:, :3], idx[:, :3])
+
+
+_FORBIDDEN = {"Linear", "linear", "RMSNorm", "rms_norm", "LayerNorm", "layer_norm", "SiLU", "silu"}
+_TORCH_BASES = {"nn", "F", "functional", "torch", "torch.nn", "torch.nn.functional"}
+
+
+def _dotted(node):
+    """把 torch.nn.functional 这样的属性链还原成字符串；不是纯名字链就返回 None。"""
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Attribute):
+        base = _dotted(node.value)
+        return f"{base}.{node.attr}" if base else None
+    return None
+
+
+def test_no_forbidden_apis():
+    """规则：没有用 nn.Linear / F.linear、nn.RMSNorm / F.rms_norm / nn.LayerNorm、F.silu / nn.SiLU 这些现成的实现。"""
+    used = []
+    for obj in [ManualLinear, RMSNorm, silu, SwiGLU, MLPBlock, MinimalLM]:
+        for node in ast.walk(ast.parse(textwrap.dedent(inspect.getsource(obj)))):
+            if isinstance(node, ast.Attribute) and node.attr in _FORBIDDEN and _dotted(node.value) in _TORCH_BASES:
+                used.append(f"{obj.__name__} 里用了 {_dotted(node)}")
+    for node in ast.walk(ast.parse(inspect.getsource(_m))):  # from torch.nn.functional import silu 这种写法
+        if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("torch"):
+            used += [f"导入了 {node.module}.{a.name}" for a in node.names if a.name in _FORBIDDEN]
+    assert not used, "今天要自己写，不能用现成的实现：" + "；".join(used)

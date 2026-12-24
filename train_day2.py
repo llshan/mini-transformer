@@ -1,6 +1,7 @@
 """Day 2 最后 10 分钟：把今天的 MLPBlock 插进模型，训练，再做一个"拆零件"的深度实验。
 
-三件事：
+四件事：
+  0. 门控的小例子：用你写的 SwiGLU 跑教程 1.4 节的 Michael Jordan 例子（不用训练）。
   1. Bigram 的天花板：只看当前字符的模型，loss 最低能到多少（直接数数算出来）。
   2. 主实验：Day 1 的共享权重模型卡在 3.06；加一个 MLPBlock 以后呢？
   3. 深度实验：叠 8 层，分别去掉残差、去掉 RMSNorm，看会发生什么。
@@ -52,8 +53,12 @@ def lm_loss(model, x, y):
 
 @torch.no_grad()
 def val_loss(model, iters: int = 50) -> float:
+    """在验证集上估 loss：固定取同样的 50 个 batch 求平均，可以直接和 Bigram 天花板比。"""
+    state = torch.get_rng_state()  # 不打乱训练用的随机数，训练过程和不估 loss 时完全一样
     torch.manual_seed(1)
-    return sum(lm_loss(model, *get_batch("val")).item() for _ in range(iters)) / iters
+    loss = sum(lm_loss(model, *get_batch("val")).item() for _ in range(iters)) / iters
+    torch.set_rng_state(state)
+    return loss
 
 
 def pad(s: str, width: int, right: bool = False) -> str:
@@ -63,22 +68,23 @@ def pad(s: str, width: int, right: bool = False) -> str:
 
 
 def train(models: dict, steps: int, lr: float = 1e-2, log_every: int = 500):
-    """用同样的 batch 同时训练几个模型，方便对比。"""
+    """用同样的 batch 同时训练几个模型，方便对比。每 log_every 步打印一次验证集 loss。"""
     opts = {k: torch.optim.AdamW(v.parameters(), lr=lr) for k, v in models.items()}
     torch.manual_seed(0)
     if log_every:
+        print("   验证集 loss（训练了多少步之后）")
         print(f"{'step':>6}  " + "  ".join(pad(k, 12, right=True) for k in models))
     for step in range(steps + 1):
+        if log_every and step % log_every == 0:
+            print(f"{step:>6}  " + "  ".join(f"{val_loss(model):>12.3f}" for model in models.values()))
+        if step == steps:
+            break
         x, y = get_batch("train")
-        row = []
         for k, model in models.items():
             loss = lm_loss(model, x, y)
             opts[k].zero_grad(set_to_none=True)
             loss.backward()
             opts[k].step()
-            row.append(loss.item())
-        if log_every and step % log_every == 0:
-            print(f"{step:>6}  " + "  ".join(f"{v:>12.3f}" for v in row))
 
 
 def fmt_top(logits: torch.Tensor, k: int = 5) -> str:
@@ -93,6 +99,17 @@ def top_next(model, ch: str, k: int = 5) -> str:
 
 
 t_start = time.time()
+
+# ---------- 0. 门控的小例子（教程 1.4 节） ----------
+print("0. 门控的小例子：x = [名是 Michael, 姓是 Jordan, 和篮球有关]，SwiGLU 中间层只有 1 个通道")
+mj = m.SwiGLU(3, 1)
+with torch.no_grad():
+    mj.gate_proj.weight.copy_(torch.tensor([[4.0, 0, 0]]))      # 门：只看"名是不是 Michael"
+    mj.up_proj.weight.copy_(torch.tensor([[0.0, 1, 0]]))        # 内容：只看"姓是不是 Jordan"
+    mj.down_proj.weight.copy_(torch.tensor([[0.0], [0], [1]]))  # 写回"篮球"那一维
+    for name, v in [("Michael Jordan", [1.0, 1, 0]), ("Michael Phelps", [1.0, 0, 0]), ("Jordan（约旦）", [0.0, 1, 0])]:
+        print(f"   {pad(name, 16)}往'篮球'那一维写入 {mj(torch.tensor([v]))[0, 2].item():.2f}")
+print("   两个条件都满足才写入，这就是门控表达的\"并且\"。\n")
 
 # ---------- 1. Bigram 的天花板 ----------
 # 数一数训练集里"a 后面接 b"出现了多少次，换成概率，就是只看当前字符时最好的预测。
