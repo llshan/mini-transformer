@@ -520,6 +520,20 @@ source .venv/bin/activate</code></pre>
 <text class="tm" x="388" y="86" text-anchor="end">逐元素相乘</text>
 </svg></figure>
 
+<p><strong>图里的字母：</strong></p>
+<table>
+  <tr><th>字母</th><th>含义</th><th class="num">今天的值</th></tr>
+  <tr><td>B</td><td>batch：一次喂几段文字（Day 1 讲过）</td><td class="num">32</td></tr>
+  <tr><td>T</td><td>每段有几个字符（Day 1 讲过）</td><td class="num">64</td></tr>
+  <tr><td>D</td><td>每个位置的向量有几维，也就是残差流的宽度（Day 1 讲过）</td><td class="num">64</td></tr>
+  <tr class="hl"><td>H</td><td>SwiGLU 中间层的宽度，代码里叫 <code>hidden_dim</code>（今天新出现）</td><td class="num">176</td></tr>
+</table>
+<ul>
+  <li>每个位置的向量先从 D 维拉宽到 H 维，在更宽的空间里加工，再压回 D 维。必须回到 D，因为结果要加回残差流。</li>
+  <li>中间层的每一维是一个"通道"，由 <code>gate_proj</code> 的一行、<code>up_proj</code> 的一行、<code>down_proj</code> 的一列组成。下面 Michael Jordan 的例子只用了 1 个通道，今天的模型每层有 176 个。</li>
+  <li>H 为什么取 176，见本节后面的"中间层宽度 H 为什么是 8D/3"。</li>
+</ul>
+
 <div class="twocol">
   <div>
     <p><strong>SiLU：</strong><span class="math"><span class="up">SiLU</span>(z) = z · σ(z)</span>，其中 <span class="math">σ</span> 是 sigmoid。</p>
