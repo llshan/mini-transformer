@@ -9,8 +9,9 @@
 | `build_day2_html.py` | 生成 `docs/day2.html`：样式和脚本取自 `docs/day1.html`，正文是 `day2_body.html`，图（SVG）在脚本里画 |
 | `day2_body.html` | `docs/day2.html` 的正文。里面的 `{{...}}` 由 `build_day2_html.py` 填上 |
 | `day2_train_output.txt` | `train_day2.py` 用参考答案跑出来的输出，`docs/day2.html` 里的训练结果取自这里 |
+| `build_day3_codelab.py`、`build_day3_html.py`、`day3_body.html`、`day3_train_output.txt` | Day 3 的同一套，用法和 Day 2 一样 |
 
-## 改 Day 2 的步骤
+## 改 Day 2 的步骤（Day 3 把文件名里的 2 换成 3）
 
 1. 改 `docs/day2.md`，再把同样的改动写进 `tools/day2_body.html`；codelab 里有对应内容的，也改 `tools/build_day2_codelab.py`。
 2. 训练脚本的输出变了，就重新生成输出：

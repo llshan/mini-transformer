@@ -1,0 +1,484 @@
+<nav class="toc" aria-label="目录">
+  <div class="t">目录</div>
+  <a href="#prep">准备</a>
+  <a href="#board">一、白板</a>
+  <a class="sub" href="#why">1.1 为什么需要注意力</a>
+  <a class="sub" href="#average">1.2 求平均</a>
+  <a class="sub" href="#qkv">1.3 q、k、v</a>
+  <a class="sub sub2" href="#mj">例子：Michael Jordan</a>
+  <a class="sub" href="#mask">1.4 因果 mask</a>
+  <a class="sub" href="#scale">1.5 为什么除以 √d</a>
+  <a class="sub" href="#quiz">1.6 快问快答</a>
+  <a href="#code">二、写代码</a>
+  <a href="#test">三、验收</a>
+  <a href="#train">四、训练与实验</a>
+  <a href="#wrap">五、收尾讨论</a>
+  <a href="#after">课后</a>
+</nav>
+
+<div class="wrap">
+
+<header>
+  <div class="kicker">MINI-TRANSFORMER · 一周手写现代 TRANSFORMER</div>
+  <h1>Day 3：因果自注意力（单头）</h1>
+  <p class="lede">Day 2 的模型卡在 Bigram 天花板 2.48，因为每个位置只看得到自己。今天给 block 装上前半部分：注意力，让每个位置能看到前文。先说结果：loss 第一次越过天花板，降到 2.37。但还留着一个大漏洞：模型只知道前面有哪些字，不知道它们的顺序。</p>
+  <div class="chips">
+    <span class="chip">45 分钟</span><span class="chip">纯 PyTorch 张量操作</span><span class="chip">D = 64，单头</span><span class="chip">接着 Day 2 的 block</span>
+  </div>
+</header>
+
+<div class="timeline" role="list">
+  <a class="s1" href="#board" role="listitem"><b>0–12 分钟</b>白板</a>
+  <a class="s2" href="#code" role="listitem"><b>12–35 分钟</b>写代码：4 个 TODO</a>
+  <a class="s3" href="#test" role="listitem"><b>35–38</b>测试</a>
+  <a class="s4" href="#train" role="listitem"><b>38–45</b>训练、收尾</a>
+</div>
+<div class="timeline-caption">白板只讲正文，折叠起来的"课后读"课上跳过。训练脚本约 40 秒，可以边跑边讲。</div>
+
+<div class="goal">
+  <div style="font-weight:650;margin-bottom:4px">今天结束时</div>
+  <ul>
+    <li>能用 q、k、v 讲清楚注意力：每个位置拿自己的 q 去和前面各位置的 k 比，越匹配就从那里取走越多的 v。</li>
+    <li>说清楚因果 mask 为什么非有不可：训练时一段文字同时做 T 道题，第 t 位不能偷看第 t + 1 位，那正是它的答案。</li>
+    <li>亲手写出 4 个部件：因果 mask、缩放点积注意力、单头自注意力层、完整的 Transformer block。前向和梯度都与 <code>F.scaled_dot_product_attention</code> 一致。</li>
+    <li>训练后看到三件事：loss 从 2.49 降到 <strong>2.37</strong>，第一次低于 Bigram 天花板 2.48；把前文打乱，最后一位的预测一模一样，注意力不知道顺序，这是 Day 5 RoPE 要解决的问题；去掉 mask，训练时的 loss 降到 <strong>0.05</strong>，生成出来却全是乱码。</li>
+  </ul>
+</div>
+
+<h2 id="prep">准备</h2>
+
+<p><strong>课前（可选，不占 45 分钟）</strong></p>
+<ul>
+  <li>3Blue1Brown 深度学习系列第 6 章《<a href="https://www.3blue1brown.com/lessons/attention">Attention in transformers, step-by-step</a>》。讲的正是今天的 q、k、v 和 mask。</li>
+  <li>Karpathy《Let's build GPT》里 "the mathematical trick in self-attention" 那一段：用一次矩阵乘法求前缀平均，就是今天 1.2 节的例子。</li>
+</ul>
+
+<pre><code>cd mini-transformer
+git pull                  <span class="c"># 拿到今天的文件</span>
+source .venv/bin/activate</code></pre>
+
+<table>
+  <tr><th>文件</th><th>用途</th></tr>
+  <tr><td><code>day3_skeleton.py</code></td><td>今天要填的 4 个 TODO</td></tr>
+  <tr><td><code>test_day3.py</code></td><td>验收测试</td></tr>
+  <tr><td><code>train_day3.py</code></td><td>训练和实验，现成的，不用写</td></tr>
+  <tr><td><code>solutions/day3_solution.py</code></td><td>参考答案，写完或卡住再看</td></tr>
+  <tr><td><code>day3_codelab.ipynb</code></td><td>同样的内容做成 codelab，二选一</td></tr>
+  <tr><td><code>day3_guide.html</code></td><td>课后看：参考答案逐行精讲，带互动图解</td></tr>
+</table>
+
+<p>Day 1、Day 2 的部件（分词器、Embedding、softmax、线性层、RMSNorm、SwiGLU）直接从参考答案导入，今天的结果不受前两天代码的影响。</p>
+
+<hr>
+
+<!-- ============================================================ -->
+<h2 id="board">一、白板 <span class="time">12 分钟</span></h2>
+
+<p class="cap">标着"课后读"的折叠段落课上跳过，留到课后自己看。</p>
+
+<h3 id="why">1.1 为什么需要注意力 <span class="time">1 分钟</span></h3>
+
+<p>Day 2 的结论：MLP 是逐位置的，第 t 位只看得到第 t 个字符，所以模型再大也还是 Bigram，越不过 2.48。今天补上 block 的前半部分：</p>
+
+<figure class="fig">{{ARCH_SVG}}</figure>
+
+<p>还记得 Day 2 的 Michael Jordan 例子吗？那里先假设了"注意力已经把 Michael 的信息搬到了 Jordan 这个位置"。今天写的就是这一步。</p>
+
+<figure class="fig">{{POS_SVG}}</figure>
+
+<h3 id="average">1.2 最简单的"看前文"：求平均 <span class="time">2 分钟</span></h3>
+
+<p>让每个位置取自己和前面所有位置的平均。三个位置，每个位置的向量先简化成一个数 v = [3, 6, 9]：</p>
+
+<figure class="fig">{{AVG_SVG}}</figure>
+
+<ul>
+  <li>一次矩阵乘法，所有位置同时算完。</li>
+  <li>W 是<strong>下三角</strong>的：右上角全是 0，第 i 位不用后面的字。</li>
+  <li>W 的每一行加起来是 1：这是一个加权平均。</li>
+</ul>
+
+<p>平均有个毛病：一视同仁。预测 "qu" 后面的字时，前面那个 q 比一个空格重要得多。<strong>要让权重取决于内容</strong>，这就是注意力。</p>
+
+<h3 id="qkv">1.3 q、k、v：按内容决定看谁 <span class="time">4 分钟</span></h3>
+
+<p>每个位置用三个线性层，从自己的向量算出三个向量：</p>
+
+<table>
+  <tr><th>向量</th><th>代码</th><th>含义</th><th>打个比方（开会）</th></tr>
+  <tr><td><strong>q</strong>（query）</td><td><code>q_proj(x)</code></td><td>我在找什么</td><td>我想问的问题</td></tr>
+  <tr><td><strong>k</strong>（key）</td><td><code>k_proj(x)</code></td><td>我是什么</td><td>每个人胸前的名牌</td></tr>
+  <tr><td><strong>v</strong>（value）</td><td><code>v_proj(x)</code></td><td>我能提供什么</td><td>每个人真正能讲的内容</td></tr>
+</table>
+
+<p>第 i 位的计算：</p>
+<ol class="steps">
+  <li><strong>打分：</strong>拿 <span class="math">q<sub>i</sub></span> 和每个 <span class="math">k<sub>j</sub></span> 做点积，再除以 <span class="math">√d</span>（1.5 节讲为什么）：<span class="math">s<sub>ij</sub> = q<sub>i</sub> · k<sub>j</sub> / √d</span>。越匹配，分越高。</li>
+  <li><strong>挡住后面：</strong><span class="math">j &gt; i</span> 的分数换成 <span class="math">−∞</span>（1.4 节讲为什么）。</li>
+  <li><strong>变成权重：</strong>对这一行做 softmax，权重都是正数，加起来是 1。</li>
+  <li><strong>取内容：</strong>输出 = <span class="math"><span class="up">Σ</span><sub>j</sub> w<sub>ij</sub> v<sub>j</sub></span>，按权重把各位置的 v 加起来。</li>
+</ol>
+
+<p>写成矩阵就一行：</p>
+<div class="eq">
+  <span class="math"><span class="up">Attention</span>(Q, K, V) = <span class="up">softmax</span>(</span>
+  <span class="frac math"><span>QK<sup>⊤</sup></span><span>√d</span></span>
+  <span class="math">+ M ) V</span>
+</div>
+<p>M 是 mask：下三角是 0，右上角是 <span class="math">−∞</span>。1.2 节的求平均，就是所有打分都为 0 的特例：softmax([0, 0]) = [1/2, 1/2]。</p>
+
+<figure class="fig">{{QKV_SVG}}</figure>
+
+<div class="note">
+  <div class="h">为什么 k 和 v 要分开？</div>
+  被找到靠的是"名牌"，被找到以后交出去的是"内容"，两件事不一样。下面的例子里，Michael 的名牌写着"我是名"，交出去的内容是"名是 Michael"。
+</div>
+
+<h4 id="mj">例子：把 Michael 搬到 Jordan 那里</h4>
+
+<p>为了好讲，这里一个位置是一个词（今天的模型一个位置是一个字符）。q、k 取 4 维，只用到前两维：√4 = 2，好算。v 用 Day 2 的三维：[名是 Michael, 姓是 Jordan, 篮球]。</p>
+
+<table>
+  <tr><th class="num">位置</th><th>词</th><th>q：我在找什么</th><th>k：我是什么</th><th>v：我能提供什么</th></tr>
+  <tr><td class="num">0</td><td>Michael</td><td><code>[0, 0, 0, 0]</code></td><td><code>[4, 0, 0, 0]</code>：我是名</td><td><code>[1, 0, 0]</code>：名是 Michael</td></tr>
+  <tr><td class="num">1</td><td>Jordan</td><td><code>[2, 0, 0, 0]</code>：找名</td><td><code>[0, 4, 0, 0]</code>：我是姓</td><td><code>[0, 1, 0]</code>：姓是 Jordan</td></tr>
+  <tr><td class="num">2</td><td>plays</td><td><code>[2, 2, 0, 0]</code>：找名和姓</td><td><code>[0, 0, 0, 0]</code></td><td><code>[0, 0, 0]</code></td></tr>
+</table>
+
+<p>打分 q·k / 2，右上角挡住：</p>
+<table>
+  <tr><th>当前位置</th><th class="num">看 Michael</th><th class="num">看 Jordan</th><th class="num">看 plays</th><th>softmax 以后的权重</th><th>输出 = 权重 × v</th></tr>
+  <tr><td>Michael</td><td class="num">0</td><td class="num">挡住</td><td class="num">挡住</td><td>[1, 0, 0]</td><td>[1, 0, 0]</td></tr>
+  <tr class="hl"><td>Jordan</td><td class="num">2×4/2 = <strong>4</strong></td><td class="num">0</td><td class="num">挡住</td><td>[<strong>0.982</strong>, 0.018, 0]</td><td>[<strong>0.98</strong>, 0.02, 0]</td></tr>
+  <tr><td>plays</td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td>[0.495, 0.495, 0.009]</td><td>[0.50, 0.50, 0]</td></tr>
+</table>
+
+<figure class="fig">{{MJ_SVG}}</figure>
+
+<p>手算 Jordan 那一行：e<sup>4</sup> ≈ 54.6，权重 = 54.6 / (54.6 + 1) = 0.982。</p>
+<ul>
+  <li><strong>Jordan</strong> 的 q 在找名，Michael 的 k 正好是名，几乎全部注意力（98%）都给了 Michael。Jordan 这一位的残差流原来是 [0, 1, 0]（姓是 Jordan），加上这份输出（o_proj 取单位矩阵），变成约 [0.98, 1.02, 0]：名是 Michael、姓是 Jordan 都满足了。这正是 Day 2 那个 MLP 例子需要的输入，MLP 接着往"篮球"那一维写入约 3.9。</li>
+  <li><strong>plays</strong> 找名和姓，一半给 Michael，一半给 Jordan。</li>
+  <li><strong>Michael</strong> 是第一个词，只能看自己，权重一定是 [1]。</li>
+</ul>
+
+<div class="point">
+  <div class="h">再加一个输出投影 o_proj</div>
+  <p>取回来的东西先过一个 D → D 的线性层，整理成适合写回残差流的样子，再加回去。所以一个注意力层有 4 个 D × D 的矩阵：q、k、v、o，共 4D² 个参数。D = 64 时是 16,384。</p>
+  <p style="margin-bottom:0">今天只有一个头：q、k、v 都是 D = 64 维。Day 4 把它拆成多个头，让不同的头各找各的东西。</p>
+</div>
+
+<h3 id="mask">1.4 因果 mask：不许偷看答案 <span class="time">2 分钟</span></h3>
+
+<p>Day 1 讲过，训练时一段长度为 T 的文字同时做 T 道题：</p>
+<pre><code>输入   c   a   t   s
+答案   a   t   s   ␣</code></pre>
+
+<p>位置 0 的答案是 'a'，而 'a' 就是位置 1 的输入。如果位置 0 能看位置 1，它只要把那个字抄过来，loss 就会降到接近 0。可是生成时最后一位后面什么都没有，学会抄答案的模型就不会写字了。第四部分的<a href="#cheat">实验 5</a> 会看到这一幕：训练 loss 0.05，生成出来全是乱码。</p>
+
+<p>所以第 i 位只许看第 0 到 i 位，也就是一个下三角：</p>
+<figure class="fig">{{MASK_SVG}}</figure>
+
+<ul>
+  <li><strong>怎么挡：</strong>在 softmax <strong>之前</strong>把挡住处的分数换成 <span class="math">−∞</span>。<span class="math">e<sup>−∞</sup> = 0</span>，被挡住的位置权重正好是 0，剩下的权重加起来仍然是 1。如果在 softmax 之后才把权重清零，每一行加起来就不是 1 了。</li>
+  <li><strong>今天的验收</strong>就是检查这一点：改最后一个字，前面所有位置的输出一点都不变。</li>
+</ul>
+
+<h3 id="scale">1.5 为什么除以 √d <span class="time">1 分钟</span></h3>
+
+<p>q、k 的每个数都是均值 0、方差 1 的随机数时，点积 <span class="math">q · k = <span class="up">Σ</span><sub>i</sub> q<sub>i</sub> k<sub>i</sub></span> 是 d 项相加，方差是 d，标准差是 √d。</p>
+
+<table>
+  <tr><th>d</th><th class="num">点积的标准差</th></tr>
+  <tr><td>4</td><td class="num">2</td></tr>
+  <tr class="hl"><td>64（今天）</td><td class="num">8</td></tr>
+  <tr><td>4096（OLMo 2 7B 的宽度）</td><td class="num">64</td></tr>
+</table>
+
+<p>分数差得越大，softmax 越接近"只选最大的那个"。同一组随机打分（d = 64，64 个位置），除不除 √d 各算一次：</p>
+<figure class="fig">{{SCALE_SVG}}</figure>
+
+<p>训练脚本里随机试了 1000 次：</p>
+<table>
+  <tr><th></th><th class="num">最大的那个权重平均是</th><th class="num">一个位置就占了 99% 以上的情况</th></tr>
+  <tr class="hl"><td>除以 √d</td><td class="num">0.11</td><td class="num">0%</td></tr>
+  <tr><td>不除</td><td class="num">0.80</td><td class="num">20%</td></tr>
+</table>
+<ul>
+  <li>刚开始训练时，模型还不知道该看谁，应该先看得宽一点，慢慢学。不除的话，一开始就几乎只盯住一个随机的位置。</li>
+  <li>softmax 一旦只选一个，梯度几乎是 0，想改也改不动。d = 4096 时，不除的话 84% 的情况下一个位置就占了 99% 以上。</li>
+  <li>除以 √d，分数的标准差回到 1，不管 d 多大都一样。</li>
+</ul>
+
+<details class="more">
+<summary>课后读：方差为什么是 d；注意力的计算量</summary>
+<div class="point">
+  <div class="h">方差为什么是 d</div>
+  <p>每一项 <span class="math">q<sub>i</sub> k<sub>i</sub></span> 是两个独立的、均值 0、方差 1 的数相乘，均值是 0，方差是 <span class="math">E[q<sub>i</sub><sup class="up">2</sup>] E[k<sub>i</sub><sup class="up">2</sup>] = 1</span>。d 个独立的项相加，方差相加，得到 d。《Attention Is All You Need》第 3.2.1 节的脚注 4 就是这么解释的。</p>
+</div>
+<div class="note">
+  <div class="h">注意力的计算量</div>
+  打分矩阵是 T × T 的：每个位置都要和前面所有位置比一遍。T = 64 时是 4,096 个分数；T = 4,096 时是 1,678 万个，每一层都要算一遍。所以上下文越长，注意力越贵。Day 7 的 KV Cache 会在生成时省掉一部分重复计算。
+</div>
+</details>
+
+<h3 id="quiz">1.6 快问快答 <span class="time">2 分钟，挑 2–3 道问</span></h3>
+
+<ol class="quiz">
+  <li>q、k、v 各代表什么？为什么 k 和 v 要分开？</li>
+  <li>第 0 位的注意力权重是什么？它的输出是什么？</li>
+  <li>不加 mask，训练 loss 会变高还是变低？生成出来的文字呢？</li>
+  <li>mask 为什么要在 softmax 之前填 <span class="math">−∞</span>，而不是在 softmax 之后把权重清零？</li>
+  <li>d = 64 时，随机 q、k 的点积标准差大约是多少？除以 √d 之后呢？</li>
+  <li>和 Day 2 的 block 比，今天的 block 多了多少参数（D = 64）？</li>
+</ol>
+
+<details>
+  <summary>答案</summary>
+  <ol>
+    <li>q 是"我在找什么"，k 是"我是什么"，v 是"我能提供什么"。k 决定谁被找到，v 决定被找到以后交出什么，两件事分开，模型更灵活：Michael 的 k 是"我是名"，v 是"名是 Michael"。</li>
+    <li>权重是 [1]：它只能看自己。输出就是它自己的 v。</li>
+    <li>训练 loss 会变低，因为它能把下一个字抄过来；生成时后面没有字可抄，写出来是乱码。</li>
+    <li>填 <span class="math">−∞</span> 以后，softmax 自动把这些位置变成 0，剩下的权重加起来还是 1。之后才清零的话，每行加起来小于 1，输出整体偏小。</li>
+    <li>√64 = 8。除以 8 以后是 1。</li>
+    <li>多了一个注意力层（4D² = 16,384）和它前面的 RMSNorm（64），共 16,448 个。</li>
+  </ol>
+</details>
+
+<hr>
+
+<!-- ============================================================ -->
+<h2 id="code">二、写代码 <span class="time">23 分钟</span></h2>
+
+<p>打开 <code>day3_skeleton.py</code>，把 4 个 TODO 填完。</p>
+
+<div class="warn">
+  <div class="h">规则</div>
+  <ul style="margin:0">
+    <li>不能用 <code>F.scaled_dot_product_attention</code>、<code>nn.MultiheadAttention</code>、<code>torch.softmax</code> / <code>F.softmax</code> / <code>x.softmax</code>、<code>nn.Linear</code> / <code>F.linear</code>。</li>
+    <li>softmax 用 Day 1 写的 <code>stable_softmax</code>，线性层用 Day 2 写的 <code>ManualLinear</code>。</li>
+    <li>只用 <code>@</code>、<code>transpose</code>、<code>masked_fill</code>、<code>torch.tril</code>、<code>math.sqrt</code> 这些基础操作。</li>
+    <li>每写完一个 TODO，删掉那一行 <code>raise NotImplementedError</code>。</li>
+    <li>测试会检查源码，用了上面这些现成的实现会报错。</li>
+  </ul>
+</div>
+
+<p>建议节奏：TODO 1 用 3 分钟，TODO 2 用 9 分钟，TODO 3 用 6 分钟，TODO 4 用 5 分钟。</p>
+
+<div class="todo">
+  <h3>TODO 1：<code>causal_mask</code> <span class="time">3 分钟</span></h3>
+  <ul>
+    <li><strong>做什么：</strong>返回 <code>[T, T]</code> 的 bool 矩阵，下三角（含对角线）是 True。一行：<code>torch.tril(torch.ones(T, T, dtype=torch.bool))</code>。</li>
+    <li><strong>为什么要 bool：</strong>下一步要用 <code>~mask</code> 取反，找出该挡住的位置。float 的 0/1 矩阵不能用 <code>~</code>。</li>
+  </ul>
+</div>
+
+<div class="todo">
+  <h3>TODO 2：<code>attention</code> <span class="time">9 分钟</span></h3>
+  <ul>
+    <li><strong>四步：</strong>
+      <ol>
+        <li><code>scores = q @ k.transpose(-2, -1) / math.sqrt(d)</code>，d 是 <code>q.shape[-1]</code>。</li>
+        <li><code>causal</code> 为 True 时：<code>scores = scores.masked_fill(~mask, float("-inf"))</code>，其中 <code>mask = causal_mask(T).to(q.device)</code>，T 是 <code>q.shape[-2]</code>。</li>
+        <li><code>weights = stable_softmax(scores)</code>：Day 1 写的，先减最大值，所以 <span class="math">−∞</span> 也不怕。</li>
+        <li><code>return weights @ v, weights</code>。</li>
+      </ol>
+    </li>
+    <li><strong>坑 1：</strong>用 <code>k.T</code>。它把所有维度都倒过来，<code>[B, T, d]</code> 会变成 <code>[d, T, B]</code>，形状对不上。要用 <code>k.transpose(-2, -1)</code>，只交换最后两维。</li>
+    <li><strong>坑 2：</strong>忘了除以 √d。形状都对，结果和 PyTorch 对不上。白板上的例子也算不出 0.982。</li>
+    <li><strong>坑 3：</strong>先 softmax，再把权重乘上 mask。右上角确实是 0 了，但每一行加起来不是 1。</li>
+    <li><strong>坑 4：</strong>把分数乘上 mask（<code>scores * mask</code>）。被挡住的位置分数是 0，不是 <span class="math">−∞</span>，softmax 以后照样有权重，后面的字漏了进来。</li>
+  </ul>
+</div>
+
+<div class="todo">
+  <h3>TODO 3：<code>CausalSelfAttention</code> <span class="time">6 分钟</span></h3>
+  <ul>
+    <li><strong><code>__init__</code>：</strong>4 个 <code>ManualLinear(d_model, d_model)</code>，名字必须是 <code>q_proj</code>、<code>k_proj</code>、<code>v_proj</code>、<code>o_proj</code>，和 Hugging Face 一致。</li>
+    <li><strong><code>forward</code>：</strong>三行。
+<pre><code>q, k, v = self.q_proj(x), self.k_proj(x), self.v_proj(x)
+out, _ = attention(q, k, v)
+return self.o_proj(out)</code></pre>
+    </li>
+  </ul>
+  <div class="warn">
+    <div class="h">常见错误</div>
+    忘了 <code>o_proj</code>，或者 <code>attention</code> 返回的是 <code>(out, weights)</code> 两个东西，忘了拆开。
+  </div>
+</div>
+
+<div class="todo">
+  <h3>TODO 4：<code>Block.forward</code> <span class="time">5 分钟</span></h3>
+  <p>两行，都是 Day 2 的 Pre-Norm 残差：</p>
+<pre><code>x = x + self.attn(self.attn_norm(x))
+return x + self.mlp(self.mlp_norm(x))</code></pre>
+  <div class="warn">
+    <div class="h">常见错误：写成一行</div>
+<pre><code>return x + self.attn(self.attn_norm(x)) + self.mlp(self.mlp_norm(x))</code></pre>
+    这样 MLP 读到的是<strong>原来的</strong> x，看不到注意力刚搬来的信息。Michael Jordan 的例子就做不成了：MLP 要先读到"名是 Michael"，才能判断出"篮球"。（GPT-J、PaLM 确实用过这种"并行"写法来提速，但 Llama 和 OLMo 2 都是先注意力、再 MLP。）测试会比对两种写法的结果。
+  </div>
+  <p><code>attn_norm</code>、<code>mlp_norm</code> 在 Hugging Face 的 Llama 里叫 <code>input_layernorm</code> 和 <code>post_attention_layernorm</code>，今天用更直白的名字。</p>
+  <p><code>MinimalLM</code> 是现成的：直接继承 Day 2 的，只是把 blocks 换成今天的 <code>Block</code>。</p>
+</div>
+
+<hr>
+
+<!-- ============================================================ -->
+<h2 id="test">三、验收 <span class="time">3 分钟</span></h2>
+
+<pre><code>pytest -v test_day3.py</code></pre>
+
+<table>
+  <tr><th>测试</th><th>检查什么</th></tr>
+  <tr><td><code>test_causal_mask</code></td><td>TODO 1：bool、下三角、含对角线</td></tr>
+  <tr><td><code>test_attention_matches_pytorch</code></td><td>TODO 2：前向和梯度都与 <code>F.scaled_dot_product_attention</code> 一致；右上角权重是 0；每行加起来是 1；<code>causal=False</code> 也对</td></tr>
+  <tr><td><code>test_attention_whiteboard_examples</code></td><td>TODO 2：白板上的两个例子：前缀平均 [3, 4.5, 6]；Michael Jordan 的 0.982</td></tr>
+  <tr><td><code>test_self_attention_module</code></td><td>TODO 3：4 个线性层的名字和形状；参数量 4D²；前向与参考实现一致</td></tr>
+  <tr class="hl"><td><code>test_attention_is_causal</code></td><td>TODO 3：<strong>今天的验收</strong>。改最后一个字，前面所有位置的输出不变；改第一个字，后面全都变</td></tr>
+  <tr><td><code>test_block_two_residuals</code></td><td>TODO 4：先注意力再 MLP，各自加回残差流；不是并行写法</td></tr>
+  <tr><td><code>test_model_is_causal_and_generates</code></td><td>TODO 4：参数量；整个模型也满足"改最后一个字，前面不变"；generate 能跑</td></tr>
+  <tr><td><code>test_no_forbidden_apis</code></td><td>规则：源码里没有用现成的注意力、softmax、线性层</td></tr>
+</table>
+
+<p>8 个全部通过后继续。</p>
+
+<hr>
+
+<!-- ============================================================ -->
+<h2 id="train">四、训练与实验 <span class="time">5 分钟</span></h2>
+
+<div class="note">
+  <div class="h">停一下，先猜</div>
+  跑之前先猜三件事，写下来再对答案：
+  <ol style="margin:6px 0 0">
+    <li>加了注意力，loss 能越过天花板 2.48 吗？能降到多少？</li>
+    <li>把前文打乱顺序，最后一位的预测会变多少？</li>
+    <li>去掉 mask，训练时的 loss 会变高还是变低？</li>
+  </ol>
+</div>
+
+<pre><code>python train_day3.py</code></pre>
+
+<p>CPU 上约 40 秒，可以边跑边讲。下面是参考答案在一台 Mac 上的实际输出。换一台机器，loss 的第三位小数可能不一样，这不说明代码写错了。</p>
+<p>学习率从 Day 2 的 1e-2 降到了 3e-3：注意力用 1e-2 训不动，2000 步只到 2.48。</p>
+
+<h3>0. 手算的例子</h3>
+<pre class="out"><code>{{OUT_HAND}}</code></pre>
+<p>用你写的 <code>attention</code> 跑 1.3 节的例子，结果应该和手算的一样。</p>
+
+<h3>1. 主实验：加上注意力</h3>
+<pre class="out"><code>{{OUT_MAIN}}</code></pre>
+
+<div class="ladder">
+  <div class="lrow"><span>Day 2（无注意力）</span><div class="lbar bad" style="width:{{W_D2}}%"></div><span class="p">{{V_D2}}</span></div>
+  <div class="lrow"><span><b>Day 3（有注意力）</b></span><div class="lbar" style="width:{{W_D3}}%"></div><span class="p"><b>{{V_D3}}</b></span></div>
+  <div class="lrow ceil"><span>Bigram 天花板</span><div class="lbar floor" style="width:{{W_FLOOR}}%"></div><span class="p">{{V_FLOOR}}</span></div>
+  <div class="lrow"><span>预告：+ 位置向量</span><div class="lbar next" style="width:{{W_POS}}%"></div><span class="p">{{V_POS}}</span></div>
+</div>
+<p class="cap">val loss，越短越好。横轴从 1.6 开始画。最后一行是实验 4 的结果。</p>
+
+<ul>
+  <li><strong>第一次越过了天花板：</strong>2.365 &lt; 2.482。每个位置终于能用上前文了。</li>
+  <li><strong>但只低了 0.12。</strong>前文最多有 63 个字，信息多得很，为什么只用上这么一点？看实验 3。</li>
+</ul>
+
+<h3>2. 注意力学到了什么</h3>
+<pre class="out"><code>{{OUT_AFFINITY}}</code></pre>
+<p>模型只有一层，又没有位置信息，所以 q 只取决于当前是什么字，k 只取决于被看的是什么字。65 × 65 种组合的打分可以直接列成一张表，上面是其中三行。'3' 在语料里只出现 27 次（"3 KING HENRY VI"），排在前面也影响不大，可以忽略。</p>
+<ul>
+  <li><strong>'u' 最想找 'q'。</strong>语料里 "qu" 后面接 e、i、a 的占 97%，而一般的 'u' 后面最常见的是 r、空格、s。前面出现过 q，当前的 u 多半是 qu 里的那个。</li>
+  <li><strong>换行最想找标点</strong>（冒号、句号、问号、感叹号）：上一行以什么结尾，决定下一行怎么开头。比如以冒号结尾的是人名那一行（"ROMEO:"），下一行就是台词的开头。</li>
+  <li><strong>空格最想找冒号和大写字母：</strong>人名都是大写的，后面跟冒号。你觉得模型想借此知道什么？</li>
+</ul>
+
+<h3>3. 只认字，不认顺序</h3>
+<pre class="out"><code>{{OUT_SHUFFLE}}</code></pre>
+<ul>
+  <li>打分只看"两个字各是什么"，加权求和又不在乎先后，所以把前文打乱，最后一位算出来完全一样（1.4e-06 是浮点误差）。</li>
+  <li>对模型来说，前文只是"一袋字"：它知道前面有 q、u、e、s、t、i，却不知道最后几个字是 "questi"。所以它猜不出下一个是 'n'。</li>
+  <li>要让模型知道顺序，就得把<strong>位置</strong>也告诉它。这是 Day 5 的 RoPE。</li>
+</ul>
+
+<h3>4. 预告 Day 5</h3>
+<pre class="out"><code>{{OUT_POS}}</code></pre>
+<p>脚本里用最简单的办法试了一下：每个位置（0 到 63）再学一个向量，加到 Embedding 上，这是 GPT-2 的做法。loss 一下子降了 0.5。Day 5 会换成 Llama 和 OLMo 2 用的 RoPE，并解释为什么它更好。</p>
+
+<h3 id="cheat">5. 偷看答案：去掉因果 mask</h3>
+<pre class="out"><code>{{OUT_CHEAT}}</code></pre>
+
+<table>
+  <tr><th>模型</th><th class="num">所有位置的 loss</th><th class="num">只算最后一位</th><th>生成</th></tr>
+  <tr class="hl"><td>有 mask</td><td class="num">2.424</td><td class="num">2.482</td><td><span class="ok">✓</span> 有单词、有空格，像英文的样子</td></tr>
+  <tr><td>没有 mask</td><td class="num">2.308</td><td class="num">2.718</td><td><span class="bad">✗</span> 满屏的 t</td></tr>
+  <tr><td>没有 mask + 位置</td><td class="num"><strong>0.047</strong></td><td class="num">2.736</td><td><span class="bad">✗</span> 只会重复 O、E、冒号</td></tr>
+</table>
+
+<ul>
+  <li><strong>没有 mask、也没有位置：</strong>每一位都能看到后面的字，但分不清哪个是紧挨着的下一个，只占了一点便宜：2.31。</li>
+  <li><strong>没有 mask、有位置：</strong>它知道"下一个位置"是哪个，直接把答案抄过来，loss 降到 <strong>0.047</strong>，几乎全对。</li>
+  <li><strong>可是只看最后一位，两个偷看的模型都比 Bigram 天花板还差</strong>（2.72、2.74）。最后一位后面没有字可抄，而生成时每一步都是在最后一位上预测。所以生成出来全是乱码。</li>
+  <li>训练 loss 好看不等于模型好。mask 保证训练时做的题和生成时一样。</li>
+</ul>
+
+<hr>
+
+<!-- ============================================================ -->
+<h2 id="wrap">五、收尾讨论 <span class="time">2 分钟</span></h2>
+
+<div class="point">
+  <div class="h">今天学到了什么？</div>
+  <ul>
+    <li>注意力让每个位置按内容去前文里找信息：q 找 k，取走 v。block 的两个子层都齐了：注意力负责交流，MLP 负责消化。</li>
+    <li>因果 mask 让训练时的 T 道题都不能偷看答案，和生成时的情况一致。</li>
+    <li>除以 √d 让 softmax 一开始不至于太尖，梯度传得动。</li>
+  </ul>
+</div>
+
+<div class="point">
+  <div class="h">还差什么？</div>
+  <ul>
+    <li><strong>顺序。</strong>今天的模型把前文当成一袋字（实验 3）。Day 5 用 RoPE 把位置告诉它。</li>
+    <li><strong>只有一个头。</strong>一个位置一次只能按一种标准去找。比如 'u' 既想知道前面有没有 q，又想知道上一个字是什么，一个头很难兼顾。Day 4 拆成多个头。</li>
+  </ul>
+</div>
+
+<p><strong>loss 阶梯更新：</strong></p>
+<table>
+  <tr><th>天</th><th>模型</th><th class="num">val loss</th></tr>
+  <tr><td>—</td><td>Bigram 天花板（直接数数）</td><td class="num">2.48</td></tr>
+  <tr><td>1</td><td>Bigram，共享权重</td><td class="num">3.06</td></tr>
+  <tr><td>1</td><td>Bigram，不共享权重</td><td class="num">2.49</td></tr>
+  <tr><td>2</td><td>+ RMSNorm + SwiGLU（共享权重）</td><td class="num">2.49</td></tr>
+  <tr class="hl"><td>3</td><td>+ 因果注意力（单头，还没有位置信息）</td><td class="num">2.37</td></tr>
+</table>
+
+<hr>
+
+<h2 id="after">课后（可选）</h2>
+<ul>
+  <li>《Attention Is All You Need》（Vaswani 等, 2017）第 3.2.1 节：缩放点积注意力，只有一页，脚注 4 就是 1.5 节的方差推导。</li>
+  <li><code>day3_guide.html</code>：参考答案逐行精讲，可以拖动滑块看 softmax 怎么随 √d 变尖。</li>
+  <li><strong>思考题：</strong>实验 3 说明，一层注意力对前文的顺序毫不敏感。叠两层呢？第二层的 k、v 来自第一层的输出，打乱前文还会得到一模一样的预测吗？
+    <details>
+      <summary>提示</summary>
+      第一层之后，第 s 位的向量取决于"第 0 到 s 位有哪些字"。打乱以后，这个集合变不变？
+    </details>
+    <details>
+      <summary>答案</summary>
+      <p>会变。第一层之后，第 s 位的向量记住的是"前 s + 1 个字组成的那一袋"。打乱以后，每个位置前面的那一袋都变了，第二层读到的东西也就不一样了。两层的模型能间接推断出一点顺序。</p>
+      <p>实测（同样训练 2000 步）：</p>
+      <ul>
+        <li>两层的模型 val loss 是 2.16，比一层的 2.37 好不少。</li>
+        <li>同样把 "To be, or not to be, that is the questio" 的前文打乱，'n' 的概率从 0.21 掉到 0.06，logits 最多差 2.0。</li>
+      </ul>
+      <p>有论文专门研究过这个现象（Haviv 等, 2022）：不加任何位置编码的多层因果 Transformer，也能学到一些位置信息。但效果不如直接告诉它位置，所以 Llama、OLMo 2 都用 RoPE。</p>
+      <p>codelab 的最后一步可以直接跑这个实验。</p>
+    </details>
+  </li>
+</ul>
+
+<footer>
+  mini-transformer · Day 3 · 由 <code>docs/day3.md</code> 生成。训练输出为参考答案在 Apple M1 Ultra 的 CPU（单线程）上的实测结果。
+</footer>
+
+</div>

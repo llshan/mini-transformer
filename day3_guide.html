@@ -1,0 +1,2674 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Mini-Transformer Day 3 逐行代码精讲（带具体举例）</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --surface-2: #f1f5f9;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #475569;
+    --subtle: #64748b;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+    --accent-border: #bfdbfe;
+    --warn-bg: #fffbeb;
+    --warn-border: #fcd34d;
+    --warn-text: #92400e;
+    --good-bg: #ecfdf5;
+    --good-border: #6ee7b7;
+    --good-text: #065f46;
+    --ex-bg: #f0f9ff;
+    --ex-border: #38bdf8;
+    --ex-label: #0369a1;
+    --code-bg: #0f172a;
+    --code-text: #e2e8f0;
+    --code-ln: #64748b;
+    --kw: #c084fc;
+    --fn: #60a5fa;
+    --str: #86efac;
+    --num: #fbbf24;
+    --cmt: #64748b;
+    --cls: #38bdf8;
+    --dec: #f472b6;
+    --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 4px 14px rgba(15, 23, 42, 0.04);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.65;
+  }
+
+  body.hide-ex .ex { display: none; }
+
+  .container {
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 28px 20px 64px;
+  }
+
+  header {
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+    color: #fff;
+    border-radius: 16px;
+    padding: 28px 32px;
+    margin-bottom: 24px;
+    box-shadow: var(--shadow);
+  }
+
+  header h1 {
+    margin: 0 0 8px;
+    font-size: 26px;
+    letter-spacing: -0.01em;
+  }
+
+  header p {
+    margin: 0;
+    color: #cbd5e1;
+    font-size: 15px;
+  }
+
+  .pipeline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+  }
+
+  .pipe-node {
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 10px;
+    padding: 7px 12px;
+    font-size: 13px;
+  }
+
+  .pipe-node strong {
+    display: block;
+    color: #fff;
+    font-size: 13px;
+  }
+
+  .pipe-node span {
+    color: #93c5fd;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+  }
+
+  .pipe-arrow {
+    color: #93c5fd;
+    font-weight: 700;
+    font-size: 16px;
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 18px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 4px 12px;
+  }
+
+  .pill code {
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 20px;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: rgba(248, 250, 252, 0.94);
+    backdrop-filter: blur(8px);
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tab-btn {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    padding: 9px 15px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .tab-btn:hover {
+    border-color: var(--accent-border);
+    color: var(--accent);
+  }
+
+  .tab-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.28);
+  }
+
+  .toggle-ex-btn {
+    margin-left: auto;
+    border: 1px solid var(--ex-border);
+    background: var(--ex-bg);
+    color: var(--ex-label);
+    padding: 8px 13px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .toggle-ex-btn:hover {
+    background: #e0f2fe;
+  }
+
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  .section-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    margin-bottom: 22px;
+    overflow: hidden;
+    box-shadow: var(--shadow);
+  }
+
+  .section-head {
+    padding: 16px 22px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-2);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .section-head h2 {
+    margin: 0;
+    font-size: 17px;
+    color: var(--text);
+  }
+
+  .section-head .range {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    color: var(--accent);
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    padding: 2px 9px;
+    border-radius: 999px;
+  }
+
+  .section-summary {
+    padding: 12px 22px;
+    font-size: 14px;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+    background: #fcfdff;
+  }
+
+  .line-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .line-row {
+    border-bottom: 1px solid var(--border);
+    transition: background 0.12s ease;
+  }
+
+  .line-row:last-child { border-bottom: none; }
+
+  .line-row.blank-row td.code-cell {
+    padding-top: 3px;
+    padding-bottom: 3px;
+  }
+
+  .line-row.blank-row td.note-cell {
+    padding-top: 3px;
+    padding-bottom: 3px;
+    color: #cbd5e1;
+    font-size: 12px;
+  }
+
+  .line-row:not(.blank-row):hover td.note-cell { background: #f8fbff; }
+  .line-row:not(.blank-row):hover td.code-cell { background: #172554; }
+  .line-row.selected td.note-cell { background: #dbeafe; }
+  .line-row.selected td.code-cell { background: #1e3a8a; }
+
+  td.code-cell {
+    width: 47%;
+    background: var(--code-bg);
+    color: var(--code-text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    font-size: 13px;
+    line-height: 1.55;
+    padding: 8px 14px 8px 0;
+    vertical-align: top;
+    white-space: pre;
+    overflow-x: auto;
+    border-right: 1px solid #1e293b;
+  }
+
+  .code-inner {
+    display: flex;
+    align-items: flex-start;
+  }
+
+  .ln {
+    display: inline-block;
+    width: 44px;
+    flex-shrink: 0;
+    text-align: right;
+    padding-right: 12px;
+    color: var(--code-ln);
+    user-select: none;
+  }
+
+  .src {
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  td.note-cell {
+    width: 53%;
+    padding: 9px 18px;
+    vertical-align: top;
+    font-size: 14px;
+    color: var(--text);
+  }
+
+  .note-cell code, .callout code, .lab-card code, .section-summary code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12.5px;
+    background: #eef2ff;
+    color: #1e40af;
+    padding: 1px 5px;
+    border-radius: 5px;
+  }
+
+  .ex {
+    margin-top: 7px;
+    padding: 7px 11px;
+    background: var(--ex-bg);
+    border-left: 3px solid var(--ex-border);
+    border-radius: 0 8px 8px 0;
+    font-size: 13px;
+    color: #1e293b;
+    line-height: 1.55;
+  }
+
+  .ex-tag {
+    display: inline-block;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--ex-label);
+    background: #e0f2fe;
+    padding: 0 6px;
+    border-radius: 4px;
+    margin-right: 6px;
+  }
+
+  .ex pre {
+    margin: 5px 0 0;
+    padding: 6px 9px;
+    background: #ffffff;
+    border: 1px solid #bae6fd;
+    border-radius: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.45;
+    overflow-x: auto;
+    color: #0f172a;
+  }
+
+  .shape-tag {
+    display: inline-block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11.5px;
+    font-weight: 600;
+    background: var(--good-bg);
+    color: var(--good-text);
+    border: 1px solid var(--good-border);
+    padding: 0 6px;
+    border-radius: 6px;
+    margin-left: 4px;
+  }
+
+  .callout {
+    margin: 0;
+    padding: 13px 22px;
+    font-size: 13.5px;
+    border-top: 1px solid var(--border);
+  }
+
+  .callout.warn {
+    background: var(--warn-bg);
+    color: var(--warn-text);
+    border-top-color: var(--warn-border);
+  }
+
+  .callout.info {
+    background: var(--accent-soft);
+    color: #1e3a8a;
+    border-top-color: var(--accent-border);
+  }
+
+  /* Syntax colors */
+  .tok-kw { color: var(--kw); font-weight: 600; }
+  .tok-fn { color: var(--fn); }
+  .tok-cls { color: var(--cls); font-weight: 600; }
+  .tok-str { color: var(--str); }
+  .tok-num { color: var(--num); }
+  .tok-cmt { color: var(--cmt); font-style: italic; }
+  .tok-dec { color: var(--dec); }
+
+  /* Interactive Labs */
+  .lab-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+    gap: 20px;
+  }
+
+  .lab-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px 22px;
+    box-shadow: var(--shadow);
+  }
+
+  .lab-card h3 { margin: 0 0 8px; font-size: 17px; }
+  .lab-card p.desc { margin: 0 0 16px; font-size: 13.5px; color: var(--muted); }
+
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  .slider-row input[type="range"] { flex: 1; accent-color: var(--accent); }
+
+  .temp-badge {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-weight: 700;
+    font-size: 15px;
+    color: var(--accent);
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    padding: 3px 10px;
+    border-radius: 8px;
+    min-width: 78px;
+    text-align: center;
+  }
+
+  .bar-list { display: flex; flex-direction: column; gap: 9px; margin-bottom: 14px; }
+
+  .bar-item {
+    display: grid;
+    grid-template-columns: 44px 1fr 56px;
+    align-items: center;
+    gap: 10px;
+    font-size: 13.5px;
+  }
+
+  .char-box {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-weight: 700;
+    text-align: center;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 3px 0;
+  }
+
+  .bar-track { height: 22px; background: var(--surface-2); border-radius: 6px; overflow: hidden; }
+  .bar-fill { height: 100%; background: linear-gradient(90deg, #3b82f6, #2563eb); border-radius: 6px; transition: width 0.12s ease; }
+  .bar-pct { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; text-align: right; color: var(--muted); font-size: 13px; }
+
+  .stat-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 12px;
+    background: var(--surface-2);
+    border-radius: 10px;
+    font-size: 13.5px;
+  }
+
+  .shift-demo { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow-x: auto; }
+  .char-strip { display: flex; gap: 4px; margin: 8px 0; flex-wrap: wrap; }
+
+  .ch-cell {
+    width: 30px;
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.12s ease;
+  }
+
+  .ch-cell.in-x { background: #dbeafe; border-color: #60a5fa; color: #1e40af; }
+  .ch-cell.in-y { background: #dcfce7; border-color: #4ade80; color: #166534; }
+  .ch-cell.active-pair { transform: translateY(-2px); box-shadow: 0 2px 6px rgba(37, 99, 235, 0.3); border-width: 2px; }
+
+  .btn-group { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+  .mini-btn { border: 1px solid var(--border); background: var(--surface); padding: 4px 10px; border-radius: 7px; font-size: 12.5px; cursor: pointer; }
+  .mini-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  footer { margin-top: 28px; text-align: center; font-size: 13px; color: var(--subtle); }
+
+  @media (max-width: 860px) {
+    .line-table, .line-table tbody, .line-row, td.code-cell, td.note-cell { display: block; width: 100%; }
+    td.code-cell { border-right: none; border-bottom: 1px dashed #334155; }
+    td.note-cell { padding: 8px 14px 12px; }
+    .line-row.blank-row { display: none; }
+    .toggle-ex-btn { margin-left: 0; }
+  }
+
+  /* Day 2 additions */
+  .line-table { table-layout: fixed; }
+  .mini-table { border-collapse: collapse; margin: 8px 0 6px; font-size: 13px; background: #fff; color: var(--text); }
+  .mini-table th, .mini-table td { border: 1px solid var(--border); padding: 4px 10px; text-align: left; vertical-align: top; }
+  .mini-table th { background: var(--surface-2); font-weight: 600; }
+  .mini-table td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; white-space: nowrap; }
+  .mini-table tr.hit td { background: #dbeafe; }
+  .lab-card .mini-table { width: 100%; }
+
+  .calc-grid {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 6px 14px;
+    align-items: baseline;
+    padding: 12px 14px;
+    background: var(--surface-2);
+    border-radius: 10px;
+    font-size: 13.5px;
+    margin-bottom: 12px;
+  }
+  .calc-grid .k { color: var(--muted); }
+  .calc-grid .v { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+
+  .lab-note { padding: 9px 12px; border-radius: 10px; font-size: 13px; border: 1px solid; }
+  .lab-note.warn { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn-text); }
+  .lab-note.good { background: var(--good-bg); border-color: var(--good-border); color: var(--good-text); }
+  .lab-note code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; }
+
+  .mini-btn.on, .mini-btn.on:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  /* Day 3 additions */
+  .lab-card.lab-wide { grid-column: 1 / -1; }
+  .grp-label { font-size: 12.5px; color: var(--muted); font-weight: 600; align-self: center; margin-right: 2px; }
+
+  .mask-wrap { overflow-x: auto; }
+  .mask-table { border-collapse: separate; border-spacing: 3px; margin: 2px 0 12px; font-size: 12.5px; }
+  .mask-table th { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-weight: 600; color: var(--muted); padding: 0 4px; }
+  .mask-table th.row-head { text-align: right; white-space: nowrap; cursor: pointer; }
+  .mask-table th.row-sel, .mask-table th.col-sel { color: var(--accent); }
+  .mcell { width: 30px; height: 28px; text-align: center; border-radius: 6px; border: 1px solid var(--border); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-weight: 700; cursor: pointer; transition: all 0.12s ease; }
+  .mcell.on { background: #dbeafe; border-color: #93c5fd; color: #1e40af; }
+  .mcell.off { background: var(--surface-2); color: #94a3b8; }
+  .mcell.in-row { box-shadow: inset 0 0 0 1px var(--accent); }
+  .mcell.picked { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  .att-io { overflow-x: auto; margin-bottom: 10px; }
+  .att-in td, .att-in th { text-align: center; }
+  .att-in td { padding: 3px 4px; }
+  .num-in { width: 48px; padding: 3px 4px; border: 1px solid var(--border); border-radius: 6px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; text-align: right; }
+  .num-in:focus { outline: 2px solid var(--accent-border); border-color: var(--accent); }
+  .mat-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+  .mat-box { background: var(--surface-2); border-radius: 10px; padding: 8px 10px; }
+  .mat-title { font-size: 12.5px; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+  .mat { border-collapse: collapse; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; }
+  .mat td { padding: 3px 7px; text-align: right; border: 1px solid var(--border); background: #fff; min-width: 48px; }
+  .mat th { padding: 2px 6px; color: var(--muted); font-weight: 600; font-size: 11.5px; text-align: right; }
+  .mat td.ninf { color: #94a3b8; }
+  .mat td.leak { box-shadow: inset 0 0 0 2px #f59e0b; }
+  .mat td.sum { background: transparent; border: none; color: var(--muted); }
+
+  .spark { display: flex; align-items: flex-end; gap: 1px; height: 90px; padding: 4px; background: var(--surface-2); border-radius: 8px; }
+  .spark-bar { flex: 1; min-height: 1px; background: linear-gradient(180deg, #3b82f6, #2563eb); border-radius: 2px 2px 0 0; }
+  .spark-cap { font-size: 12px; color: var(--subtle); margin: 4px 0 12px; }
+
+  .cc-cols { display: flex; gap: 3px; flex-wrap: wrap; margin: 4px 0 12px; }
+  .cc-col { width: 24px; display: flex; flex-direction: column; align-items: center; }
+  .cc-track { width: 100%; height: 60px; background: var(--surface-2); border-radius: 6px; display: flex; align-items: flex-end; overflow: hidden; }
+  .cc-fill { width: 100%; background: linear-gradient(180deg, #f59e0b, #d97706); }
+  .cc-val { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 10px; color: var(--muted); margin-top: 2px; white-space: nowrap; }
+  .ch-cell.changed { background: #fef3c7; border-color: #f59e0b; color: #92400e; }
+  #cc-base, #cc-mod { gap: 3px; }
+  #cc-base .ch-cell, #cc-mod .ch-cell { width: 24px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Mini-Transformer Day 3 逐行代码精讲（带具体举例）</h1>
+    <p>左代码、右精讲 + 蓝色“举例”块，完整覆盖 <code>solutions/day3_solution.py</code>，并对照 <code>day3_skeleton.py</code> 的 4 个 TODO。页面上的计算结果都是用 PyTorch 实际跑出来的（训练的 loss 每台机器不一样，没有放进来）。点击任意行可锁定高亮。</p>
+    <div class="pipeline">
+      <div class="pipe-node"><strong>idx</strong><span>[32, 64]</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>embed（残差流 x）</strong><span>[32, 64, 64]</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>attn_norm</strong><span>[32, 64, 64]</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>q / k / v_proj</strong><span>[B, T, D] 各一份</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>q @ kᵀ / √d</strong><span>[B, T, T]</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>填 -inf + softmax</strong><span>[B, T, T]</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>weights @ v → o_proj</strong><span>[B, T, D]</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>x + 增量</strong><span>[32, 64, 64]</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>mlp_norm → SwiGLU，x + 增量</strong><span>[32, 64, 64]</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>norm_f → x @ w.T</strong><span>[32, 64, 65]</span></div>
+    </div>
+  </header>
+
+  <div class="legend">
+    <span class="pill"><code>B</code> batch：一次喂几段文字（32）</span>
+    <span class="pill"><code>T</code> 每段几个字符（64）</span>
+    <span class="pill"><code>D</code> 残差流宽度 <code>d_model</code>（64）</span>
+    <span class="pill"><code>d</code> q、k 的最后一维（今天单头，d = D = 64，√d = 8；手算例子用 2 或 4）</span>
+    <span class="pill"><code>H</code> SwiGLU 中间层宽度 <code>hidden_dim</code>（176）</span>
+    <span class="pill"><code>V</code> 词表大小 <code>vocab_size</code>（65）</span>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab-btn active" data-tab="sol">1. solutions/day3_solution.py（56 行）</button>
+    <button class="tab-btn" data-tab="todo">2. day3_skeleton.py 的 4 个 TODO</button>
+    <button class="tab-btn" data-tab="pit">3. 常见坑（错误写法实测）</button>
+    <button class="tab-btn" data-tab="shape">4. 形状与参数量</button>
+    <button class="tab-btn" data-tab="lab">5. 互动图解（mask / √d / 注意力）</button>
+    <button class="toggle-ex-btn" id="toggle-ex" type="button">隐藏举例</button>
+  </div>
+
+  <div id="tab-sol" class="tab-panel active"></div>
+  <div id="tab-todo" class="tab-panel"></div>
+  <div id="tab-pit" class="tab-panel"></div>
+  <div id="tab-shape" class="tab-panel"></div>
+
+  <div id="tab-lab" class="tab-panel">
+    <div class="lab-grid">
+      <div class="lab-card lab-wide">
+        <h3>实验 A：Michael Jordan 注意力计算器</h3>
+        <p class="desc">教程 1.3 节的例子：q、k 是 4 维（√4 = 2），v 的三维是 [名是 Michael, 姓是 Jordan, 篮球]。直接改输入框里的数，或者换一种写法，看每一步怎么变。橙色框是落在“后面”的权重：偷看。</p>
+        <div class="btn-group">
+          <span class="grp-label">预设</span>
+          <button class="mini-btn" onclick="setAttPreset('tutorial')">教程例子</button>
+          <button class="mini-btn" onclick="setAttPreset('uniform')">例 1：打分全是 0，v = 3、6、9</button>
+          <button class="mini-btn" onclick="setAttPreset('playsk')">plays 的 k 改成 [4, 0, 0, 0]</button>
+        </div>
+        <div class="btn-group">
+          <span class="grp-label">√d</span>
+          <button class="mini-btn att-scale" data-scale="1">除以 √4 = 2</button>
+          <button class="mini-btn att-scale" data-scale="0">不除（坑 4）</button>
+        </div>
+        <div class="btn-group">
+          <span class="grp-label">mask</span>
+          <button class="mini-btn att-mode" data-mode="fill">masked_fill 填 -inf（参考答案）</button>
+          <button class="mini-btn att-mode" data-mode="none">不加 mask</button>
+          <button class="mini-btn att-mode" data-mode="mul">scores * mask（坑 2）</button>
+          <button class="mini-btn att-mode" data-mode="after">softmax 之后乘 mask（坑 1）</button>
+          <button class="mini-btn att-mode" data-mode="triu">triu（坑 3）</button>
+        </div>
+        <div class="att-io" id="att-inputs"></div>
+        <div class="mat-row" id="att-steps"></div>
+        <div class="lab-note good" id="att-note"></div>
+      </div>
+
+      <div class="lab-card">
+        <h3>实验 B：因果 mask 长什么样</h3>
+        <p class="desc">第 i 行第 j 列为 True：第 i 位可以看第 j 位。点任意格子或行名看它的意思；切换按钮看三种写错的 mask；拖动 T 改序列长度。</p>
+        <div class="btn-group">
+          <button class="mini-btn mask-mode" data-mode="tril">tril（参考答案）</button>
+          <button class="mini-btn mask-mode" data-mode="triu">triu（坑 3）</button>
+          <button class="mini-btn mask-mode" data-mode="strict">tril(diagonal=-1)</button>
+          <button class="mini-btn mask-mode" data-mode="none">不加 mask</button>
+        </div>
+        <div class="slider-row">
+          <label for="mask-t"><strong>T</strong></label>
+          <input id="mask-t" type="range" min="1" max="8" step="1" value="4" />
+          <span class="temp-badge" id="mask-t-val">T = 4</span>
+        </div>
+        <div class="mask-wrap" id="mask-grid"></div>
+        <div class="calc-grid" id="mask-calc"></div>
+        <div class="lab-note good" id="mask-note"></div>
+      </div>
+
+      <div class="lab-card">
+        <h3>实验 C：√d 管着 softmax 有多尖</h3>
+        <p class="desc">2,000 行随机打分，每行 64 个位置。打分直接按标准差 √d 的正态分布抽（q·k 的标准差实测就是 √d）。随机数和正文实测用的不是同一组，数字会略有出入。</p>
+        <div class="btn-group">
+          <button class="mini-btn sq-mode" data-scale="1">除以 √d（参考答案）</button>
+          <button class="mini-btn sq-mode" data-scale="0">不除（坑 4）</button>
+        </div>
+        <div class="btn-group">
+          <button class="mini-btn" onclick="setSqD(2)">d = 4（手算例子）</button>
+          <button class="mini-btn" onclick="setSqD(6)">d = 64（今天）</button>
+          <button class="mini-btn" onclick="setSqD(12)">d = 4096</button>
+        </div>
+        <div class="slider-row">
+          <label for="sq-d"><strong>d</strong></label>
+          <input id="sq-d" type="range" min="0" max="12" step="1" value="6" />
+          <span class="temp-badge" id="sq-d-val">d = 64</span>
+        </div>
+        <div class="spark" id="sq-spark"></div>
+        <div class="spark-cap">第 0 行的 64 个权重，从大到小排；满格 = 1</div>
+        <div class="calc-grid" id="sq-calc"></div>
+        <div class="lab-note good" id="sq-note"></div>
+      </div>
+
+      <div class="lab-card">
+        <h3>实验 D：改一个字，看谁跟着变</h3>
+        <p class="desc">一个随机初始化的单头注意力（d = 8，参数是固定的一组随机数）。点下面一行的任意一个字把它换掉，或者用按钮。柱子是每个位置的输出变了多少（8 维里差得最多的那一维）。</p>
+        <div class="btn-group">
+          <button class="mini-btn cc-mask" data-mask="1">有 mask（参考答案）</button>
+          <button class="mini-btn cc-mask" data-mask="0">去掉 mask</button>
+        </div>
+        <div class="btn-group">
+          <button class="mini-btn" onclick="ccEdit('last')">改最后一个字</button>
+          <button class="mini-btn" onclick="ccEdit('first')">改第一个字</button>
+          <button class="mini-btn" onclick="ccEdit('shuffle')">打乱前面的字（最后一个不动）</button>
+          <button class="mini-btn" onclick="ccEdit('reset')">还原</button>
+        </div>
+        <div class="shift-demo">
+          <div style="font-size:12.5px;color:#1e40af;font-weight:600;">原文</div>
+          <div class="char-strip" id="cc-base"></div>
+          <div style="font-size:12.5px;color:#92400e;font-weight:600;margin-top:8px;">改过的（点一个字换掉它）</div>
+          <div class="char-strip" id="cc-mod"></div>
+          <div style="font-size:12.5px;color:var(--muted);font-weight:600;margin-top:8px;">每个位置的输出变了多少</div>
+          <div class="cc-cols" id="cc-bars"></div>
+        </div>
+        <div class="lab-note good" id="cc-note"></div>
+      </div>
+
+      <div class="lab-card lab-wide">
+        <h3>实验 E：注意力 + MLP 接力</h3>
+        <p class="desc">例 2 的注意力，接上 Day 2 的 Michael Jordan 通道（gate 行 [4, 0, 0]，up 行 [0, 1, 0]，down 列 [0, 0, 1]）。为了手算，跳过 RMSNorm，<code>o_proj</code> 取单位矩阵。残差流三维：[名是 Michael, 姓是 Jordan, 篮球]。</p>
+        <div class="btn-group">
+          <button class="mini-btn relay-mode" data-mode="seq">顺序（今天的写法）</button>
+          <button class="mini-btn relay-mode" data-mode="par">并行（GPT-J，坑 6）</button>
+          <button class="mini-btn relay-mode" data-mode="day2">没有注意力（Day 2）</button>
+        </div>
+        <table class="mini-table" id="relay-table"></table>
+        <div class="lab-note good" id="relay-note"></div>
+      </div>
+    </div>
+
+    <div class="section-card" style="margin-top:20px;">
+      <div class="section-head">
+        <h2>注意力：拿着问题去前面找</h2>
+        <span class="range">核心直觉</span>
+      </div>
+      <div style="padding:16px 22px;font-size:14px;color:var(--text);">
+        <p style="margin-top:0;">第 i 位的输出，是它自己和前面各位置的 v 的加权平均，权重由 q 和 k 的匹配程度决定：</p>
+        <p style="font-family:ui-monospace,Menlo,monospace;background:var(--surface-2);padding:10px 14px;border-radius:8px;margin:10px 0;">
+          out<sub>i</sub> = Σ<sub>j ≤ i</sub> softmax<sub>j</sub>( q<sub>i</sub> · k<sub>j</sub> / √d ) · v<sub>j</sub>
+        </p>
+        <p>q 是“我在找什么”，k 是“我是什么”，v 是“我能提供什么”。j ≤ i 就是因果 mask：只许往前看，因为生成第 i + 1 个字的时候，后面的字还不存在。</p>
+        <p><strong>为什么加了注意力，才有可能越过 Bigram 的天花板：</strong>Day 2 的 MLP 是逐位置的，第 t 位只看得到第 t 个字。注意力让第 t 位读到前面所有的字，MLP 再在读到的东西上加工。标签页 1 第 5 节实测：只改第一个字，Day 2 的模型只有第 0 位的 logits 变了，今天的模型 10 个位置全变了。</p>
+        <p style="margin-bottom:0;"><strong>还缺什么：</strong>公式里没有位置。把前面的字打乱，那一组打分只是换了个顺序，加权平均不变。刚初始化的 1 层 <code>MinimalLM(65, 64)</code> 实测：40 个字的序列，最后一个字不动、前 39 个打乱，最后一位的 logits 最多差 1.2e-07，只是浮点舍入。注意力只知道前面有哪些字，不知道它们的顺序。Day 5 的 RoPE 解决这个问题。</p>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    Mini-Transformer Day 3 逐行精讲（带具体举例）· 源码路径：<code>solutions/day3_solution.py</code> &amp; <code>day3_skeleton.py</code> · 教程：<code>docs/day3.md</code>
+  </footer>
+</div>
+
+<script>
+// Tuple format: [lineNumber, sourceCode, explanationHtml, optionalExampleHtml]
+
+const SOL_SECTIONS = [
+ {
+  "title": "1. 模块说明与导入",
+  "range": "L1 – L11",
+  "summary": "Day 1、Day 2 的部件直接从参考答案导入，今天只写注意力和新的 block。",
+  "lines": [
+   [
+    1,
+    "\"\"\"Day 3 参考答案。先自己写，写完或卡住再看。\"\"\"",
+    "模块 docstring。和前两天一样：先自己写，卡住再看。"
+   ],
+   [
+    2,
+    "import math",
+    "今天新导入 <code>math<\/code>，只用它的 <code>math.sqrt<\/code>。要开根号的 d 是 <code>q.shape[-1]<\/code>，一个普通的 Python 整数，用 <code>math.sqrt<\/code> 最直接。",
+    "<code>math.sqrt(64)<\/code> 返回 <code>8.0<\/code>，是 float。<code>math.sqrt(4)<\/code> 返回 <code>2.0<\/code>：教程的手算例子里 q、k 是 4 维，打分要除以 2。"
+   ],
+   [
+    3,
+    "",
+    ""
+   ],
+   [
+    4,
+    "import torch",
+    "导入 PyTorch。今天新用到 <code>torch.tril<\/code>、<code>transpose<\/code>、<code>masked_fill<\/code>。"
+   ],
+   [
+    5,
+    "import torch.nn as nn",
+    "导入 <code>nn<\/code>，用来继承 <code>nn.Module<\/code>、建 <code>nn.ModuleList<\/code>。<code>nn.MultiheadAttention<\/code>、<code>nn.Linear<\/code> 今天禁用。"
+   ],
+   [
+    6,
+    "",
+    ""
+   ],
+   [
+    7,
+    "from solutions.day1_solution import CharTokenizer, ManualEmbedding, stable_softmax  # noqa: F401",
+    "从 Day 1 参考答案导入三个部件。今天真正用到的是 <code>stable_softmax<\/code>：注意力权重就是用它算的。另外两个是给训练脚本用的，它写的是 <code>m.CharTokenizer<\/code>。",
+    "今天 <code>stable_softmax<\/code> 要处理带 <code>-inf<\/code> 的行。逐步实测：<pre>[4, 0, -inf]  减去最大值 4  → [0, -4, -inf]\nexp                          → [1, 0.0183, 0]\n除以总和 1.0183              → [0.9820, 0.0180, 0]<\/pre>exp(-inf) 实测正好是 0。"
+   ],
+   [
+    8,
+    "from solutions.day2_solution import ManualLinear, RMSNorm, SwiGLU, MLPBlock, silu, swiglu_hidden_dim  # noqa: F401",
+    "从 Day 2 参考答案导入。今天的 4 个投影都是 <code>ManualLinear<\/code>，block 里的 MLP 原样用 Day 2 的 <code>SwiGLU<\/code>，两个 <code>RMSNorm<\/code> 也是 Day 2 的。比骨架 L15 多导入了 <code>MLPBlock<\/code> 和 <code>silu<\/code>，这个文件里没用到，只是方便别人从这里取。"
+   ],
+   [
+    9,
+    "from solutions.day2_solution import MinimalLM as Day2LM",
+    "把 Day 2 的 <code>MinimalLM<\/code> 改名成 <code>Day2LM<\/code> 导入。今天要定义一个同名的新 <code>MinimalLM<\/code>，改名后两者不会混。",
+    "L51 写成 <code>class MinimalLM(Day2LM):<\/code>。训练脚本也导入了 Day 2 的模型，拿它当对照组：只有 MLP、没有注意力。"
+   ],
+   [
+    10,
+    "",
+    ""
+   ],
+   [
+    11,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "2. causal_mask：只许往前看",
+  "range": "L12 – L15 · TODO 1",
+  "summary": "<code>[T, T]<\/code> 的 bool 矩阵，第 i 行第 j 列为 True 表示第 i 位可以看第 j 位。只有 j ≤ i 时是 True：下三角，含对角线。它和数据无关，只取决于 T。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong>三个坑：<\/strong>① 写成 <code>torch.triu<\/code>：每一位只能看自己和后面，正好反了。② 写成 <code>torch.tril(..., diagonal=-1)<\/code>：连自己也看不到，第 0 行全被挡住，softmax 得 <code>nan<\/code>。这两个的实测见“常见坑”第 3 条。③ 漏了 <code>dtype=torch.bool<\/code>：得到的是 0/1 的浮点数，L20 的 <code>~mask<\/code> 实测报 <code>TypeError: ~ (operator.invert) is only implemented on integer and Boolean-type tensors<\/code>，8 个测试挂 7 个。"
+  },
+  "lines": [
+   [
+    12,
+    "def causal_mask(T: int) -> torch.Tensor:",
+    "输入序列长度 T，返回 <span class='shape-tag'>[T, T]<\/span> 的 bool 张量。"
+   ],
+   [
+    13,
+    "    return torch.tril(torch.ones(T, T, dtype=torch.bool))",
+    "<code>torch.ones(T, T, dtype=torch.bool)<\/code> 先建一个全是 True 的方阵；<code>torch.tril<\/code>（tri = triangle，l = lower）只保留对角线和它左下方的元素，其余变成 False。",
+    "<pre>causal_mask(4) =\n[[ True, False, False, False],   # 第 0 位只能看自己\n [ True,  True, False, False],   # 第 1 位看 0、1\n [ True,  True,  True, False],\n [ True,  True,  True,  True]]   # 最后一位看全部<\/pre>True 的个数是 T(T+1)/2：<code>causal_mask(64).sum()<\/code> 实测 2080，占 64 × 64 = 4096 个格子的一半多一点。"
+   ],
+   [
+    14,
+    "",
+    ""
+   ],
+   [
+    15,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "3. attention：缩放点积注意力",
+  "range": "L16 – L24 · TODO 2",
+  "summary": "四步：打分 q·kᵀ/√d → 把后面的位置填成 -inf → softmax 得权重 → 按权重把 v 加起来。返回输出和权重两样东西。下面的举例用教程里的两个手算例子。",
+  "callout": [
+   {
+    "type": "info",
+    "html": "<strong>例 1：打分全是 0，因果注意力就是前缀平均<\/strong>（教程 1.2 节）。q = k = <code>zeros(3, 2)<\/code>，v = <code>[[3], [6], [9]]<\/code>。打分全是 0，加上 mask 后第 i 行只剩 i + 1 个 0，softmax 平均分：权重 <code>[[1, 0, 0], [1/2, 1/2, 0], [1/3, 1/3, 1/3]]<\/code>，输出 <code>[3, 4.5, 6]<\/code>。第 0 位是 3，第 1 位是 (3 + 6) / 2，第 2 位是 (3 + 6 + 9) / 3。刚初始化的模型就接近这种情况，见 L34 的举例。"
+   },
+   {
+    "type": "info",
+    "html": "<strong>例 2：Michael Jordan plays<\/strong>（教程 1.3 节）。q、k 是 4 维，√4 = 2；v 的三维是 [名是 Michael, 姓是 Jordan, 篮球]。用 <code>attention(q, k, v)<\/code> 实测：<table class='mini-table'><tr><th>位置<\/th><th>q（我在找什么）<\/th><th>k（我是什么）<\/th><th>v（我能提供什么）<\/th><th>权重<\/th><th>输出<\/th><\/tr><tr><td>Michael<\/td><td class='mono'>[0, 0, 0, 0]<\/td><td class='mono'>[4, 0, 0, 0]<\/td><td class='mono'>[1, 0, 0]<\/td><td class='mono'>[1, 0, 0]<\/td><td class='mono'>[1, 0, 0]<\/td><\/tr><tr><td>Jordan<\/td><td class='mono'>[2, 0, 0, 0]<\/td><td class='mono'>[0, 4, 0, 0]<\/td><td class='mono'>[0, 1, 0]<\/td><td class='mono'>[0.982, 0.018, 0]<\/td><td class='mono'><strong>[0.98, 0.02, 0]<\/strong><\/td><\/tr><tr><td>plays<\/td><td class='mono'>[2, 2, 0, 0]<\/td><td class='mono'>[0, 0, 0, 0]<\/td><td class='mono'>[0, 0, 0]<\/td><td class='mono'>[0.495, 0.495, 0.009]<\/td><td class='mono'>[0.50, 0.50, 0]<\/td><\/tr><\/table>Jordan 这一位拿到了 0.98 份“名是 Michael”，Day 2 的 MLP 才有可能判断出“篮球”（见第 5 节的接力例子）。去掉 mask，Michael 那一行会变成 <code>[1/3, 1/3, 1/3]<\/code>，输出 <code>[0.33, 0.33, 0]<\/code>：它“知道”了下一个字是 Jordan。训练时能偷看，生成时后面的字还不存在，模型就学歪了。"
+   },
+   {
+    "type": "info",
+    "html": "<strong>为什么除以 √d：<\/strong>q、k 的每个数都是标准正态时，q·k 是 d 个乘积相加，标准差实测正好约是 √d：d = 64 时 7.95，d = 4096 时 64.2。除以 √d 以后都回到 1 左右。打分的标准差越大，softmax 越尖。实测（d = 64 两行用的是训练脚本实验 0 的设置）：<table class='mini-table'><tr><th>设置（64 个位置）<\/th><th>打分的标准差<\/th><th>最大权重的平均<\/th><th>超过 0.99 的行<\/th><th>雅可比范数中位数<\/th><\/tr><tr><td>d = 64，除以 √d<\/td><td class='mono'>1.0<\/td><td class='mono'>0.11<\/td><td class='mono'>0%<\/td><td class='mono'>0.18<\/td><\/tr><tr><td>d = 64，不除<\/td><td class='mono'>8.0<\/td><td class='mono'>0.80<\/td><td class='mono'>20%<\/td><td class='mono'>0.19<\/td><\/tr><tr><td>d = 4096，除以 √d<\/td><td class='mono'>1.0<\/td><td class='mono'>0.11<\/td><td class='mono'>0%<\/td><td class='mono'>0.18<\/td><\/tr><tr class='hit'><td>d = 4096，不除<\/td><td class='mono'>63.9<\/td><td class='mono'>0.97<\/td><td class='mono'>84%<\/td><td class='mono'>6.7e-08<\/td><\/tr><\/table>雅可比范数衡量“打分稍微变一点，权重跟着变多少”。它接近 0，梯度就传不回 q、k，它们学不动。“互动图解”里有滑块。"
+   },
+   {
+    "type": "warn",
+    "html": "<strong>四个坑（实测见“常见坑”标签页）：<\/strong>① L20、L21 顺序反了，先 softmax 再把后面的权重清零：每行加起来不到 1，后面的字还能通过分母影响前面。② 用 <code>scores * mask<\/code> 代替填 -inf：被挡住的打分变成 0，exp(0) = 1，照样分到权重。③ L17 忘了除以 √d。④ L17 用 <code>k.T<\/code>：3 维张量会连 batch 那一维也翻过来，直接报错。"
+   }
+  ],
+  "lines": [
+   [
+    16,
+    "def attention(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, causal: bool = True):",
+    "输入 q、k <span class='shape-tag'>[..., T, d]<\/span>，v <span class='shape-tag'>[..., T, d_v]<\/span>。<code>...<\/code> 表示前面有几维都行：手算例子是 2 维的 <code>[T, d]<\/code>，模型里是 3 维的 <code>[B, T, d]<\/code>。<code>causal<\/code> 默认 True；只有训练脚本的实验 5（偷看答案）传 False。",
+    "例 2：q、k 是 <code>[3, 4]<\/code>，v 是 <code>[3, 3]<\/code>。模型里 q、k、v 都是 <code>[32, 64, 64]<\/code>。"
+   ],
+   [
+    17,
+    "    scores = q @ k.transpose(-2, -1) / math.sqrt(q.shape[-1])",
+    "打分：第 i 位的 q 和第 j 位的 k 做点积，越大说明 i 越想看 j。<code>k.transpose(-2, -1)<\/code> 只交换最后两维，<span class='shape-tag'>[..., T, d]<\/span> → <span class='shape-tag'>[..., d, T]<\/span>，<code>q @ ...<\/code> 得 <span class='shape-tag'>[..., T, T]<\/span>。<code>q.shape[-1]<\/code> 就是 d。<code>@<\/code> 和 <code>/<\/code> 优先级相同，从左往右算：先乘，再除。",
+    "例 2 逐步实测：<pre>q @ kᵀ = [[0, 0, 0],    # Michael 的 q 全是 0，和谁都不匹配\n          [8, 0, 0],    # Jordan 的 q [2,0,0,0] 碰上 Michael 的 k [4,0,0,0]\n          [8, 8, 0]]    # plays 找名，也找姓\n÷ √4 = 2 →\n         [[0, 0, 0],\n          [4, 0, 0],\n          [4, 4, 0]]<\/pre>右上方三个格子（j > i）也算出了打分，下一步才把它们挡掉。<br>形状：<code>[2, 6, 16] @ [2, 16, 6]<\/code> → <code>[2, 6, 6]<\/code>。"
+   ],
+   [
+    18,
+    "    if causal:",
+    "只有 <code>causal<\/code> 为 True 才加 mask。默认就是 True。"
+   ],
+   [
+    19,
+    "        mask = causal_mask(q.shape[-2]).to(q.device)",
+    "<code>q.shape[-2]<\/code> 是 T。<code>.to(q.device)<\/code> 把 mask 放到和打分同一个设备上：在 CPU 上什么也不做，用 GPU 时就必须有。",
+    "在 Mac 的 GPU（<code>mps<\/code>）上实测：去掉 <code>.to(q.device)<\/code>，报 <code>RuntimeError: expected self and mask to be on the same device, but got mask on cpu and self on mps:0<\/code>。"
+   ],
+   [
+    20,
+    "        scores = scores.masked_fill(~mask, float(\"-inf\"))",
+    "<code>~mask<\/code> 把 True 和 False 对调，得到“不许看”的格子；<code>masked_fill<\/code> 把这些格子填成 -inf。mask 是 <span class='shape-tag'>[T, T]<\/span>，自动广播到每个 batch。<code>masked_fill<\/code> 末尾没有下划线，不改原张量，而是返回一个新的，所以要写 <code>scores = ...<\/code>。",
+    "<pre>~causal_mask(3) = [[False,  True,  True],\n                   [False, False,  True],\n                   [False, False, False]]\n填完：[[0, -inf, -inf],\n       [4,    0, -inf],\n       [4,    4,    0]]<\/pre>漏了 <code>scores =<\/code>，mask 等于没加：实测 8 个测试挂 5 个。"
+   ],
+   [
+    21,
+    "    weights = stable_softmax(scores)",
+    "Day 1 写的 softmax，沿最后一维，每一行变成加起来为 1 的权重。exp(-inf) = 0，被挡住的位置权重正好是 0。对角线永远是 True，每行至少有一个有限的数，不会出现整行 -inf。",
+    "<pre>[0, -inf, -inf]  →  [1,     0,     0    ]\n[4,    0, -inf]  →  [0.982, 0.018, 0    ]\n[4,    4,    0]  →  [0.495, 0.495, 0.009]<\/pre>Jordan 那一行：e⁴ ≈ 54.6，54.6 / (54.6 + 1) = 0.982。<br>整行都是 -inf 时 softmax 实测得 <code>[nan, nan, nan]<\/code>，<code>diagonal=-1<\/code> 就是这样出事的。"
+   ],
+   [
+    22,
+    "    return weights @ v, weights",
+    "加权求和：第 i 行的权重乘上各位置的 v，再加起来。<span class='shape-tag'>[..., T, T]<\/span> @ <span class='shape-tag'>[..., T, d_v]<\/span> → <span class='shape-tag'>[..., T, d_v]<\/span>。权重也一起返回，测试和训练脚本要看它。",
+    "<pre>Michael：1 × [1,0,0]                       = [1,    0,    0]\nJordan ：0.982 × [1,0,0] + 0.018 × [0,1,0]  = [0.98, 0.02, 0]\nplays  ：0.495 × [1,0,0] + 0.495 × [0,1,0]\n         + 0.009 × [0,0,0]                 = [0.50, 0.50, 0]<\/pre>例 1：<code>[1/3, 1/3, 1/3] @ [3, 6, 9]<\/code> = 6。"
+   ],
+   [
+    23,
+    "",
+    ""
+   ],
+   [
+    24,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "4. CausalSelfAttention：q、k、v 从哪来",
+  "range": "L25 – L37 · TODO 3",
+  "summary": "同一个残差流 x，经过三个不同的线性层，变成 q（我在找什么）、k（我是什么）、v（我能提供什么）。注意力算完，再经过 <code>o_proj<\/code> 整理一下，结果要加回残差流。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong>两个常见错误（实测）：<\/strong>① L35 漏了 <code>o_proj<\/code>，直接 <code>return out<\/code>：挂 2 个。其中 <code>test_block_two_residuals<\/code> 报的是“两个子层输出都是 0 时，block 应该原样输出 x：是不是忘了加回 x？”，提示有点绕：测试靠把 <code>o_proj.weight<\/code> 清零来关掉注意力，你没用 <code>o_proj<\/code>，就关不掉。② L34 传了 <code>causal=False<\/code>：挂 3 个，<code>test_attention_is_causal<\/code> 报“改了最后一个字，前面的位置也变了：mask 没起作用，模型在偷看后面”。"
+  },
+  "lines": [
+   [
+    25,
+    "class CausalSelfAttention(nn.Module):",
+    "单头：q、k、v 都是完整的 D 维，只算一组注意力权重。Day 4 会拆成多个头。"
+   ],
+   [
+    26,
+    "    def __init__(self, d_model: int):",
+    "只需要 D 一个参数。"
+   ],
+   [
+    27,
+    "        super().__init__()",
+    "初始化父类，4 个线性层才能登记成子模块。"
+   ],
+   [
+    28,
+    "        self.q_proj = ManualLinear(d_model, d_model)",
+    "q：我在找什么。D → D。名字和 Hugging Face 一致（Llama、OLMo 2 也叫 <code>q_proj<\/code>），测试按名字找。",
+    "<code>q_proj.weight<\/code> 形状 <code>[64, 64]<\/code>，4,096 个参数。"
+   ],
+   [
+    29,
+    "        self.k_proj = ManualLinear(d_model, d_model)",
+    "k：我是什么。和别的位置的 q 做点积，决定自己被看中多少。"
+   ],
+   [
+    30,
+    "        self.v_proj = ManualLinear(d_model, d_model)",
+    "v：被看中以后交出去的内容。k 决定“谁被看”，v 决定“交出什么”，两件事分开学。",
+    "例 2 里 Michael 的 k 是 <code>[4, 0, 0, 0]<\/code>（“我是一个名”），v 是 <code>[1, 0, 0]<\/code>（“名是 Michael”）。k 用来被找到，v 是被取走的东西。"
+   ],
+   [
+    31,
+    "        self.o_proj = ManualLinear(d_model, d_model)",
+    "o（output）：把取回来的东西整理一下，再加回残差流。",
+    "<code>CausalSelfAttention(64)<\/code> 实测 16,384 = 4 × 64² 个参数：4 个 <code>[64, 64]<\/code>。"
+   ],
+   [
+    32,
+    "",
+    ""
+   ],
+   [
+    33,
+    "    def forward(self, x: torch.Tensor) -> torch.Tensor:",
+    "<span class='shape-tag'>[B, T, D]<\/span> → <span class='shape-tag'>[B, T, D]<\/span>。进出形状一样，才能加回残差流。"
+   ],
+   [
+    34,
+    "        out, _ = attention(self.q_proj(x), self.k_proj(x), self.v_proj(x))",
+    "三个投影各算一次，形状都是 <span class='shape-tag'>[B, T, D]<\/span>，交给 L16 的 <code>attention<\/code>。q、k、v 都来自同一个 x，所以叫“自”注意力。返回的权重这里用不上，用 <code>_<\/code> 接住扔掉。",
+    "刚初始化时投影的权重都很小（标准差 0.02），打分几乎都是 0，注意力接近例 1 的前缀平均。<code>torch.manual_seed(0)<\/code> 后建 <code>MinimalLM(65, 64)<\/code>，喂 <code>[32, 64]<\/code> 的随机输入：第一个 block 里，第一段的最后一位分给 64 个位置的权重实测在 0.01506 到 0.01623 之间，而 1/64 = 0.015625。训练要做的，就是让这些权重从平均分变成有偏好。"
+   ],
+   [
+    35,
+    "        return self.o_proj(out)",
+    "最后过 <code>o_proj<\/code>，输出 <span class='shape-tag'>[B, T, D]<\/span>。",
+    "同样的设置下，这个增量的 RMS 实测约 0.0071，比残差流本身（约 0.02）还小：一开始几乎不改动残差流。"
+   ],
+   [
+    36,
+    "",
+    ""
+   ],
+   [
+    37,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "5. Block：先交流，再消化",
+  "range": "L38 – L50 · TODO 4",
+  "summary": "两次 Pre-Norm 残差：x ← x + Attn(Norm(x))，然后 x ← x + MLP(Norm(x))。注意力在位置之间搬运信息，MLP 在每个位置内部加工。",
+  "callout": [
+   {
+    "type": "info",
+    "html": "<strong>接力：注意力搬来的东西，MLP 接着用。<\/strong>把 Day 2 的 Michael Jordan 通道（gate 行 [4, 0, 0]，up 行 [0, 1, 0]，down 列 [0, 0, 1]）接在例 2 后面。为了手算，跳过 RMSNorm，<code>o_proj<\/code> 取单位矩阵；残差流就用 [名是 Michael, 姓是 Jordan, 篮球] 这三维，三个位置起初分别是 [1, 0, 0]、[0, 1, 0]、[0, 0, 0]。实测：<table class='mini-table'><tr><th>写法<\/th><th>Jordan 位上 MLP 读到的 x<\/th><th>门 silu(4x₁)<\/th><th>内容 x₂<\/th><th>写进“篮球”维<\/th><\/tr><tr class='hit'><td>顺序（今天的写法）<\/td><td class='mono'>[0.98, 1.02, 0]<\/td><td class='mono'>silu(3.93) = 3.85<\/td><td class='mono'>1.02<\/td><td class='mono'><strong>3.92<\/strong><\/td><\/tr><tr><td>并行（GPT-J 的写法）<\/td><td class='mono'>[0, 1, 0]<\/td><td class='mono'>silu(0) = 0<\/td><td class='mono'>1<\/td><td class='mono'><strong>0<\/strong><\/td><\/tr><tr><td>Day 2（没有注意力）<\/td><td class='mono'>[0, 1, 0]<\/td><td class='mono'>silu(0) = 0<\/td><td class='mono'>1<\/td><td class='mono'><strong>0<\/strong><\/td><\/tr><\/table>只有顺序写法，MLP 才读得到注意力刚搬来的“名是 Michael”。“互动图解”里可以切换这三种写法。"
+   },
+   {
+    "type": "warn",
+    "html": "<strong>常见错误（L47–L48）：<\/strong>写成一行 <code>return x + self.attn(self.attn_norm(x)) + self.mlp(self.mlp_norm(x))<\/code>，也就是并行 block，见“常见坑”第 6 条。另外两种写法实测也只挂 <code>test_block_two_residuals<\/code>，报“应为 x = x + attn(attn_norm(x))；x = x + mlp(mlp_norm(x))”：L48 漏了 <code>x +<\/code>；或者先 <code>x = self.attn_norm(x)<\/code> 再加（加回的是归一化以后的 x，Day 2 坑 5 的老问题）。"
+   }
+  ],
+  "lines": [
+   [
+    38,
+    "class Block(nn.Module):",
+    "完整的 Transformer block。Day 2 的 <code>MLPBlock<\/code> 只有 MLP 那一半，今天前面加上注意力。"
+   ],
+   [
+    39,
+    "    def __init__(self, d_model: int, hidden_dim: int):",
+    "D 和 H 两个参数。骨架里整个 <code>__init__<\/code> 已经写好。"
+   ],
+   [
+    40,
+    "        super().__init__()",
+    "初始化父类。"
+   ],
+   [
+    41,
+    "        self.attn_norm = RMSNorm(d_model)",
+    "注意力前面的 RMSNorm。两个子层各有一个 RMSNorm，各学各的 <code>weight<\/code>。"
+   ],
+   [
+    42,
+    "        self.attn = CausalSelfAttention(d_model)",
+    "今天写的注意力。",
+    "16,384 个参数。"
+   ],
+   [
+    43,
+    "        self.mlp_norm = RMSNorm(d_model)",
+    "MLP 前面的 RMSNorm。Day 2 只有一个，叫 <code>norm<\/code>；今天一个 block 里有两个，名字要分得清。"
+   ],
+   [
+    44,
+    "        self.mlp = SwiGLU(d_model, hidden_dim)",
+    "Day 2 的 SwiGLU，原样搬来。",
+    "整个 <code>Block(64, 176)<\/code> 实测 50,304 个参数 = 16,384（注意力）+ 33,792（SwiGLU）+ 2 × 64（两个 RMSNorm），也就是 4D² + 3DH + 2D。注意力占 33%，SwiGLU 占 67%。"
+   ],
+   [
+    45,
+    "",
+    ""
+   ],
+   [
+    46,
+    "    def forward(self, x: torch.Tensor) -> torch.Tensor:",
+    "<span class='shape-tag'>[B, T, D]<\/span> → <span class='shape-tag'>[B, T, D]<\/span>。"
+   ],
+   [
+    47,
+    "        x = x + self.attn(self.attn_norm(x))",
+    "第一次残差：归一化出一份副本给注意力读，注意力的结果加回 x。这一行之后，每个位置的向量里混进了前面位置的信息。",
+    "两个刚初始化的 1 层模型，喂同一段 10 个字，只改第一个字，看 10 个位置的 logits 各变了多少（实测最大变化）：<pre>Day 2 的模型   1.47  0     0     0     …  0\nDay 3 的模型   0.93  0.25  0.15  0.14  …  0.08<\/pre>Day 2 只有第 0 位变；今天 10 个位置全变了。"
+   ],
+   [
+    48,
+    "        return x + self.mlp(self.mlp_norm(x))",
+    "第二次残差：这里的 x 是 L47 加完以后的，MLP 读得到注意力刚搬来的信息。",
+    "<code>torch.manual_seed(0)<\/code> 建 <code>Block(64, 176)<\/code>，输入 <code>[1, 8, 64]<\/code>，只改第一个字：第 1–7 位的 MLP 增量都变了（实测 1.8e-04 到 3.7e-05）。换成并行写法，这 7 位的 MLP 增量完全不变，差 0。"
+   ],
+   [
+    49,
+    "",
+    ""
+   ],
+   [
+    50,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "6. MinimalLM：Day 2 的模型换上新 block（现成的）",
+  "range": "L51 – L56",
+  "summary": "继承 Day 2 的 <code>MinimalLM<\/code>，只把 <code>blocks<\/code> 换成今天的 Block。<code>forward<\/code>、<code>generate<\/code> 一行没写，直接继承。骨架里这一段已经写好。",
+  "callout": {
+   "type": "info",
+   "html": "<strong>继承链：<\/strong>实测方法查找顺序（MRO）：Day 3 的 <code>MinimalLM<\/code> → Day 2 的 → Day 1 的 → <code>nn.Module<\/code> → <code>object<\/code>。<code>MinimalLM.forward is Day2LM.forward<\/code> 和 <code>MinimalLM.generate is Day2LM.generate<\/code> 实测都是 <code>True<\/code>。Day 2 的 <code>forward<\/code> 只是依次调用 <code>self.blocks<\/code> 里的每个 block，不管里面装的是什么，所以换掉 <code>blocks<\/code> 就够了。"
+  },
+  "lines": [
+   [
+    51,
+    "class MinimalLM(Day2LM):",
+    "继承 Day 2 的模型（L9 改名成了 <code>Day2LM<\/code>）。新类和旧类同名，训练脚本和测试照旧写 <code>m.MinimalLM<\/code>。"
+   ],
+   [
+    52,
+    "    def __init__(self, vocab_size: int, d_model: int, n_layers: int = 1,",
+    "参数和 Day 2 完全一样。"
+   ],
+   [
+    53,
+    "                 hidden_dim: int | None = None, tie_weights: bool = True):",
+    "同上：<code>hidden_dim<\/code> 可以不传，<code>tie_weights<\/code> 默认共享。"
+   ],
+   [
+    54,
+    "        super().__init__(vocab_size, d_model, n_layers=0, hidden_dim=hidden_dim, tie_weights=tie_weights)",
+    "先跑 Day 2 的构造函数，但传 <code>n_layers=0<\/code>：Embedding、<code>norm_f<\/code> 照建，MLPBlock 一个也不建，反正下一行要换掉。这里用关键字传参，不怕顺序写错。",
+    "<code>Day2LM(65, 64, n_layers=0)<\/code> 实测 4,224 个参数 = 4,160（Embedding）+ 64（<code>norm_f<\/code>），<code>blocks<\/code> 是空列表。"
+   ],
+   [
+    55,
+    "        hidden_dim = hidden_dim or swiglu_hidden_dim(d_model)",
+    "和 Day 2 一样：不传就用 <code>swiglu_hidden_dim(d_model)<\/code>。",
+    "D = 64 时 H = 176。"
+   ],
+   [
+    56,
+    "        self.blocks = nn.ModuleList([Block(d_model, hidden_dim) for _ in range(n_layers)])",
+    "建 <code>n_layers<\/code> 个今天的 Block，换掉空列表。必须用 <code>nn.ModuleList<\/code>，里面的参数才会被登记。",
+    "<code>MinimalLM(65, 64)<\/code> 的全部参数（<code>named_parameters()<\/code> 实测）：<pre>embed.weight                    [65, 64]\nblocks.0.attn_norm.weight       [64]\nblocks.0.attn.q_proj.weight     [64, 64]\nblocks.0.attn.k_proj.weight     [64, 64]\nblocks.0.attn.v_proj.weight     [64, 64]\nblocks.0.attn.o_proj.weight     [64, 64]\nblocks.0.mlp_norm.weight        [64]\nblocks.0.mlp.gate_proj.weight   [176, 64]\nblocks.0.mlp.up_proj.weight     [176, 64]\nblocks.0.mlp.down_proj.weight   [64, 176]\nnorm_f.weight                   [64]<\/pre>合计 54,528 个。Day 2 是 38,080 个，多出的 16,448 = 16,384（注意力）+ 64（<code>attn_norm<\/code>）。"
+   ]
+  ]
+ }
+];
+
+const TODO_SECTIONS = [
+ {
+  "title": "0. 文件头：规则与导入",
+  "range": "骨架 L1 – L18",
+  "summary": "先看规则：哪些现成的东西不能用，写完怎么验收。",
+  "lines": [
+   [
+    1,
+    "\"\"\"Day 3：因果自注意力（单头）。每个位置终于能看到前文了。",
+    "今天的主题：因果自注意力，单头。每个位置终于能看到前文了。"
+   ],
+   [
+    2,
+    "",
+    ""
+   ],
+   [
+    3,
+    "规则：禁用 F.scaled_dot_product_attention / nn.MultiheadAttention、torch.softmax / F.softmax / x.softmax、",
+    "禁用清单：现成的注意力（<code>F.scaled_dot_product_attention<\/code>、<code>nn.MultiheadAttention<\/code>），现成的 softmax（三种写法都禁）。<code>test_no_forbidden_apis<\/code> 会读源码检查。",
+    "实测：L21 写成 <code>scores.softmax(-1)<\/code>，报“今天要自己写，不能用现成的实现：attention 里用了 scores.softmax”；写成 <code>torch.nn.functional.softmax(scores, dim=-1)<\/code> 也一样被抓住。这两种写法其余 7 个测试都能过：数是对的，只是犯规。"
+   ],
+   [
+    4,
+    "nn.Linear / F.linear。softmax 用 Day 1 写的 stable_softmax，线性层用 Day 2 写的 ManualLinear。",
+    "<code>nn.Linear<\/code>、<code>F.linear<\/code> 也禁用。softmax 用 Day 1 的 <code>stable_softmax<\/code>，线性层用 Day 2 的 <code>ManualLinear<\/code>。"
+   ],
+   [
+    5,
+    "只用 @、transpose、masked_fill、torch.tril、math.sqrt 这些基础操作，把 4 个 TODO 填完（记得删掉 raise）。",
+    "今天只需要这五样基础操作。每写完一个 TODO，删掉那一行 <code>raise NotImplementedError<\/code>。"
+   ],
+   [
+    6,
+    "验收：pytest -v test_day3.py，然后 python train_day3.py",
+    "验收：先 <code>pytest -v test_day3.py<\/code>，再 <code>python train_day3.py<\/code>。想用参考答案跑测试：<code>IMPL=solutions.day3_solution pytest -v test_day3.py<\/code>，实测 8 个全过。"
+   ],
+   [
+    7,
+    "\"\"\"",
+    "docstring 结束。"
+   ],
+   [
+    8,
+    "import math",
+    "= 答案 L2。"
+   ],
+   [
+    9,
+    "",
+    ""
+   ],
+   [
+    10,
+    "import torch",
+    "= 答案 L4。"
+   ],
+   [
+    11,
+    "import torch.nn as nn",
+    "= 答案 L5。"
+   ],
+   [
+    12,
+    "",
+    ""
+   ],
+   [
+    13,
+    "# Day 1、Day 2 的部件直接用参考答案，保证今天的结果不受前两天代码的影响。",
+    "Day 1、Day 2 的部件直接用参考答案，今天的结果不受你前两天代码的影响。"
+   ],
+   [
+    14,
+    "from solutions.day1_solution import CharTokenizer, ManualEmbedding, stable_softmax  # noqa: F401",
+    "= 答案 L7。"
+   ],
+   [
+    15,
+    "from solutions.day2_solution import ManualLinear, RMSNorm, SwiGLU, swiglu_hidden_dim  # noqa: F401",
+    "= 答案 L8，少导入了 <code>MLPBlock<\/code> 和 <code>silu<\/code>，今天用不上。"
+   ],
+   [
+    16,
+    "from solutions.day2_solution import MinimalLM as Day2LM",
+    "= 答案 L9。"
+   ],
+   [
+    17,
+    "",
+    ""
+   ],
+   [
+    18,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "TODO 1：causal_mask",
+  "range": "骨架 L19 – L28 → 答案 L12 – L13",
+  "summary": "一行。对应测试 <code>test_causal_mask<\/code>：dtype 是 bool，形状 [3, 3]，和下三角一致；T = 64 时也和 <code>torch.tril<\/code> 一致。",
+  "lines": [
+   [
+    19,
+    "def causal_mask(T: int) -> torch.Tensor:",
+    "= 答案 L12。"
+   ],
+   [
+    20,
+    "    \"\"\"因果 mask：[T, T] 的 bool 矩阵。第 i 行第 j 列为 True，表示第 i 位可以看第 j 位。",
+    "约定：第 i 行第 j 列为 True，表示第 i 位可以看第 j 位。“行”是正在找的位置，“列”是被看的位置。"
+   ],
+   [
+    21,
+    "",
+    ""
+   ],
+   [
+    22,
+    "    T = 3 时：",
+    "T = 3 的样子："
+   ],
+   [
+    23,
+    "        [[True,  False, False],",
+    "第 0 行：只能看自己。"
+   ],
+   [
+    24,
+    "         [True,  True,  False],",
+    "第 1 行：看第 0、1 位。"
+   ],
+   [
+    25,
+    "         [True,  True,  True ]]",
+    "第 2 行：全都能看。"
+   ],
+   [
+    26,
+    "    \"\"\"",
+    "docstring 结束。"
+   ],
+   [
+    27,
+    "    # TODO 1: 一行。torch.ones(T, T, dtype=torch.bool) 再用 torch.tril 取下三角（含对角线）",
+    "→ 答案 L13：<code>return torch.tril(torch.ones(T, T, dtype=torch.bool))<\/code>。",
+    "漏了 <code>dtype=torch.bool<\/code>，实测 8 个测试挂 7 个：<code>test_causal_mask<\/code> 报“mask 应该是 bool 张量：后面要用 ~mask 取反”，另外 6 个报 <code>TypeError: ~ (operator.invert) is only implemented on integer and Boolean-type tensors<\/code>。"
+   ],
+   [
+    28,
+    "    raise NotImplementedError",
+    "换成上面那一行。"
+   ],
+   [
+    29,
+    "",
+    ""
+   ],
+   [
+    30,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "TODO 2：attention",
+  "range": "骨架 L31 – L45 → 答案 L16 – L22",
+  "summary": "四步，六行。对应测试 <code>test_attention_matches_pytorch<\/code>（右上方权重为 0；每行加起来是 1；输出和梯度都与 <code>F.scaled_dot_product_attention<\/code> 一致；<code>causal=False<\/code> 时不加 mask）和 <code>test_attention_whiteboard_examples<\/code>（教程的两个手算例子）。",
+  "lines": [
+   [
+    31,
+    "def attention(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, causal: bool = True):",
+    "= 答案 L16。"
+   ],
+   [
+    32,
+    "    \"\"\"缩放点积注意力。",
+    "缩放点积注意力（scaled dot-product attention）：“缩放”就是除以 √d。"
+   ],
+   [
+    33,
+    "",
+    ""
+   ],
+   [
+    34,
+    "    q, k: [..., T, d]    v: [..., T, d_v]",
+    "形状约定。v 的最后一维可以和 q、k 不一样：例 1 里 q、k 是 2 维，v 是 1 维。"
+   ],
+   [
+    35,
+    "    返回 (out, weights)：out [..., T, d_v]，weights [..., T, T]（第 i 行是第 i 位分给各位置的权重）",
+    "返回两样东西，顺序是 <code>(out, weights)<\/code>。测试要检查 weights。"
+   ],
+   [
+    36,
+    "    causal=False 时不加 mask（只在训练脚本的\"偷看答案\"实验里用）。",
+    "<code>causal=False<\/code> 只在训练脚本的实验 5 里用。"
+   ],
+   [
+    37,
+    "    \"\"\"",
+    "docstring 结束。"
+   ],
+   [
+    38,
+    "    # TODO 2:",
+    "下面四步对应答案 L17–L22。"
+   ],
+   [
+    39,
+    "    # 1) 打分：scores = q @ k 的转置 / √d，d 是 q 的最后一维。",
+    "第 1 步 → 答案 L17：<code>scores = q @ k.transpose(-2, -1) / math.sqrt(q.shape[-1])<\/code>。"
+   ],
+   [
+    40,
+    "    #    转置用 k.transpose(-2, -1)：只交换最后两维。k.T 会把 batch 那一维也翻过来",
+    "为什么不用 <code>k.T<\/code>：见“常见坑”第 5 条。",
+    "<code>k = torch.randn(2, 6, 16)<\/code>：<code>k.transpose(-2, -1)<\/code> 得 <code>[2, 16, 6]<\/code>；<code>k.T<\/code> 得 <code>[16, 6, 2]<\/code>，还会弹出一条 UserWarning，说这种用法以后会报错（实测）。"
+   ],
+   [
+    41,
+    "    # 2) causal 为 True 时：mask 为 False 的地方填 -inf。用 scores.masked_fill(~mask, float(\"-inf\"))",
+    "第 2 步 → 答案 L18、L20。",
+    "<code>masked_fill<\/code> 返回新张量，不改原来的。漏了 <code>scores =<\/code>，实测 8 个测试挂 5 个，和没加 mask 一样。"
+   ],
+   [
+    42,
+    "    #    mask 要放到和 scores 同一个设备上：causal_mask(T).to(q.device)",
+    "→ 答案 L19。"
+   ],
+   [
+    43,
+    "    # 3) weights = stable_softmax(scores)：Day 1 写的，沿最后一维。exp(-inf) = 0，被挡住的位置权重正好是 0",
+    "第 3 步 → 答案 L21。"
+   ],
+   [
+    44,
+    "    # 4) out = weights @ v，返回 (out, weights)",
+    "第 4 步 → 答案 L22：<code>return weights @ v, weights<\/code>。"
+   ],
+   [
+    45,
+    "    raise NotImplementedError",
+    "换成答案 L17–L22。"
+   ],
+   [
+    46,
+    "",
+    ""
+   ],
+   [
+    47,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "TODO 3：CausalSelfAttention",
+  "range": "骨架 L48 – L64 → 答案 L25 – L35",
+  "summary": "四个线性层加两行 forward。对应测试 <code>test_self_attention_module<\/code>（4 个线性层的名字和形状；参数量 4D²；前向与参考实现一致）和 <code>test_attention_is_causal<\/code>（改最后一个字，前面位置的输出一点不变；改第一个字，后面全变）。",
+  "lines": [
+   [
+    48,
+    "class CausalSelfAttention(nn.Module):",
+    "= 答案 L25。"
+   ],
+   [
+    49,
+    "    \"\"\"单头的因果自注意力：每个位置用 q 去找前面位置的 k，按匹配程度取走它们的 v。\"\"\"",
+    "一句话说清注意力：用 q 去找前面位置的 k，按匹配程度取走它们的 v。"
+   ],
+   [
+    50,
+    "",
+    ""
+   ],
+   [
+    51,
+    "    def __init__(self, d_model: int):",
+    "= 答案 L26。"
+   ],
+   [
+    52,
+    "        super().__init__()",
+    "= 答案 L27。"
+   ],
+   [
+    53,
+    "        # TODO 3: 用 ManualLinear 建 4 个 D -> D 的线性层（名字和 Hugging Face 一致）：",
+    "→ 答案 L28–L31。名字必须一模一样：测试用 <code>getattr(attn, name)<\/code> 按名字逐个取。"
+   ],
+   [
+    54,
+    "        #   self.q_proj：我在找什么      self.k_proj：我是什么",
+    "q、k 各管什么。"
+   ],
+   [
+    55,
+    "        #   self.v_proj：我能提供什么    self.o_proj：把取回来的东西整理一下，再加回残差流",
+    "v、o 各管什么。"
+   ],
+   [
+    56,
+    "        raise NotImplementedError",
+    "换成答案 L28–L31 四行。"
+   ],
+   [
+    57,
+    "",
+    ""
+   ],
+   [
+    58,
+    "    def forward(self, x: torch.Tensor) -> torch.Tensor:",
+    "= 答案 L33。"
+   ],
+   [
+    59,
+    "        \"\"\"x: [B, T, D] -> [B, T, D]\"\"\"",
+    "形状约定：进出都是 <code>[B, T, D]<\/code>。"
+   ],
+   [
+    60,
+    "        # TODO 3:",
+    "下面三步合成答案 L34–L35 两行。"
+   ],
+   [
+    61,
+    "        # 1) 用三个投影分别算出 q、k、v，形状都是 [B, T, D]",
+    "→ 答案 L34 括号里的 <code>self.q_proj(x), self.k_proj(x), self.v_proj(x)<\/code>。"
+   ],
+   [
+    62,
+    "        # 2) out, _ = attention(q, k, v)：weights 这里用不上",
+    "→ 答案 L34。别传 <code>causal=False<\/code>。"
+   ],
+   [
+    63,
+    "        # 3) 返回 self.o_proj(out)",
+    "→ 答案 L35。"
+   ],
+   [
+    64,
+    "        raise NotImplementedError",
+    "换成答案 L34–L35 两行。"
+   ],
+   [
+    65,
+    "",
+    ""
+   ],
+   [
+    66,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "TODO 4：Block.forward",
+  "range": "骨架 L67 – L82 → 答案 L38 – L48",
+  "summary": "两行。<code>__init__<\/code> 已经写好。对应测试 <code>test_block_two_residuals<\/code>（顺序写法；不是并行写法；两个子层输出为 0 时原样输出 x）和 <code>test_model_is_causal_and_generates<\/code>（参数量；整个模型改最后一个字，前面的 logits 不变；generate 能跑）。",
+  "lines": [
+   [
+    67,
+    "class Block(nn.Module):",
+    "= 答案 L38。"
+   ],
+   [
+    68,
+    "    \"\"\"完整的 Transformer block：先注意力（位置之间交流），再 MLP（各自消化），各自加回残差流。\"\"\"",
+    "先注意力（位置之间交流），再 MLP（各自消化），各自加回残差流。"
+   ],
+   [
+    69,
+    "",
+    ""
+   ],
+   [
+    70,
+    "    def __init__(self, d_model: int, hidden_dim: int):",
+    "= 答案 L39。"
+   ],
+   [
+    71,
+    "        super().__init__()",
+    "= 答案 L40。"
+   ],
+   [
+    72,
+    "        self.attn_norm = RMSNorm(d_model)",
+    "= 答案 L41，已经写好。"
+   ],
+   [
+    73,
+    "        self.attn = CausalSelfAttention(d_model)",
+    "= 答案 L42，已经写好。"
+   ],
+   [
+    74,
+    "        self.mlp_norm = RMSNorm(d_model)",
+    "= 答案 L43，已经写好。"
+   ],
+   [
+    75,
+    "        self.mlp = SwiGLU(d_model, hidden_dim)",
+    "= 答案 L44，已经写好。"
+   ],
+   [
+    76,
+    "",
+    ""
+   ],
+   [
+    77,
+    "    def forward(self, x: torch.Tensor) -> torch.Tensor:",
+    "= 答案 L46。"
+   ],
+   [
+    78,
+    "        \"\"\"x: [B, T, D] -> [B, T, D]\"\"\"",
+    "形状约定。"
+   ],
+   [
+    79,
+    "        # TODO 4: 两行，都是 Day 2 学的 Pre-Norm 残差：",
+    "两行都是 Day 2 学的 Pre-Norm 残差。"
+   ],
+   [
+    80,
+    "        # 1) x 加上 注意力(attn_norm(x))",
+    "→ 答案 L47：<code>x = x + self.attn(self.attn_norm(x))<\/code>。"
+   ],
+   [
+    81,
+    "        # 2) 再加上 MLP(mlp_norm(x))：这里的 x 是第 1 步加完以后的，MLP 要读到注意力搬来的信息",
+    "→ 答案 L48：<code>return x + self.mlp(self.mlp_norm(x))<\/code>。注释特意强调“这里的 x 是第 1 步加完以后的”。写成并行的一行，见“常见坑”第 6 条。"
+   ],
+   [
+    82,
+    "        raise NotImplementedError",
+    "换成答案 L47–L48 两行。"
+   ],
+   [
+    83,
+    "",
+    ""
+   ],
+   [
+    84,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "MinimalLM（现成的）",
+  "range": "骨架 L85 – L92 = 答案 L51 – L56",
+  "summary": "不用写。和答案一字不差，只多一行 docstring。",
+  "lines": [
+   [
+    85,
+    "class MinimalLM(Day2LM):",
+    "= 答案 L51。"
+   ],
+   [
+    86,
+    "    \"\"\"Day 2 的模型，blocks 换成今天的 Block。forward、generate 都直接继承，不用改。（现成的）\"\"\"",
+    "<code>forward<\/code>、<code>generate<\/code> 都直接继承 Day 2，不用改。"
+   ],
+   [
+    87,
+    "",
+    ""
+   ],
+   [
+    88,
+    "    def __init__(self, vocab_size: int, d_model: int, n_layers: int = 1,",
+    "= 答案 L52。"
+   ],
+   [
+    89,
+    "                 hidden_dim: int | None = None, tie_weights: bool = True):",
+    "= 答案 L53。"
+   ],
+   [
+    90,
+    "        super().__init__(vocab_size, d_model, n_layers=0, hidden_dim=hidden_dim, tie_weights=tie_weights)",
+    "= 答案 L54。"
+   ],
+   [
+    91,
+    "        hidden_dim = hidden_dim or swiglu_hidden_dim(d_model)",
+    "= 答案 L55。"
+   ],
+   [
+    92,
+    "        self.blocks = nn.ModuleList([Block(d_model, hidden_dim) for _ in range(n_layers)])",
+    "= 答案 L56。"
+   ]
+  ]
+ },
+ {
+  "title": "8 个测试各查什么",
+  "range": "test_day3.py",
+  "summary": "<code>pytest -v test_day3.py<\/code> 跑的 8 个测试，按顺序对应 4 个 TODO。左边是测试函数所在的行。",
+  "lines": [
+   [
+    22,
+    "def test_causal_mask():",
+    "TODO 1。dtype 是 bool；T = 3 时和下三角一致；T = 64 时和 <code>torch.tril<\/code> 一致。"
+   ],
+   [
+    32,
+    "def test_attention_matches_pytorch():",
+    "TODO 2。<code>torch.randn(2, 6, 16)<\/code> 的 q、k、v：形状对；右上方权重全是 0；每行加起来是 1；输出和对 q、k、v 的梯度都和 <code>F.scaled_dot_product_attention(..., is_causal=True)<\/code> 一致（容差 1e-5）；<code>causal=False<\/code> 时和不带 mask 的版本一致，而且权重全都大于 0。",
+    "参考答案和 PyTorch 的输出最大差实测 2.4e-07。"
+   ],
+   [
+    58,
+    "def test_attention_whiteboard_examples():",
+    "TODO 2。教程的两个手算例子：例 1 的权重和输出 [3, 4.5, 6]；例 2 的权重和输出（容差 1e-3）。",
+    "这两个例子都是 2 维张量。<code>k.T<\/code> 的写法在这里能过，到了下一个 3 维的测试才报错。"
+   ],
+   [
+    78,
+    "def test_self_attention_module():",
+    "TODO 3。四个线性层叫 <code>q_proj<\/code>、<code>k_proj<\/code>、<code>v_proj<\/code>、<code>o_proj<\/code>，都是 <code>ManualLinear<\/code>，形状 [D, D]；参数量 4D²；前向和用 PyTorch 拼出来的参考一致。"
+   ],
+   [
+    97,
+    "def test_attention_is_causal():",
+    "TODO 3 的验收：<code>CausalSelfAttention(32)<\/code>，输入 <code>[1, 8, 32]<\/code>。改最后一个字，前 7 个位置的输出必须一点不变（== 0，不是“差不多”）；改第一个字，8 个位置都要变。",
+    "参考答案实测：改最后一个字，前 7 位差 0，最后一位差 3.07e-03。"
+   ],
+   [
+    116,
+    "def test_block_two_residuals():",
+    "TODO 4。先把两个 RMSNorm 的 <code>weight<\/code> 换成随机数（不然顺序写错也看不出来），再检查：输出等于顺序写法；不等于并行写法；把 <code>o_proj<\/code> 和 <code>down_proj<\/code> 清零后原样输出 x。"
+   ],
+   [
+    140,
+    "def test_model_is_causal_and_generates():",
+    "TODO 4。2 层模型的参数量 = V·D + 2 × (4D² + 3DH + 2D) + D；改最后一个字，前面的 logits 不变；改第一个字，最后一位的 logits 跟着变；<code>generate<\/code> 能续写。",
+    "参数量实测 104,832。改最后一个字：前 9 位的 logits 差 0；改第一个字：10 位全变。<code>generate<\/code> 从 3 个字续写 4 个，输出形状 <code>[2, 7]<\/code>。"
+   ],
+   [
+    181,
+    "def test_no_forbidden_apis():",
+    "规则检查：读你的源码，找 <code>scaled_dot_product_attention<\/code>、<code>MultiheadAttention<\/code>、<code>softmax<\/code>、<code>nn.Linear<\/code>。连 <code>from torch.nn.functional import softmax<\/code> 这种导入也查。"
+   ]
+  ]
+ }
+];
+
+const PIT_SECTIONS = [
+ {
+  "title": "坑 1：mask 放到了 softmax 之后",
+  "range": "答案 L20 – L21",
+  "summary": "先 softmax，再把后面位置的权重乘 0。看上去也“挡住”了，其实每行加起来不到 1，而且后面的字已经通过 softmax 的分母影响了前面。✗ 是错误写法，✓ 是参考答案。",
+  "callout": {
+   "type": "warn",
+   "html": "测试实测挂 5 个，第一个是 <code>test_attention_matches_pytorch<\/code>，报“每一行的权重加起来应该是 1：mask 要在 softmax 之前加（填 -inf），不能在 softmax 之后把权重清零”。刚初始化时泄漏很小：<code>CausalSelfAttention(32)<\/code> 里改最后一个字，前 7 个位置的输出只变了 3.1e-07 到 8.8e-06。但不是 0，<code>test_attention_is_causal<\/code> 照样抓到：“改了最后一个字，前面的位置也变了：mask 没起作用，模型在偷看后面”。"
+  },
+  "lines": [
+   [
+    "✗",
+    "weights = stable_softmax(scores)",
+    "直接 softmax：分母里已经算上了后面位置的 exp。"
+   ],
+   [
+    "✗",
+    "weights = weights * mask",
+    "事后清零，也不再重新归一化。",
+    "例 1（打分全是 0）：权重 <code>[[1/3, 0, 0], [1/3, 1/3, 0], [1/3, 1/3, 1/3]]<\/code>，每行加起来是 1/3、2/3、1，输出 <code>[1, 3, 6]<\/code>，正确是 <code>[3, 4.5, 6]<\/code>。第 0 位的权重是 1/T：T = 3 时 1/3，T = 10 时 0.1，等于泄露了“后面还有几个字”。<br>例 2：把 plays 的 k 从 <code>[0, 0, 0, 0]<\/code> 改成 <code>[4, 0, 0, 0]<\/code>，Jordan 那一行的权重从 <code>[0.9647, 0.0177, 0]<\/code> 变成 <code>[0.4955, 0.0091, 0]<\/code>：后面的字一改，前面的输出就跟着变。正确写法两次都是 <code>[0.982, 0.018, 0]<\/code>。"
+   ],
+   [
+    "✓",
+    "scores = scores.masked_fill(~mask, float(\"-inf\"))",
+    "先填 -inf，"
+   ],
+   [
+    "✓",
+    "weights = stable_softmax(scores)",
+    "再 softmax：被挡住的位置 exp(-inf) = 0，根本不进分母。每行加起来正好是 1。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 2：用乘法挡：scores * mask",
+  "range": "答案 L20",
+  "summary": "把 bool 的 mask 乘到打分上，False 的地方变成 0。可是 0 不是 -inf：exp(0) = 1，被“挡住”的位置照样分到权重。",
+  "callout": {
+   "type": "warn",
+   "html": "测试实测挂 5 个，第一个报“对角线右上方的权重应该是 0：第 i 位不能看后面的字”。在测试用的随机数据上（<code>torch.randn(2, 6, 16)<\/code>），前 5 行平均有 43% 的权重落在后面的位置上。"
+  },
+  "lines": [
+   [
+    "✗",
+    "scores = scores * mask",
+    "被挡住的打分变成 0，不是 -inf。打分是负数时更糟：后面位置的 0 比它们还大，分到的反而更多。",
+    "例 1：打分本来就全是 0，乘了等于没乘，三行权重都是 <code>[1/3, 1/3, 1/3]<\/code>，输出 <code>[6, 6, 6]<\/code>：每一位都拿到了包括后面在内的平均。<br>例 2：右上方的打分本来就是 0，结果和不加 mask 完全一样。Michael 那一行是 <code>[1/3, 1/3, 1/3]<\/code>，输出 <code>[0.33, 0.33, 0]<\/code>：拿到了 1/3 份“姓是 Jordan”，偷看到了下一个字。"
+   ],
+   [
+    "✓",
+    "scores = scores.masked_fill(~mask, float(\"-inf\"))",
+    "-inf 经过 exp 正好是 0，不管别的打分是正是负。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 3：mask 方向反了（triu），或者连自己也挡住",
+  "range": "答案 L13",
+  "summary": "<code>torch.triu<\/code> 取上三角：每一位只能看自己和后面，正好反了。<code>diagonal=-1<\/code> 是严格下三角：只看前面，不看自己。",
+  "callout": {
+   "type": "warn",
+   "html": "triu 实测挂 6 个，<code>test_causal_mask<\/code> 报“第 i 行第 j 列为 True 表示第 i 位能看第 j 位：只能看自己和前面（下三角）”。在测试的随机数据上，前 5 行平均 68% 的权重落在后面。<code>diagonal=-1<\/code> 实测挂 7 个，连 <code>test_block_two_residuals<\/code> 都挂了：第 0 行的 nan 一路传到了 block 的输出。"
+  },
+  "lines": [
+   [
+    "✗",
+    "return torch.triu(torch.ones(T, T, dtype=torch.bool))",
+    "上三角：第 i 位看 j ≥ i 的位置。",
+    "例 1：权重 <code>[[1/3, 1/3, 1/3], [0, 1/2, 1/2], [0, 0, 1]]<\/code>，输出 <code>[6, 7.5, 9]<\/code>，成了后缀平均。<br>例 2：Jordan 那一行变成 <code>[0, 0.5, 0.5]<\/code>，看不到 Michael，反而看到了 plays；plays 只能看自己，输出 <code>[0, 0, 0]<\/code>。训练时每一位都能直接看到答案（下一个字），生成时后面却什么都没有。"
+   ],
+   [
+    "✗",
+    "return torch.tril(torch.ones(T, T, dtype=torch.bool), diagonal=-1)",
+    "严格下三角：第 i 位只看 j &lt; i，不看自己。",
+    "第 0 行全是 False，填完全是 -inf，softmax 得 <code>[nan, nan, nan]<\/code>。例 1 的输出实测 <code>[nan, 3, 4.5]<\/code>：第 1 位只看到第 0 位，第 2 位只看到前两位。"
+   ],
+   [
+    "✓",
+    "return torch.tril(torch.ones(T, T, dtype=torch.bool))",
+    "下三角，含对角线：看自己和前面。每行至少有一个 True，不会出现整行 -inf。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 4：忘了除以 √d",
+  "range": "答案 L17",
+  "summary": "形状全对，不报错。手算例子里看着差不多，d 一大，softmax 就几乎变成只有一个 1、其余全是 0，梯度传不回去。",
+  "callout": {
+   "type": "warn",
+   "html": "测试实测挂 3 个：<code>test_attention_matches_pytorch<\/code> 报“输出和 F.scaled_dot_product_attention 不一致：是不是忘了除以 √d？”；<code>test_attention_whiteboard_examples<\/code> 报“Jordan 那一行应为 [0.982, 0.018, 0]：打分要除以 √4 = 2”。例 1 抓不到它：打分全是 0，除不除都是 0。"
+  },
+  "lines": [
+   [
+    "✗",
+    "scores = q @ k.transpose(-2, -1)",
+    "没有除以 √d。",
+    "例 2：Jordan 的打分从 [4, 0] 变成 [8, 0]，权重 <code>[0.99966, 0.00034, 0]<\/code>，正确是 <code>[0.982, 0.018, 0]<\/code>；plays 变成 <code>[0.49992, 0.49992, 0.00017]<\/code>。<br>随机的 q、k（标准正态），64 个位置：<table class='mini-table'><tr><th>设置（64 个位置）<\/th><th>打分的标准差<\/th><th>最大权重的平均<\/th><th>超过 0.99 的行<\/th><th>雅可比范数中位数<\/th><\/tr><tr><td>d = 64，除以 √d<\/td><td class='mono'>1.0<\/td><td class='mono'>0.11<\/td><td class='mono'>0%<\/td><td class='mono'>0.18<\/td><\/tr><tr><td>d = 64，不除<\/td><td class='mono'>8.0<\/td><td class='mono'>0.80<\/td><td class='mono'>20%<\/td><td class='mono'>0.19<\/td><\/tr><tr><td>d = 4096，除以 √d<\/td><td class='mono'>1.0<\/td><td class='mono'>0.11<\/td><td class='mono'>0%<\/td><td class='mono'>0.18<\/td><\/tr><tr class='hit'><td>d = 4096，不除<\/td><td class='mono'>63.9<\/td><td class='mono'>0.97<\/td><td class='mono'>84%<\/td><td class='mono'>6.7e-08<\/td><\/tr><\/table>d = 4096 不除时，84% 的行里一个位置占了 99% 以上，雅可比范数的中位数几乎是 0：打分怎么动，权重都不动，q、k 学不动。"
+   ],
+   [
+    "✓",
+    "scores = q @ k.transpose(-2, -1) / math.sqrt(q.shape[-1])",
+    "除以 √d，不管 d 多大，打分的标准差都回到 1 左右。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 5：k.T 代替 k.transpose(-2, -1)",
+  "range": "答案 L17",
+  "summary": "2 维张量的 <code>.T<\/code> 就是转置，白板例子能过；模型里是 3 维张量，<code>.T<\/code> 会把所有维倒过来，连 batch 那一维也翻了。",
+  "callout": {
+   "type": "warn",
+   "html": "实测挂 5 个，全是 <code>RuntimeError<\/code>；两个手算例子是 2 维的，<code>test_attention_whiteboard_examples<\/code> 反而能过。最危险的是 B、T、d 碰巧都相等：<code>torch.randn(4, 4, 4)<\/code> 的 q、k、v 实测不报错，输出和正确结果最大差 1.20。PyTorch 还会弹出 UserWarning：<code>The use of `x.T` on tensors of dimension other than 2 to reverse their shape is deprecated<\/code>。"
+  },
+  "lines": [
+   [
+    "✗",
+    "scores = q @ k.T / math.sqrt(q.shape[-1])",
+    "<code>.T<\/code> 把所有维倒序。",
+    "k 是 <code>[2, 6, 16]<\/code>：<code>k.T<\/code> 是 <code>[16, 6, 2]<\/code>。<code>[2, 6, 16] @ [16, 6, 2]<\/code>：前面的 batch 维 2 对 16 对不上，实测报<pre>RuntimeError: The size of tensor a (2) must match\nthe size of tensor b (16) at non-singleton dimension 0<\/pre>"
+   ],
+   [
+    "✓",
+    "scores = q @ k.transpose(-2, -1) / math.sqrt(q.shape[-1])",
+    "只交换最后两维：<code>[2, 6, 16]<\/code> → <code>[2, 16, 6]<\/code>，相乘得 <code>[2, 6, 6]<\/code>。也可以写 <code>k.mT<\/code>（m 是 matrix），实测形状一样。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 6：并行 block（GPT-J 的写法）",
+  "range": "答案 L47 – L48",
+  "summary": "注意力和 MLP 都读原来的 x，两个增量一起加回去。GPT-J、PaLM 故意这样写，两个子层可以同时算；Llama、OLMo 2 和今天的测试都要求顺序写法：MLP 读的是加过注意力以后的 x。",
+  "callout": {
+   "type": "warn",
+   "html": "只挂 1 个：<code>test_block_two_residuals<\/code> 报“MLP 读的是原来的 x：要先把注意力的结果加回 x，再让 MLP 读更新后的 x”。数值上差得很少：测试的设置下两种写法实测最大只差 4.1e-05（刚初始化时注意力的增量很小），但测试的容差是 1e-6。"
+  },
+  "lines": [
+   [
+    "✗",
+    "return x + self.attn(self.attn_norm(x)) + self.mlp(self.mlp_norm(x))",
+    "MLP 读的是原来的 x，看不到同一层注意力刚搬来的东西。",
+    "<code>torch.manual_seed(0)<\/code> 建 <code>Block(64, 176)<\/code>，输入 <code>[1, 8, 64]<\/code>，只改第一个字：第 1–7 位的 MLP 增量实测完全不变（差 0），MLP 还是 Day 2 那样各管各的。<br>接力例子（标签页 1 第 5 节）：Jordan 那一位写进“篮球”维的是 0，和没有注意力的 Day 2 一样。"
+   ],
+   [
+    "✓",
+    "x = x + self.attn(self.attn_norm(x))",
+    "先把注意力的结果加回 x，"
+   ],
+   [
+    "✓",
+    "return x + self.mlp(self.mlp_norm(x))",
+    "MLP 读更新后的 x。",
+    "同样只改第一个字，第 1–7 位的 MLP 增量都变了（1.8e-04 到 3.7e-05）。接力例子里 Jordan 写进“篮球”维 3.92。"
+   ]
+  ]
+ }
+];
+
+const SHAPE_SECTIONS = [
+ {
+  "title": "形状一路走下来",
+  "range": "B = 32 · T = 64 · D = 64 · H = 176 · V = 65",
+  "summary": "把 <code>MinimalLM(65, 64)<\/code> 的 forward 拆开，一步一步跑，打印每一步的形状。左边的代码就是实际运行的代码。",
+  "callout": {
+   "type": "info",
+   "html": "<strong>今天 T 和 D 碰巧都是 64：<\/strong>q 是 <code>[B, T, D]<\/code>，打分是 <code>[B, T, T]<\/code>，打印出来都是 <code>[32, 64, 64]<\/code>，分不清。换成只取前 10 个字（T = 10）实测：q 是 <code>[32, 10, 64]<\/code>，权重是 <code>[32, 10, 10]<\/code>，输出是 <code>[32, 10, 64]<\/code>。打分矩阵的大小随 T² 增长：T = 64 时一段 4,096 个数，T = 2048 时 4,194,304 个。"
+  },
+  "lines": [
+   [
+    1,
+    "torch.manual_seed(0)",
+    "固定随机数，结果可复现。"
+   ],
+   [
+    2,
+    "model = MinimalLM(65, 64)",
+    "V = 65，D = 64。默认 1 层 block、共享权重、H = 176。"
+   ],
+   [
+    3,
+    "idx = torch.randint(0, 65, (32, 64))",
+    "<span class='shape-tag'>[32, 64]<\/span> B = 32 段，每段 T = 64 个字符编号。"
+   ],
+   [
+    4,
+    "x = model.embed(idx)",
+    "<span class='shape-tag'>[32, 64, 64]<\/span> 残差流的初稿，<code>[B, T, D]<\/code>。"
+   ],
+   [
+    5,
+    "blk = model.blocks[0]",
+    "取出唯一的 block。"
+   ],
+   [
+    6,
+    "xn = blk.attn_norm(x)",
+    "<span class='shape-tag'>[32, 64, 64]<\/span> 归一化出的副本，形状不变。"
+   ],
+   [
+    7,
+    "q = blk.attn.q_proj(xn)",
+    "<span class='shape-tag'>[32, 64, 64]<\/span> <code>[B, T, D]<\/code>：每个位置一个“我在找什么”。"
+   ],
+   [
+    8,
+    "k = blk.attn.k_proj(xn)",
+    "<span class='shape-tag'>[32, 64, 64]<\/span> <code>[B, T, D]<\/code>。"
+   ],
+   [
+    9,
+    "v = blk.attn.v_proj(xn)",
+    "<span class='shape-tag'>[32, 64, 64]<\/span> <code>[B, T, D]<\/code>。"
+   ],
+   [
+    10,
+    "scores = q @ k.transpose(-2, -1) / math.sqrt(64)",
+    "<span class='shape-tag'>[32, 64, 64]<\/span> 这次是 <code>[B, T, T]<\/code>：第 b 段里，第 i 位对第 j 位的打分。",
+    "<code>[32, 64, 64] @ [32, 64, 64]<\/code>：前一个是 <code>[B, T, D]<\/code>，后一个是转置后的 <code>[B, D, T]<\/code>。"
+   ],
+   [
+    11,
+    "scores = scores.masked_fill(~causal_mask(64), float(\"-inf\"))",
+    "<span class='shape-tag'>[32, 64, 64]<\/span> mask 是 <code>[64, 64]<\/code>，广播到 32 段。"
+   ],
+   [
+    12,
+    "weights = stable_softmax(scores)",
+    "<span class='shape-tag'>[32, 64, 64]<\/span> <code>[B, T, T]<\/code>，每行加起来是 1。",
+    "实测：第 0 位的权重是 <code>[1, 0, 0, …]<\/code>；右上方的权重全是 0。"
+   ],
+   [
+    13,
+    "out = weights @ v",
+    "<span class='shape-tag'>[32, 64, 64]<\/span> <code>[B, T, T] @ [B, T, D]<\/code> → <code>[B, T, D]<\/code>。"
+   ],
+   [
+    14,
+    "x = x + blk.attn.o_proj(out)",
+    "<span class='shape-tag'>[32, 64, 64]<\/span> 第一次加回残差流。"
+   ],
+   [
+    15,
+    "x = x + blk.mlp(blk.mlp_norm(x))",
+    "<span class='shape-tag'>[32, 64, 64]<\/span> 第二次加回残差流，中间经过 H = 176。"
+   ],
+   [
+    16,
+    "x = model.norm_f(x)",
+    "<span class='shape-tag'>[32, 64, 64]<\/span> 出口前最后一次归一化。"
+   ],
+   [
+    17,
+    "logits = x @ model.embed.weight.T",
+    "<span class='shape-tag'>[32, 64, 65]<\/span> 每个位置对 65 个字符的打分。",
+    "和直接调用 <code>model(idx)<\/code> 比，<code>torch.allclose<\/code> 实测为 <code>True<\/code>，最大差 0。"
+   ]
+  ]
+ },
+ {
+  "title": "参数量",
+  "range": "实测 p.numel()",
+  "summary": "逐个数一遍。注意力的参数量只和 D 有关，和 T 无关：序列多长，都是同样 4 个 <code>[D, D]<\/code> 矩阵。",
+  "callout": {
+   "type": "info",
+   "html": "<strong>公式：<\/strong>一个 block = 4D²（注意力）+ 3DH（SwiGLU）+ 2D（两个 RMSNorm）。D = 64、H = 176 时是 16,384 + 33,792 + 128 = 50,304。用 Llama 2 7B 的尺寸（D = 4096、H = 11,008、32 层、词表 32,000、不共享权重）套同一个公式，实测 6,738,415,616，约 67 亿，“7B”就是这么来的。"
+  },
+  "lines": [
+   [
+    1,
+    "count = lambda mod: sum(p.numel() for p in mod.parameters())",
+    "<code>numel()<\/code> 是一个张量里有多少个数，全部加起来。"
+   ],
+   [
+    2,
+    "count(ManualLinear(64, 64))",
+    "<strong>4,096<\/strong> = 64 × 64。<code>q_proj<\/code>、<code>k_proj<\/code>、<code>v_proj<\/code>、<code>o_proj<\/code> 各一个。"
+   ],
+   [
+    3,
+    "count(CausalSelfAttention(64))",
+    "<strong>16,384<\/strong> = 4 × 64²。"
+   ],
+   [
+    4,
+    "count(RMSNorm(64))",
+    "<strong>64<\/strong>。<code>attn_norm<\/code>、<code>mlp_norm<\/code> 各一个。"
+   ],
+   [
+    5,
+    "count(SwiGLU(64, 176))",
+    "<strong>33,792<\/strong> = 3 × 64 × 176，和 Day 2 一样。"
+   ],
+   [
+    6,
+    "count(Block(64, 176))",
+    "<strong>50,304<\/strong> = 16,384 + 33,792 + 2 × 64。注意力占 33%，SwiGLU 占 67%。"
+   ],
+   [
+    7,
+    "count(Day2LM(65, 64))",
+    "<strong>38,080<\/strong>。Day 2 的模型，对照用。"
+   ],
+   [
+    8,
+    "count(MinimalLM(65, 64))",
+    "<strong>54,528<\/strong> = 4,160（Embedding）+ 50,304 + 64（<code>norm_f<\/code>）。是 Day 2 的 1.43 倍。"
+   ],
+   [
+    9,
+    "count(MinimalLM(65, 64, tie_weights=False))",
+    "<strong>58,688<\/strong>。多一个 <code>[65, 64]<\/code> 的 <code>lm_head_weight<\/code>。"
+   ],
+   [
+    10,
+    "count(MinimalLM(65, 64, n_layers=2))",
+    "<strong>104,832<\/strong> = 4,160 + 2 × 50,304 + 64。<code>test_model_is_causal_and_generates<\/code> 查的就是这个数。"
+   ],
+   [
+    11,
+    "count(MinimalLM(65, 64, n_layers=8))",
+    "<strong>406,656<\/strong>。"
+   ],
+   [
+    12,
+    "4 * 4096 ** 2",
+    "<strong>67,108,864<\/strong>，约 6,700 万：D = 4096 时一层注意力的参数量。"
+   ],
+   [
+    13,
+    "4 * 4096 ** 2 + 3 * 4096 * 11008 + 2 * 4096",
+    "<strong>202,383,360<\/strong>：D = 4096、H = 11,008 时一个 block。注意力占 33%，和 D = 64 时一样。"
+   ]
+  ]
+ }
+];
+
+function escapeHtml(s) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+const PY_KEYWORDS = new Set([
+  "import", "from", "as", "class", "def", "return", "if", "else", "elif",
+  "for", "in", "not", "and", "or", "assert", "True", "False", "None",
+  "try", "except", "pass", "with", "lambda", "is"
+]);
+
+const PY_TOKEN_RE = /("""[\s\S]*?"""|"""[\s\S]*$|^[^"]*"""|f?"(?:\\.|[^"\\])*"|f?'(?:\\.|[^'\\])*'|#.*$|@[A-Za-z_][\w.]*|\b\d+(?:\.\d+)?(?:e[+-]?\d+)?\b|\b[A-Za-z_]\w*\b)/gm;
+
+function highlightPython(line, inDocstring) {
+  if (!line) return { html: "&nbsp;", inDocstring };
+  const tripleCount = (line.match(/"""/g) || []).length;
+  if (inDocstring) {
+    const nextState = tripleCount % 2 === 1 ? false : true;
+    return { html: `<span class="tok-str">${escapeHtml(line)}</span>`, inDocstring: nextState };
+  }
+  if (line.trimStart().startsWith('"""')) {
+    const nextState = tripleCount === 1 ? true : false;
+    return { html: `<span class="tok-str">${escapeHtml(line)}</span>`, inDocstring: nextState };
+  }
+
+  let out = "";
+  let last = 0;
+  let prevWord = "";
+  PY_TOKEN_RE.lastIndex = 0;
+  let m;
+  while ((m = PY_TOKEN_RE.exec(line)) !== null) {
+    if (m.index > last) out += escapeHtml(line.slice(last, m.index));
+    const tok = m[0];
+    const esc = escapeHtml(tok);
+    if (tok.startsWith("#")) {
+      out += `<span class="tok-cmt">${esc}</span>`;
+    } else if (tok.startsWith('"') || tok.startsWith("'") || tok.startsWith('f"') || tok.startsWith("f'")) {
+      out += `<span class="tok-str">${esc}</span>`;
+    } else if (tok.startsWith("@")) {
+      out += `<span class="tok-dec">${esc}</span>`;
+    } else if (/^\d/.test(tok)) {
+      out += `<span class="tok-num">${esc}</span>`;
+    } else if (PY_KEYWORDS.has(tok)) {
+      out += `<span class="tok-kw">${esc}</span>`;
+      prevWord = tok;
+    } else if (prevWord === "class") {
+      out += `<span class="tok-cls">${esc}</span>`;
+      prevWord = "";
+    } else if (prevWord === "def") {
+      out += `<span class="tok-fn">${esc}</span>`;
+      prevWord = "";
+    } else {
+      out += esc;
+      prevWord = "";
+    }
+    last = m.index + tok.length;
+  }
+  if (last < line.length) out += escapeHtml(line.slice(last));
+  return { html: out, inDocstring: false };
+}
+
+function renderSections(containerId, sections) {
+  const root = document.getElementById(containerId);
+  let inDoc = false;
+  root.innerHTML = sections.map(sec => {
+    const rows = sec.lines.map(([ln, code, note, example]) => {
+      const res = highlightPython(code, inDoc);
+      inDoc = res.inDocstring;
+      const isBlank = code.trim() === "";
+      const exBlock = example
+        ? `<div class="ex"><span class="ex-tag">举例</span>${example}</div>`
+        : "";
+      return `
+        <tr class="line-row ${isBlank ? "blank-row" : ""}" data-ln="${ln}">
+          <td class="code-cell"><div class="code-inner"><span class="ln">${ln}</span><span class="src">${res.html}</span></div></td>
+          <td class="note-cell">${isBlank ? "（空行）" : note + exBlock}</td>
+        </tr>
+      `;
+    }).join("");
+
+    const callout = [].concat(sec.callout || [])
+      .map(c => `<div class="callout ${c.type}">${c.html}</div>`)
+      .join("");
+
+    return `
+      <section class="section-card">
+        <div class="section-head">
+          <h2>${sec.title}</h2>
+          <span class="range">${sec.range}</span>
+        </div>
+        <div class="section-summary">${sec.summary}</div>
+        <table class="line-table"><tbody>${rows}</tbody></table>
+        ${callout}
+      </section>
+    `;
+  }).join("");
+
+  root.addEventListener("click", (e) => {
+    const row = e.target.closest(".line-row");
+    if (!row || row.classList.contains("blank-row")) return;
+    const wasSelected = row.classList.contains("selected");
+    root.querySelectorAll(".line-row.selected").forEach(r => r.classList.remove("selected"));
+    if (!wasSelected) row.classList.add("selected");
+  });
+}
+
+renderSections("tab-sol", SOL_SECTIONS);
+renderSections("tab-todo", TODO_SECTIONS);
+renderSections("tab-pit", PIT_SECTIONS);
+renderSections("tab-shape", SHAPE_SECTIONS);
+
+// Tabs
+document.querySelectorAll(".tab-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+  });
+});
+
+// Toggle Examples
+const toggleExBtn = document.getElementById("toggle-ex");
+toggleExBtn.addEventListener("click", () => {
+  const hidden = document.body.classList.toggle("hide-ex");
+  toggleExBtn.textContent = hidden ? "显示举例" : "隐藏举例";
+});
+
+
+// ---------- Day 3 互动实验 ----------
+function fmtW(v, n = 3) {
+  if (v === -Infinity) return "-inf";
+  if (v === Infinity) return "inf";
+  if (Number.isNaN(v)) return "nan";
+  const r = +v.toFixed(n);
+  return String(Object.is(r, -0) ? 0 : r);
+}
+function fmtTiny(v) {
+  if (v === 0) return "0";
+  if (Math.abs(v) < 1e-3) return v.toExponential(1);
+  return fmtW(v, 3);
+}
+// 和 Day 1 的 stable_softmax 一样：减去最大值，exp，再除以总和。整行都是 -inf 时得 nan
+function softmaxRow(row) {
+  const m = Math.max(...row);
+  const e = row.map(x => Math.exp(x - m));
+  const s = e.reduce((a, b) => a + b, 0);
+  return e.map(x => x / s);
+}
+function mulberry32(a) {
+  return function() {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function normalGen(seed) {
+  const r = mulberry32(seed);
+  return () => {
+    let u = 0;
+    while (u === 0) u = r();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r());
+  };
+}
+function siluJs(z) { return z / (1 + Math.exp(-z)); }
+// 权重、输出：一般 3 位小数；很接近 0 或 1 时多给几位，免得 0.99966 显示成 1
+function fmtP(x) {
+  if (!Number.isFinite(x)) return fmtW(x);
+  const a = Math.abs(x);
+  if (a > 0 && a < 0.001) return x.toExponential(1);
+  if (a > 0.999 && a < 1) return x.toFixed(5);
+  return fmtW(x, 3);
+}
+function vecStr(v, n = 2) { return "[" + v.map(x => fmtW(x, n)).join(", ") + "]"; }
+
+// 实验 B：因果 mask 网格
+const MASK_TOKENS = ["Michael", "Jordan", "plays", "basketball", "for", "the", "Chicago", "Bulls"];
+const maskState = { mode: "tril", T: 4, sel: [2, 0] };
+const maskT = document.getElementById("mask-t");
+
+function maskAllowed(mode, i, j) {
+  if (mode === "tril") return j <= i;
+  if (mode === "triu") return j >= i;
+  if (mode === "strict") return j < i;
+  return true;
+}
+
+function updateMask() {
+  const { mode, T } = maskState;
+  const si = Math.min(maskState.sel[0], T - 1);
+  const sj = Math.min(maskState.sel[1], T - 1);
+  maskState.sel = [si, sj];
+  document.getElementById("mask-t-val").textContent = `T = ${T}`;
+  document.querySelectorAll(".mask-mode").forEach(b => b.classList.toggle("on", b.dataset.mode === mode));
+  let html = `<table class="mask-table"><tr><th>i ＼ j</th>`;
+  for (let j = 0; j < T; j++) html += `<th class="${j === sj ? "col-sel" : ""}">${j}</th>`;
+  html += "</tr>";
+  let count = 0;
+  for (let i = 0; i < T; i++) {
+    html += `<tr><th class="row-head ${i === si ? "row-sel" : ""}" data-i="${i}">${i} ${MASK_TOKENS[i]}</th>`;
+    for (let j = 0; j < T; j++) {
+      const a = maskAllowed(mode, i, j);
+      if (a) count++;
+      let cls = a ? "mcell on" : "mcell off";
+      if (i === si) cls += " in-row";
+      if (i === si && j === sj) cls += " picked";
+      html += `<td class="${cls}" data-i="${i}" data-j="${j}" title="mask[${i}][${j}]">${a ? "T" : "F"}</td>`;
+    }
+    html += "</tr>";
+  }
+  html += "</table>";
+  document.getElementById("mask-grid").innerHTML = html;
+
+  const a = maskAllowed(mode, si, sj);
+  const seen = [];
+  for (let j = 0; j < T; j++) if (maskAllowed(mode, si, j)) seen.push(MASK_TOKENS[j]);
+  document.getElementById("mask-calc").innerHTML = `
+    <span class="k">mask[${si}][${sj}]</span><span class="v">${a ? "True" : "False"}</span>
+    <span class="k">~mask[${si}][${sj}]</span><span class="v">${a ? "False" : "True"}</span>
+    <span class="k">masked_fill 之后</span><span class="v">${a ? "保留原来的打分" : "-inf，softmax 后权重 0"}</span>
+    <span class="k">第 ${si} 位（${MASK_TOKENS[si]}）能看</span><span class="v">${seen.length ? seen.join("、") : "（一个都没有）"}</span>
+    <span class="k">True 的格子</span><span class="v">${count} / ${T * T}</span>`;
+
+  const note = document.getElementById("mask-note");
+  if (mode === "tril") {
+    note.className = "lab-note good";
+    note.innerHTML = `第 ${si} 位能看自己和前面 ${si} 个位置，一共 ${si + 1} 个。True 的格子一共 T(T+1)/2 = ${T * (T + 1) / 2} 个。`;
+  } else if (mode === "triu") {
+    note.className = "lab-note warn";
+    note.innerHTML = `反了：第 ${si} 位能看自己和后面的 ${T - 1 - si} 个位置，看不到前面。训练时它能直接看到下一个字，也就是答案。`;
+  } else if (mode === "strict") {
+    note.className = "lab-note warn";
+    note.innerHTML = si === 0
+      ? "第 0 位一个都不能看：这一行全是 -inf，softmax 得 nan，nan 再传给后面的计算。"
+      : `第 ${si} 位看不到自己，只能看前面 ${si} 个位置。第 0 行全是 False，softmax 得 nan。`;
+  } else {
+    note.className = "lab-note warn";
+    note.innerHTML = `不加 mask：每一位都能看全部 ${T} 个位置，包括后面的。只有训练脚本的“偷看答案”实验这样做。`;
+  }
+}
+document.getElementById("mask-grid").addEventListener("click", (e) => {
+  const cell = e.target.closest("td.mcell");
+  const head = e.target.closest("th.row-head");
+  if (cell) maskState.sel = [+cell.dataset.i, +cell.dataset.j];
+  else if (head) maskState.sel = [+head.dataset.i, maskState.sel[1]];
+  else return;
+  updateMask();
+});
+maskT.addEventListener("input", () => { maskState.T = parseInt(maskT.value, 10); updateMask(); });
+document.querySelectorAll(".mask-mode").forEach(btn => {
+  btn.addEventListener("click", () => { maskState.mode = btn.dataset.mode; updateMask(); });
+});
+updateMask();
+
+// 实验 C：√d
+const SQ_N = 2000, SQ_T = 64;
+const sqZ = (() => {
+  const g = normalGen(20261224);
+  const a = new Float64Array(SQ_N * SQ_T);
+  for (let i = 0; i < a.length; i++) a[i] = g();
+  return a;
+})();
+const sqState = { k: 6, scale: true };
+const sqD = document.getElementById("sq-d");
+
+// 一行 softmax 的统计：最大权重、雅可比矩阵 diag(p) - p pᵀ 的 Frobenius 范数（逐项求和，避免相减抵消）
+function sqRowStats(p) {
+  let im = 0;
+  for (let t = 1; t < p.length; t++) if (p[t] > p[im]) im = t;
+  let rest = 0, s2x = 0, s4x = 0, ax = 0;
+  for (let t = 0; t < p.length; t++) {
+    if (t === im) continue;
+    const q2 = p[t] * p[t];
+    rest += p[t]; s2x += q2; s4x += q2 * q2; ax += q2 * (1 - p[t]) * (1 - p[t]);
+  }
+  const pm = p[im];
+  const diag = ax + pm * pm * rest * rest;
+  const cross = 2 * pm * pm * s2x + (s2x * s2x - s4x);
+  return { max: pm, jac: Math.sqrt(Math.max(0, diag + cross)) };
+}
+
+function sqSimulate(d, scale) {
+  const std = scale ? 1 : Math.sqrt(d);
+  const p = new Float64Array(SQ_T);
+  const jacs = new Float64Array(SQ_N);
+  let sumMax = 0, over = 0, row0 = null;
+  for (let r = 0; r < SQ_N; r++) {
+    let m = -Infinity;
+    for (let t = 0; t < SQ_T; t++) m = Math.max(m, sqZ[r * SQ_T + t] * std);
+    let s = 0;
+    for (let t = 0; t < SQ_T; t++) { p[t] = Math.exp(sqZ[r * SQ_T + t] * std - m); s += p[t]; }
+    for (let t = 0; t < SQ_T; t++) p[t] /= s;
+    const st = sqRowStats(p);
+    sumMax += st.max;
+    if (st.max > 0.99) over++;
+    jacs[r] = st.jac;
+    if (r === 0) row0 = Array.from(p).sort((x, y) => y - x);
+  }
+  const sorted = Array.from(jacs).sort((x, y) => x - y);
+  const median = (sorted[SQ_N / 2 - 1] + sorted[SQ_N / 2]) / 2;
+  return { std, meanMax: sumMax / SQ_N, over: over / SQ_N, median, row0 };
+}
+
+function updateSq() {
+  const d = 2 ** sqState.k;
+  document.getElementById("sq-d-val").textContent = `d = ${d}`;
+  document.querySelectorAll(".sq-mode").forEach(b => b.classList.toggle("on", (b.dataset.scale === "1") === sqState.scale));
+  const r = sqSimulate(d, sqState.scale);
+  document.getElementById("sq-spark").innerHTML =
+    r.row0.map(v => `<div class="spark-bar" style="height:${(v * 100).toFixed(2)}%"></div>`).join("");
+  document.getElementById("sq-calc").innerHTML = `
+    <span class="k">√d</span><span class="v">${fmtW(Math.sqrt(d), 2)}</span>
+    <span class="k">打分的标准差</span><span class="v">${sqState.scale ? "1（除以 √d 以后）" : fmtW(r.std, 2) + "（= √d）"}</span>
+    <span class="k">最大权重的平均</span><span class="v"><strong>${r.meanMax.toFixed(3)}</strong>（均匀是 1/64 ≈ 0.016）</span>
+    <span class="k">超过 0.99 的行</span><span class="v"><strong>${(r.over * 100).toFixed(1)}%</strong></span>
+    <span class="k">雅可比范数中位数</span><span class="v"><strong>${r.median < 1e-3 ? r.median.toExponential(1) : r.median.toFixed(3)}</strong></span>`;
+  const note = document.getElementById("sq-note");
+  if (sqState.scale) {
+    note.className = "lab-note good";
+    note.innerHTML = "除以 √d 以后，不管 d 多大，打分的标准差都是 1：拖动滑块，这几个数基本不变。这就是 L17 除以 <code>math.sqrt(q.shape[-1])</code> 的目的。";
+  } else if (r.over > 0.5) {
+    note.className = "lab-note warn";
+    note.innerHTML = `一半以上的行几乎只看一个位置，雅可比范数接近 0：打分怎么动，权重都几乎不动，梯度传不回 q、k。`;
+  } else if (d >= 16) {
+    note.className = "lab-note warn";
+    note.innerHTML = `打分的标准差已经是 ${fmtW(r.std, 1)}，softmax 明显变尖。再往右拖到 d = 4096 看看。`;
+  } else {
+    note.className = "lab-note good";
+    note.innerHTML = `d 很小时 √d 也小（${fmtW(Math.sqrt(d), 2)}），除不除差别不大。手算例子里不除，Jordan 那一行是 [0.99966, 0.00034, 0]，除了是 [0.982, 0.018, 0]。`;
+  }
+}
+sqD.addEventListener("input", () => { sqState.k = parseInt(sqD.value, 10); updateSq(); });
+document.querySelectorAll(".sq-mode").forEach(btn => {
+  btn.addEventListener("click", () => { sqState.scale = btn.dataset.scale === "1"; updateSq(); });
+});
+window.setSqD = function(k) { sqState.k = k; sqD.value = k; updateSq(); };
+updateSq();
+
+// 实验 A：Michael Jordan 注意力计算器
+const ATT_NAMES = ["Michael", "Jordan", "plays"];
+const ATT_VDIMS = ["名是 Michael", "姓是 Jordan", "篮球"];
+const ATT_PRESETS = {
+  tutorial: { q: [[0, 0, 0, 0], [2, 0, 0, 0], [2, 2, 0, 0]], k: [[4, 0, 0, 0], [0, 4, 0, 0], [0, 0, 0, 0]], v: [[1, 0, 0], [0, 1, 0], [0, 0, 0]] },
+  uniform: { q: [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]], k: [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]], v: [[3, 0, 0], [6, 0, 0], [9, 0, 0]] },
+  playsk: { q: [[0, 0, 0, 0], [2, 0, 0, 0], [2, 2, 0, 0]], k: [[4, 0, 0, 0], [0, 4, 0, 0], [4, 0, 0, 0]], v: [[1, 0, 0], [0, 1, 0], [0, 0, 0]] },
+};
+const ATT_MODE_TEXT = {
+  fill: "填 -inf", none: "不加 mask", mul: "scores * mask", after: "先不挡，softmax 之后再乘", triu: "triu 填 -inf",
+};
+const attState = { scale: true, mode: "fill" };
+
+function attCompute(q, k, v, scale, mode) {
+  const raw = q.map(qi => k.map(kj => qi.reduce((s, x, c) => s + x * kj[c], 0)));
+  const sc = raw.map(r => r.map(x => (scale ? x / 2 : x)));
+  let masked;
+  if (mode === "fill") masked = sc.map((r, i) => r.map((x, j) => (j <= i ? x : -Infinity)));
+  else if (mode === "triu") masked = sc.map((r, i) => r.map((x, j) => (j >= i ? x : -Infinity)));
+  else if (mode === "mul") masked = sc.map((r, i) => r.map((x, j) => (j <= i ? x : 0)));
+  else masked = sc.map(r => r.slice());
+  let w = masked.map(softmaxRow);
+  if (mode === "after") w = w.map((r, i) => r.map((x, j) => (j <= i ? x : 0)));
+  const out = w.map(wi => v[0].map((_, c) => wi.reduce((s, x, j) => s + x * v[j][c], 0)));
+  return { raw, sc, masked, w, out };
+}
+
+function buildAttInputs() {
+  let h = `<table class="mini-table att-in"><tr><th></th><th colspan="4">q（我在找什么）</th><th colspan="4">k（我是什么）</th><th colspan="3">v（我能提供什么）</th></tr>`;
+  for (let i = 0; i < 3; i++) {
+    h += `<tr><td><strong>${ATT_NAMES[i]}</strong></td>`;
+    for (const [name, n] of [["q", 4], ["k", 4], ["v", 3]]) {
+      for (let c = 0; c < n; c++) h += `<td><input class="num-in" type="number" step="1" id="att-${name}-${i}-${c}" /></td>`;
+    }
+    h += "</tr>";
+  }
+  h += "</table>";
+  const box = document.getElementById("att-inputs");
+  box.innerHTML = h;
+  box.addEventListener("input", updateAtt);
+}
+function readAtt(name, n) {
+  return [0, 1, 2].map(i => Array.from({ length: n }, (_, c) => {
+    const x = parseFloat(document.getElementById(`att-${name}-${i}-${c}`).value);
+    return Number.isFinite(x) ? x : 0;
+  }));
+}
+function writeAtt(name, M) {
+  M.forEach((row, i) => row.forEach((x, c) => { document.getElementById(`att-${name}-${i}-${c}`).value = x; }));
+}
+
+function matHtml(title, M, opts = {}) {
+  const cols = opts.cols || M[0].map((_, j) => ATT_NAMES[j]);
+  let h = `<div class="mat-box"><div class="mat-title">${title}</div><table class="mat"><tr><th></th>`;
+  h += cols.map(c => `<th>${c}</th>`).join("");
+  if (opts.sums) h += "<th>每行和</th>";
+  h += "</tr>";
+  M.forEach((row, i) => {
+    h += `<tr><th>${ATT_NAMES[i]}</th>`;
+    row.forEach((x, j) => {
+      let style = "", cls = "";
+      if (x === -Infinity) cls = "ninf";
+      if (opts.heat && Number.isFinite(x)) {
+        style = `background:rgba(37,99,235,${(0.06 + 0.8 * x).toFixed(3)});${x > 0.55 ? "color:#fff;" : ""}`;
+        if (j > i && x > 1e-12) cls += " leak";
+      }
+      h += `<td class="${cls}" style="${style}">${opts.p ? fmtP(x) : fmtW(x, opts.digits || 3)}</td>`;
+    });
+    if (opts.sums) h += `<td class="sum">${fmtW(row.reduce((a, b) => a + b, 0), 3)}</td>`;
+    h += "</tr>";
+  });
+  return h + "</table></div>";
+}
+
+function updateAtt() {
+  document.querySelectorAll(".att-scale").forEach(b => b.classList.toggle("on", (b.dataset.scale === "1") === attState.scale));
+  document.querySelectorAll(".att-mode").forEach(b => b.classList.toggle("on", b.dataset.mode === attState.mode));
+  const q = readAtt("q", 4), k = readAtt("k", 4), v = readAtt("v", 3);
+  const r = attCompute(q, k, v, attState.scale, attState.mode);
+  const steps = [
+    matHtml("① q @ kᵀ", r.raw, { digits: 2 }),
+    matHtml(attState.scale ? "② ÷ √4 = 2" : "② 不除（照抄 ①）", r.sc, { digits: 2 }),
+    matHtml(`③ 加 mask：${ATT_MODE_TEXT[attState.mode]}`, r.masked, { digits: 2 }),
+    matHtml(attState.mode === "after" ? "④ softmax，再乘 mask" : "④ softmax 得权重", r.w, { heat: true, sums: true, p: true }),
+    matHtml("⑤ 输出 = 权重 @ v", r.out, { cols: ATT_VDIMS, p: true }),
+  ];
+  document.getElementById("att-steps").innerHTML = steps.join("");
+
+  const ref = attCompute(q, k, v, true, "fill");
+  let maxDiff = 0;
+  r.out.forEach((row, i) => row.forEach((x, c) => { maxDiff = Math.max(maxDiff, Math.abs(x - ref.out[i][c])); }));
+  const msgs = [];
+  if (r.w.some(row => row.some(Number.isNaN))) msgs.push("有一行权重是 nan：整行都被挡住了。");
+  const leaks = [];
+  r.w.forEach((row, i) => {
+    const s = row.slice(i + 1).reduce((a, b) => a + b, 0);
+    if (s > 1e-12) leaks.push(`${ATT_NAMES[i]} 给后面分了 ${fmtW(s, 3)}`);
+  });
+  if (leaks.length) msgs.push(`偷看：${leaks.join("，")}。`);
+  if (attState.mode === "triu") msgs.push("triu 挡住的是前面：Jordan 看不到 Michael。");
+  const bad = r.w.map((row, i) => [i, row.reduce((a, b) => a + b, 0)]).filter(([, s]) => Math.abs(s - 1) > 1e-9 && !Number.isNaN(s));
+  if (bad.length) msgs.push(`每行加起来不是 1：${bad.map(([i, s]) => `${ATT_NAMES[i]} ${fmtW(s, 3)}`).join("，")}。`);
+  if (attState.mode === "after") msgs.push("后面的字还藏在 softmax 的分母里：换预设“plays 的 k 改成 [4, 0, 0, 0]”，Jordan 那一行跟着变。");
+  if (!attState.scale) {
+    msgs.push(r.raw.every(row => row.every(x => x === 0))
+      ? "打分全是 0，除不除都一样：所以例 1 测不出坑 4。"
+      : "没除以 √d：打分是原来的 2 倍，权重更尖。");
+  }
+  const note = document.getElementById("att-note");
+  if (attState.scale && attState.mode === "fill") {
+    note.className = "lab-note good";
+    note.innerHTML = `这是参考答案的写法：每行加起来是 1，右上方全是 0。Jordan 的输出 ${vecStr(r.out[1], 3)}。改 plays 那一行的 k 或 v，前两行的输出不会变。`;
+  } else {
+    note.className = "lab-note warn";
+    note.innerHTML = (msgs.length ? msgs.join(" ") : "这组输入下结果碰巧和参考答案一样。") +
+      ` 和参考答案的输出最大差 ${Number.isNaN(maxDiff) ? "nan" : fmtW(maxDiff, 4)}。`;
+  }
+}
+window.setAttPreset = function(name) {
+  const p = ATT_PRESETS[name];
+  writeAtt("q", p.q); writeAtt("k", p.k); writeAtt("v", p.v);
+  updateAtt();
+};
+document.querySelectorAll(".att-scale").forEach(btn => {
+  btn.addEventListener("click", () => { attState.scale = btn.dataset.scale === "1"; updateAtt(); });
+});
+document.querySelectorAll(".att-mode").forEach(btn => {
+  btn.addEventListener("click", () => { attState.mode = btn.dataset.mode; updateAtt(); });
+});
+buildAttInputs();
+setAttPreset("tutorial");
+
+// 实验 D：改一个字
+const CC_TEXT = "To be, or not";
+const CC_D = 8;
+const CC_ALPH = "abcdefghijklmnopqrstuvwxyz";
+const ccState = { base: CC_TEXT.split(""), mod: CC_TEXT.split(""), mask: true, shuffled: false };
+const ccVecCache = {};
+function ccVec(ch) {
+  if (!ccVecCache[ch]) {
+    const g = normalGen(1000 + ch.charCodeAt(0));
+    ccVecCache[ch] = Array.from({ length: CC_D }, g);
+  }
+  return ccVecCache[ch];
+}
+const ccW = [0, 1, 2].map(n => {
+  const g = normalGen(77 + n);
+  return Array.from({ length: CC_D }, () => Array.from({ length: CC_D }, () => g() / Math.sqrt(CC_D)));
+});
+function ccForward(chars, masked) {
+  const X = chars.map(ccVec);
+  const [Q, K, Vv] = ccW.map(W => X.map(x => W.map(row => row.reduce((s, w, c) => s + w * x[c], 0))));
+  const sd = Math.sqrt(CC_D);
+  return Q.map((qi, i) => {
+    const sc = K.map((kj, j) => ((masked && j > i) ? -Infinity : qi.reduce((s, x, c) => s + x * kj[c], 0) / sd));
+    const w = softmaxRow(sc);
+    return Vv[0].map((_, c) => w.reduce((s, x, j) => s + x * Vv[j][c], 0));
+  });
+}
+function ccNext(ch) {
+  const i = CC_ALPH.indexOf(ch.toLowerCase());
+  return i < 0 ? "a" : CC_ALPH[(i + 1) % CC_ALPH.length];
+}
+function ccShow(ch) { return ch === " " ? "␣" : ch; }
+
+function updateCc() {
+  document.querySelectorAll(".cc-mask").forEach(b => b.classList.toggle("on", (b.dataset.mask === "1") === ccState.mask));
+  const { base, mod } = ccState;
+  const T = base.length;
+  document.getElementById("cc-base").innerHTML = base.map(ch => `<span class="ch-cell in-x">${ccShow(ch)}</span>`).join("");
+  document.getElementById("cc-mod").innerHTML = mod.map((ch, i) =>
+    `<span class="ch-cell ${ch !== base[i] ? "changed" : "in-x"}" data-i="${i}" title="第 ${i} 位，点一下换成下一个字母">${ccShow(ch)}</span>`).join("");
+  const o1 = ccForward(base, ccState.mask), o2 = ccForward(mod, ccState.mask);
+  const diff = o1.map((row, i) => Math.max(...row.map((x, c) => Math.abs(x - o2[i][c]))));
+  const top = Math.max(...diff, 1e-9);
+  document.getElementById("cc-bars").innerHTML = diff.map(dv =>
+    `<div class="cc-col"><div class="cc-track"><div class="cc-fill" style="height:${(100 * dv / top).toFixed(1)}%"></div></div>` +
+    `<div class="cc-val">${dv === 0 ? "0" : dv < 1e-12 ? "≈0" : dv.toFixed(2)}</div></div>`).join("");
+
+  const changed = mod.map((ch, i) => ch !== base[i]).reduce((acc, c, i) => (c ? acc.concat(i) : acc), []);
+  const note = document.getElementById("cc-note");
+  if (!changed.length) {
+    note.className = "lab-note good";
+    note.innerHTML = "两行一样，所有位置的差都是 0。点下面一行的字，或者用上面的按钮。";
+    return;
+  }
+  const p = changed[0];
+  const before = diff.slice(0, p);
+  const maxBefore = before.length ? Math.max(...before) : 0;
+  if (ccState.shuffled && ccState.mask) {
+    note.className = "lab-note good";
+    note.innerHTML = `前面的字打乱了，中间各位置都变了；最后一位的输出只差 ${fmtTiny(diff[T - 1])}，只是浮点舍入。注意力只知道前面有哪些字，不知道顺序（训练脚本实验 3）。Day 5 的 RoPE 解决这个问题。`;
+  } else if (ccState.mask && p === 0) {
+    note.className = "lab-note good";
+    note.innerHTML = "改的是第 0 位：后面每个位置都能看到它，所以全都变了。试试“改最后一个字”。";
+  } else if (ccState.mask) {
+    note.className = "lab-note good";
+    note.innerHTML = `最早改动的是第 ${p} 位。它前面的 ${p} 个位置，输出的差是 <strong>${maxBefore === 0 ? "0，一点没变" : fmtTiny(maxBefore)}</strong>；第 ${p} 位和后面的位置都变了。这正是 <code>test_attention_is_causal</code> 查的。`;
+  } else if (ccState.shuffled) {
+    note.className = "lab-note warn";
+    note.innerHTML = "去掉 mask，每一位都看得到整段。没有位置信息，每一位的输出只取决于“自己是什么字”和“整段有哪些字”：标成 ≈0 的位置，打乱后那里的字碰巧和原来一样。";
+  } else {
+    const moved = before.filter(x => x > 0).length;
+    note.className = "lab-note warn";
+    note.innerHTML = p === 0
+      ? "去掉 mask 以后，改第一个字照样所有位置都变。试试“改最后一个字”：前面的位置也会跟着变。"
+      : `去掉 mask：改的是第 ${p} 位，它前面的 ${moved} 个位置也跟着变了，最多差 ${fmtTiny(maxBefore)}。每一位都在偷看后面。`;
+  }
+}
+window.ccEdit = function(what) {
+  const { base } = ccState;
+  const T = base.length;
+  if (what === "reset") { ccState.mod = base.slice(); ccState.shuffled = false; }
+  else if (what === "last") { ccState.mod = base.slice(); ccState.mod[T - 1] = ccNext(base[T - 1]); ccState.shuffled = false; }
+  else if (what === "first") { ccState.mod = base.slice(); ccState.mod[0] = ccNext(base[0]); ccState.shuffled = false; }
+  else if (what === "shuffle") {
+    const head = base.slice(0, T - 1);
+    const r = mulberry32(7);
+    for (let i = head.length - 1; i > 0; i--) {
+      const j = Math.floor(r() * (i + 1));
+      [head[i], head[j]] = [head[j], head[i]];
+    }
+    ccState.mod = head.concat(base[T - 1]);
+    ccState.shuffled = true;
+  }
+  updateCc();
+};
+document.getElementById("cc-mod").addEventListener("click", (e) => {
+  const cell = e.target.closest(".ch-cell");
+  if (!cell) return;
+  const i = +cell.dataset.i;
+  ccState.mod[i] = ccNext(ccState.mod[i]);
+  ccState.shuffled = false;
+  updateCc();
+});
+document.querySelectorAll(".cc-mask").forEach(btn => {
+  btn.addEventListener("click", () => { ccState.mask = btn.dataset.mask === "1"; updateCc(); });
+});
+updateCc();
+
+// 实验 E：注意力 + MLP 接力
+const RELAY_X = [[1, 0, 0], [0, 1, 0], [0, 0, 0]];
+const RELAY_ATT = attCompute(ATT_PRESETS.tutorial.q, ATT_PRESETS.tutorial.k, ATT_PRESETS.tutorial.v, true, "fill").out;
+const relayState = { mode: "seq" };
+function relayRow(x, a, mode) {
+  const x1 = mode === "day2" ? x.slice() : x.map((val, c) => val + a[c]);
+  const read = mode === "seq" ? x1 : x;
+  const gate = siluJs(4 * read[0]);
+  const up = read[1];
+  const h = gate * up;
+  return { x1, read, gate, up, h, out: [x1[0], x1[1], x1[2] + h] };
+}
+function updateRelay() {
+  const mode = relayState.mode;
+  document.querySelectorAll(".relay-mode").forEach(b => b.classList.toggle("on", b.dataset.mode === mode));
+  const rows = RELAY_X.map((x, i) => relayRow(x, RELAY_ATT[i], mode));
+  let h = "<tr><th>位置</th><th>起初的 x</th><th>注意力增量</th><th>MLP 读到的</th><th>门 silu(4x₁)</th><th>内容 x₂</th><th>h（写进篮球维）</th><th>最后的 x</th></tr>";
+  rows.forEach((r, i) => {
+    h += `<tr${i === 1 ? ' class="hit"' : ""}><td>${ATT_NAMES[i]}</td>` +
+      `<td class="mono">${vecStr(RELAY_X[i], 0)}</td>` +
+      `<td class="mono">${mode === "day2" ? "（没有）" : vecStr(RELAY_ATT[i])}</td>` +
+      `<td class="mono">${vecStr(r.read)}</td>` +
+      `<td class="mono">${fmtW(r.gate, 2)}</td>` +
+      `<td class="mono">${fmtW(r.up, 2)}</td>` +
+      `<td class="mono"><strong>${fmtW(r.h, 2)}</strong></td>` +
+      `<td class="mono">${vecStr(r.out)}</td></tr>`;
+  });
+  document.getElementById("relay-table").innerHTML = h;
+  const note = document.getElementById("relay-note");
+  const j = rows[1];
+  if (mode === "seq") {
+    note.className = "lab-note good";
+    note.innerHTML = `Jordan 位写进“篮球”维 <strong>${fmtW(j.h, 2)}</strong>：MLP 读到了注意力搬来的 ${fmtW(RELAY_ATT[1][0], 2)} 份“名是 Michael”，“名是 Michael 并且姓是 Jordan”成立。这就是 L48 的 x 必须是 L47 加完以后的原因。`;
+  } else if (mode === "par") {
+    note.className = "lab-note warn";
+    note.innerHTML = "MLP 读的是原来的 x：Jordan 位上只有“姓是 Jordan”，门是 silu(0) = 0，什么也没写。注意力搬来的信息，要等下一层的 MLP 才用得上。";
+  } else {
+    note.className = "lab-note warn";
+    note.innerHTML = "没有注意力，每个位置只看得到自己。Jordan 位不知道前面是 Michael，和 Day 2 一样写不出“篮球”。";
+  }
+}
+document.querySelectorAll(".relay-mode").forEach(btn => {
+  btn.addEventListener("click", () => { relayState.mode = btn.dataset.mode; updateRelay(); });
+});
+updateRelay();
+</script>
+</body>
+</html>

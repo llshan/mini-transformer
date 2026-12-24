@@ -6,13 +6,13 @@
 
 | 时间 | 做什么 |
 |---|---|
-| 前 10 分钟 | 白板：画数据流，标张量形状，讲清楚为什么要这样设计。不碰键盘 |
-| 中间 25 分钟 | 手写当天的组件。不用 `nn.Linear`、`nn.Embedding`、`nn.Transformer` 等现成封装 |
+| 前 12 分钟 | 白板：画数据流，标张量形状，讲清楚为什么要这样设计。不碰键盘 |
+| 中间 23 分钟 | 手写当天的组件。不用 `nn.Linear`、`nn.Embedding`、`nn.Transformer` 等现成封装 |
 | 最后 10 分钟 | 跑 pytest，和 PyTorch 自带的实现对齐，误差在 1e-5 以内；再训练一次，更新下面的 loss 阶梯 |
 
 ## 一周安排
 
-Day 1、Day 2 已完成，Day 3–7 是草案。
+Day 1–3 已完成，Day 4–7 是草案。
 
 | 天 | 主题 | 手写 | 验收 |
 |---|---|---|---|
@@ -36,7 +36,7 @@ Day 1、Day 2 已完成，Day 3–7 是草案。
 | 1 | Bigram，共享权重 | 3.06 |
 | 1 | Bigram，不共享权重 | 2.49 |
 | 2 | + RMSNorm + SwiGLU（共享权重） | 2.49 |
-| 3 | + 因果注意力 | |
+| 3 | + 因果注意力（单头，还没有位置信息） | 2.37 |
 | 5 | + RoPE | |
 | 6 | 多层完整模型 | |
 
@@ -45,10 +45,10 @@ Day 1、Day 2 已完成，Day 3–7 是草案。
 ```bash
 cd ~/src/mini-transformer
 source .venv/bin/activate        # 已装好 torch、pytest、numpy、jupyterlab
-jupyter lab day2_codelab.ipynb   # codelab 方式
+jupyter lab day3_codelab.ipynb   # codelab 方式
 # 或者用 .py 文件：
-pytest -v test_day2.py
-python train_day2.py
+pytest -v test_day3.py
+python train_day3.py
 ```
 
 在 Colab 里用：打开 colab.research.google.com，选"文件 → 上传笔记本"，上传当天的 `dayN_codelab.ipynb`。语料会自动下载，不需要 GPU。
@@ -76,5 +76,5 @@ python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt
 | `train_dayN.py` | 当天的训练脚本 |
 | `solutions/` | 参考答案 |
 | `dayN_guide.html` | 逐行代码精讲：参考答案一行一行讲，每处带一个具体的数字例子 |
-| `tools/` | 生成 `docs/day2.html` 和各天 codelab 的脚本。改教程内容时用，见 `tools/README.md` |
+| `tools/` | 生成 `docs/day2.html`、`docs/day3.html` 和各天 codelab 的脚本。改教程内容时用，见 `tools/README.md` |
 | `data/` | 语料 |
