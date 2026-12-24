@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Mini-Transformer Day 1 逐行代码精讲</title>
+<title>Mini-Transformer Day 1 逐行代码精讲（带具体举例）</title>
 <style>
   :root {
     --bg: #f8fafc;
@@ -22,8 +22,10 @@
     --good-bg: #ecfdf5;
     --good-border: #6ee7b7;
     --good-text: #065f46;
+    --ex-bg: #f0f9ff;
+    --ex-border: #38bdf8;
+    --ex-label: #0369a1;
     --code-bg: #0f172a;
-    --code-line-hover: rgba(59, 130, 246, 0.18);
     --code-text: #e2e8f0;
     --code-ln: #64748b;
     --kw: #c084fc;
@@ -46,8 +48,10 @@
     line-height: 1.65;
   }
 
+  body.hide-ex .ex { display: none; }
+
   .container {
-    max-width: 1320px;
+    max-width: 1360px;
     margin: 0 auto;
     padding: 28px 20px 64px;
   }
@@ -136,12 +140,13 @@
   .tabs {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 8px;
     margin-bottom: 20px;
     position: sticky;
     top: 0;
     z-index: 20;
-    background: rgba(248, 250, 252, 0.92);
+    background: rgba(248, 250, 252, 0.94);
     backdrop-filter: blur(8px);
     padding: 10px 0;
     border-bottom: 1px solid var(--border);
@@ -151,7 +156,7 @@
     border: 1px solid var(--border);
     background: var(--surface);
     color: var(--muted);
-    padding: 9px 16px;
+    padding: 9px 15px;
     border-radius: 10px;
     font-size: 14px;
     font-weight: 600;
@@ -169,6 +174,23 @@
     border-color: var(--accent);
     color: #fff;
     box-shadow: 0 2px 8px rgba(37, 99, 235, 0.28);
+  }
+
+  .toggle-ex-btn {
+    margin-left: auto;
+    border: 1px solid var(--ex-border);
+    background: var(--ex-bg);
+    color: var(--ex-label);
+    padding: 8px 13px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .toggle-ex-btn:hover {
+    background: #e0f2fe;
   }
 
   .tab-panel { display: none; }
@@ -228,9 +250,7 @@
     transition: background 0.12s ease;
   }
 
-  .line-row:last-child {
-    border-bottom: none;
-  }
+  .line-row:last-child { border-bottom: none; }
 
   .line-row.blank-row td.code-cell {
     padding-top: 3px;
@@ -244,30 +264,19 @@
     font-size: 12px;
   }
 
-  .line-row:not(.blank-row):hover td.note-cell {
-    background: var(--accent-soft);
-  }
-
-  .line-row:not(.blank-row):hover td.code-cell {
-    background: #172554;
-  }
-
-  .line-row.selected td.note-cell {
-    background: #dbeafe;
-  }
-
-  .line-row.selected td.code-cell {
-    background: #1e3a8a;
-  }
+  .line-row:not(.blank-row):hover td.note-cell { background: #f8fbff; }
+  .line-row:not(.blank-row):hover td.code-cell { background: #172554; }
+  .line-row.selected td.note-cell { background: #dbeafe; }
+  .line-row.selected td.code-cell { background: #1e3a8a; }
 
   td.code-cell {
-    width: 50%;
+    width: 47%;
     background: var(--code-bg);
     color: var(--code-text);
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
     font-size: 13px;
     line-height: 1.55;
-    padding: 7px 14px 7px 0;
+    padding: 8px 14px 8px 0;
     vertical-align: top;
     white-space: pre;
     overflow-x: auto;
@@ -295,8 +304,8 @@
   }
 
   td.note-cell {
-    width: 50%;
-    padding: 8px 18px;
+    width: 53%;
+    padding: 9px 18px;
     vertical-align: top;
     font-size: 14px;
     color: var(--text);
@@ -309,6 +318,41 @@
     color: #1e40af;
     padding: 1px 5px;
     border-radius: 5px;
+  }
+
+  .ex {
+    margin-top: 7px;
+    padding: 7px 11px;
+    background: var(--ex-bg);
+    border-left: 3px solid var(--ex-border);
+    border-radius: 0 8px 8px 0;
+    font-size: 13px;
+    color: #1e293b;
+    line-height: 1.55;
+  }
+
+  .ex-tag {
+    display: inline-block;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--ex-label);
+    background: #e0f2fe;
+    padding: 0 6px;
+    border-radius: 4px;
+    margin-right: 6px;
+  }
+
+  .ex pre {
+    margin: 5px 0 0;
+    padding: 6px 9px;
+    background: #ffffff;
+    border: 1px solid #bae6fd;
+    border-radius: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.45;
+    overflow-x: auto;
+    color: #0f172a;
   }
 
   .shape-tag {
@@ -343,10 +387,6 @@
     border-top-color: var(--accent-border);
   }
 
-  .callout strong {
-    font-weight: 700;
-  }
-
   /* Syntax colors */
   .tok-kw { color: var(--kw); font-weight: 600; }
   .tok-fn { color: var(--fn); }
@@ -371,16 +411,8 @@
     box-shadow: var(--shadow);
   }
 
-  .lab-card h3 {
-    margin: 0 0 8px;
-    font-size: 17px;
-  }
-
-  .lab-card p.desc {
-    margin: 0 0 16px;
-    font-size: 13.5px;
-    color: var(--muted);
-  }
+  .lab-card h3 { margin: 0 0 8px; font-size: 17px; }
+  .lab-card p.desc { margin: 0 0 16px; font-size: 13.5px; color: var(--muted); }
 
   .slider-row {
     display: flex;
@@ -389,10 +421,7 @@
     margin-bottom: 14px;
   }
 
-  .slider-row input[type="range"] {
-    flex: 1;
-    accent-color: var(--accent);
-  }
+  .slider-row input[type="range"] { flex: 1; accent-color: var(--accent); }
 
   .temp-badge {
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -407,12 +436,7 @@
     text-align: center;
   }
 
-  .bar-list {
-    display: flex;
-    flex-direction: column;
-    gap: 9px;
-    margin-bottom: 14px;
-  }
+  .bar-list { display: flex; flex-direction: column; gap: 9px; margin-bottom: 14px; }
 
   .bar-item {
     display: grid;
@@ -432,26 +456,9 @@
     padding: 3px 0;
   }
 
-  .bar-track {
-    height: 22px;
-    background: var(--surface-2);
-    border-radius: 6px;
-    overflow: hidden;
-  }
-
-  .bar-fill {
-    height: 100%;
-    background: linear-gradient(90deg, #3b82f6, #2563eb);
-    border-radius: 6px;
-    transition: width 0.12s ease;
-  }
-
-  .bar-pct {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    text-align: right;
-    color: var(--muted);
-    font-size: 13px;
-  }
+  .bar-track { height: 22px; background: var(--surface-2); border-radius: 6px; overflow: hidden; }
+  .bar-fill { height: 100%; background: linear-gradient(90deg, #3b82f6, #2563eb); border-radius: 6px; transition: width 0.12s ease; }
+  .bar-pct { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; text-align: right; color: var(--muted); font-size: 13px; }
 
   .stat-row {
     display: flex;
@@ -463,17 +470,8 @@
     font-size: 13.5px;
   }
 
-  .shift-demo {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    overflow-x: auto;
-  }
-
-  .char-strip {
-    display: flex;
-    gap: 4px;
-    margin: 8px 0;
-    flex-wrap: wrap;
-  }
+  .shift-demo { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow-x: auto; }
+  .char-strip { display: flex; gap: 4px; margin: 8px 0; flex-wrap: wrap; }
 
   .ch-cell {
     width: 30px;
@@ -490,104 +488,60 @@
     transition: all 0.12s ease;
   }
 
-  .ch-cell.in-x {
-    background: #dbeafe;
-    border-color: #60a5fa;
-    color: #1e40af;
-  }
+  .ch-cell.in-x { background: #dbeafe; border-color: #60a5fa; color: #1e40af; }
+  .ch-cell.in-y { background: #dcfce7; border-color: #4ade80; color: #166534; }
+  .ch-cell.active-pair { transform: translateY(-2px); box-shadow: 0 2px 6px rgba(37, 99, 235, 0.3); border-width: 2px; }
 
-  .ch-cell.in-y {
-    background: #dcfce7;
-    border-color: #4ade80;
-    color: #166534;
-  }
+  .btn-group { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+  .mini-btn { border: 1px solid var(--border); background: var(--surface); padding: 4px 10px; border-radius: 7px; font-size: 12.5px; cursor: pointer; }
+  .mini-btn:hover { border-color: var(--accent); color: var(--accent); }
 
-  .ch-cell.active-pair {
-    transform: translateY(-2px);
-    box-shadow: 0 2px 6px rgba(37, 99, 235, 0.3);
-    border-width: 2px;
-  }
-
-  .btn-group {
-    display: flex;
-    gap: 6px;
-    margin-bottom: 12px;
-    flex-wrap: wrap;
-  }
-
-  .mini-btn {
-    border: 1px solid var(--border);
-    background: var(--surface);
-    padding: 4px 10px;
-    border-radius: 7px;
-    font-size: 12.5px;
-    cursor: pointer;
-  }
-
-  .mini-btn:hover {
-    border-color: var(--accent);
-    color: var(--accent);
-  }
-
-  footer {
-    margin-top: 28px;
-    text-align: center;
-    font-size: 13px;
-    color: var(--subtle);
-  }
+  footer { margin-top: 28px; text-align: center; font-size: 13px; color: var(--subtle); }
 
   @media (max-width: 860px) {
-    .line-table, .line-table tbody, .line-row, td.code-cell, td.note-cell {
-      display: block;
-      width: 100%;
-    }
-    td.code-cell {
-      border-right: none;
-      border-bottom: 1px dashed #334155;
-    }
-    td.note-cell {
-      padding: 8px 14px 12px;
-    }
-    .line-row.blank-row {
-      display: none;
-    }
+    .line-table, .line-table tbody, .line-row, td.code-cell, td.note-cell { display: block; width: 100%; }
+    td.code-cell { border-right: none; border-bottom: 1px dashed #334155; }
+    td.note-cell { padding: 8px 14px 12px; }
+    .line-row.blank-row { display: none; }
+    .toggle-ex-btn { margin-left: 0; }
   }
 </style>
 </head>
 <body>
 <div class="container">
   <header>
-    <h1>Mini-Transformer Day 1 逐行代码精讲</h1>
-    <p>覆盖 <code>solutions/day1_solution.py</code>（60 行模型核心）与 <code>train_day1.py</code>（114 行训练与实验脚本），左代码右解读，点击任意行可锁定高亮。</p>
+    <h1>Mini-Transformer Day 1 逐行代码精讲（每行带具体举例）</h1>
+    <p>左代码、右精讲 + 蓝色“举例”块，完整覆盖 <code>solutions/day1_solution.py</code>、<code>train_day1.py</code> 与 <code>day1_codelab.ipynb</code> 独有单元。点击任意行可锁定高亮。</p>
     <div class="pipeline">
-      <div class="pipe-node"><strong>原始字符串</strong><span>"hello"</span></div>
+      <div class="pipe-node"><strong>原始字符串</strong><span>"cat"</span></div>
       <div class="pipe-arrow">→</div>
-      <div class="pipe-node"><strong>CharTokenizer</strong><span>[B, T] int64</span></div>
+      <div class="pipe-node"><strong>CharTokenizer</strong><span>[[1, 0, 3]] [1,3]</span></div>
       <div class="pipe-arrow">→</div>
-      <div class="pipe-node"><strong>ManualEmbedding</strong><span>[B, T, D]</span></div>
+      <div class="pipe-node"><strong>ManualEmbedding</strong><span>[1, 3, 2]</span></div>
       <div class="pipe-arrow">→</div>
-      <div class="pipe-node"><strong>blocks (Day 1 为空)</strong><span>[B, T, D]</span></div>
+      <div class="pipe-node"><strong>blocks (空)</strong><span>[1, 3, 2]</span></div>
       <div class="pipe-arrow">→</div>
-      <div class="pipe-node"><strong>x @ w.T</strong><span>logits [B, T, V]</span></div>
+      <div class="pipe-node"><strong>x @ w.T</strong><span>[2, 1, 6, 5]</span></div>
       <div class="pipe-arrow">→</div>
-      <div class="pipe-node"><strong>stable_softmax</strong><span>probs [B, V]</span></div>
+      <div class="pipe-node"><strong>stable_softmax</strong><span>[1.3%, 0.5%, 71.8%, 26.4%]</span></div>
       <div class="pipe-arrow">→</div>
-      <div class="pipe-node"><strong>multinomial</strong><span>下一个字符</span></div>
+      <div class="pipe-node"><strong>multinomial</strong><span>'s' → "cats"</span></div>
     </div>
   </header>
 
   <div class="legend">
     <span class="pill"><code>B</code> Batch 大小（一次训练多少条文本，默认 32）</span>
     <span class="pill"><code>T</code> 序列长度（每条多少个字符，默认 64）</span>
-    <span class="pill"><code>D</code> 向量维度 <code>d_model</code>（默认 64）</span>
-    <span class="pill"><code>V</code> 词表大小 <code>vocab_size</code>（tinyshakespeare 为 65）</span>
+    <span class="pill"><code>D</code> 向量维度 <code>d_model</code>（白板 2，训练 64）</span>
+    <span class="pill"><code>V</code> 词表大小 <code>vocab_size</code>（白板 4，莎士比亚 65）</span>
   </div>
 
   <div class="tabs" role="tablist">
     <button class="tab-btn active" data-tab="sol">1. solutions/day1_solution.py（60 行）</button>
     <button class="tab-btn" data-tab="train">2. train_day1.py（114 行）</button>
-    <button class="tab-btn" data-tab="nb">3. day1_boxuan.ipynb 独有单元</button>
-    <button class="tab-btn" data-tab="lab">4. 互动图解（温度 Softmax / 右移切片）</button>
+    <button class="tab-btn" data-tab="nb">3. day1_codelab.ipynb 独有单元</button>
+    <button class="tab-btn" data-tab="lab">4. 互动图解（温度 / 右移）</button>
+    <button class="toggle-ex-btn" id="toggle-ex" type="button">隐藏举例</button>
   </div>
 
   <div id="tab-sol" class="tab-panel active"></div>
@@ -619,7 +573,7 @@
 
       <div class="lab-card">
         <h3>实验 B：<code>get_batch</code> 中 <code>x</code> 和 <code>y</code> 右移一位</h3>
-        <p class="desc">文本片段 <code>"To be, or not"</code>，点击下方任意输入位置 <code>t</code>，看模型在这一位用谁预测谁（一条长度为 T 的序列同时产生 T 个训练样本）：</p>
+        <p class="desc">文本片段 <code>"To be, or not"</code>，点击下方任意输入位置 <code>t</code>，看模型在这一位用谁预测谁：</p>
         <div class="shift-demo">
           <div style="font-size:12.5px;color:#1e40af;font-weight:600;">输入 x = d[i : i+T]</div>
           <div class="char-strip" id="strip-x"></div>
@@ -642,17 +596,19 @@
         <p style="font-family:ui-monospace,Menlo,monospace;background:var(--surface-2);padding:10px 14px;border-radius:8px;margin:10px 0;">
           logit(下一个是 j | 当前是 i) = W[i] · W[j] = W[j] · W[i] = logit(下一个是 i | 当前是 j)
         </p>
-        <p style="margin-bottom:0;">点积是<strong>对称的</strong>！这迫使模型给 <code>'h' → 'e'</code> 和 <code>'e' → 'h'</code> 完全相同的打分。但在英语里 <code>"he"</code> 极其常见，<code>"eh"</code> 几乎没有。不共享权重时，输入矩阵 <code>W_in</code> 和输出矩阵 <code>W_out</code> 独立，<code>W_in[i] · W_out[j]</code> 不再对称，就能完整表达 Bigram 转移概率。等到后面加上 Transformer Block（非线性变换 + 注意力）之后，隐藏状态 <code>x</code> 不再等于原始 <code>W[i]</code>，共享权重就不会有这个对称限制了。</p>
+        <p style="margin-bottom:0;">点积是对称的！这迫使模型给 <code>'h' → 'e'</code> 和 <code>'e' → 'h'</code> 完全相同的打分，而且 <code>'h' → 'h'</code> 是自己和自己点积 <code>‖W['h']‖²</code>（天然偏大）。不共享权重时，输入 <code>W_in</code> 和输出 <code>W_out</code> 分开，<code>W_in[i] · W_out[j]</code> 不再对称，就能正常学出 <code>he / ha / hi / ho</code>。等到后面加上 Transformer Block，隐藏状态经过多层非线性变换后不再等于原始输入向量，共享权重就没这个限制了。</p>
       </div>
     </div>
   </div>
 
   <footer>
-    Mini-Transformer Day 1 逐行精讲 · 源码路径：<code>solutions/day1_solution.py</code> &amp; <code>train_day1.py</code>
+    Mini-Transformer Day 1 逐行精讲（带具体举例）· 源码路径：<code>solutions/day1_solution.py</code> &amp; <code>train_day1.py</code> &amp; <code>day1_codelab.ipynb</code>
   </footer>
 </div>
 
 <script>
+// Tuple format: [lineNumber, sourceCode, explanationHtml, optionalExampleHtml]
+
 const SOL_SECTIONS = [
   {
     title: "1. 模块说明与导入",
@@ -660,8 +616,10 @@ const SOL_SECTIONS = [
     summary: "导入 PyTorch 核心库与神经网络基类模块。",
     lines: [
       [1, '"""Day 1 参考答案。先自己写，写完或卡住再看。"""', "模块 docstring，说明这是 Day 1 练习的参考实现。"],
-      [2, 'import torch', "导入 PyTorch 核心库（张量、随机初始化、矩阵乘法、指数、采样等）。"],
-      [3, 'import torch.nn as nn', "导入神经网络模块，用于继承 <code>nn.Module</code>、注册 <code>nn.Parameter</code> 和 <code>nn.ModuleList</code>。"],
+      [2, 'import torch', "导入 PyTorch 核心库，用来创建张量（多维数组）以及做矩阵乘、指数、随机数采样等运算。",
+          "例如 <code>torch.tensor([[1, 0, 3]])</code> 创建 1×3 张量，<code>torch.exp(z)</code> 对每个元素算 e^z。"],
+      [3, 'import torch.nn as nn', "导入神经网络模块，并起简短别名 <code>nn</code>，用来继承 <code>nn.Module</code>、创建 <code>nn.Parameter</code> 和 <code>nn.ModuleList</code>。",
+          "起别名后写 <code>nn.Parameter(...)</code> 就不用写很长的 <code>torch.nn.Parameter(...)</code>。"],
       [4, '', ""],
       [5, '', ""]
     ]
@@ -669,20 +627,28 @@ const SOL_SECTIONS = [
   {
     title: "2. CharTokenizer：字符级分词器",
     range: "L6 – L17",
-    summary: "神经网络只能处理数字，不能直接读字符串。这个类负责建立“字符 ↔ 整数 ID”的双向映射表。",
+    summary: "神经网络只认数字不认文字。这个类把字符串和整数 ID 互相转换（下面统一用 <code>text = \"cats\"</code> 演示）。",
     lines: [
-      [6, 'class CharTokenizer:', "定义字符级分词器类（每个独立字符就是一个 token）。"],
-      [7, '    def __init__(self, text: str):', "构造函数：传入整段语料文本，用来收集词表。"],
-      [8, '        chars = sorted(list(set(text)))', "用 <code>set(text)</code> 去重得到所有出现过的字符，再 <code>sorted(...)</code> 排序，保证每次运行的 ID 映射完全一致。"],
-      [9, '        self.vocab_size = len(chars)', "保存词表大小 <code>V</code>（tinyshakespeare 为 65 个字符）。"],
-      [10, '        self.stoi = {ch: i for i, ch in enumerate(chars)}', "string-to-int 字典：字符 → 整数编号（如 <code>'\\n': 0</code>）。"],
-      [11, '        self.itos = {i: ch for i, ch in enumerate(chars)}', "int-to-string 字典：整数编号 → 字符，供解码还原文本使用。"],
+      [6, 'class CharTokenizer:', "定义字符级分词器类：每个独立字符就是一个 token。",
+          "用法：先 <code>tok = CharTokenizer(\"cats\")</code> 建表，再调用 <code>tok.encode(\"cat\")</code> 和 <code>tok.decode(...)</code>。"],
+      [7, '    def __init__(self, text: str):', "构造函数：创建对象时自动执行，传入训练语料 <code>text</code> 来扫描词表。",
+          "执行 <code>tok = CharTokenizer(\"cats\")</code> 时，<code>self</code> 就是新对象 <code>tok</code>，<code>text</code> 是 <code>\"cats\"</code>。"],
+      [8, '        chars = sorted(list(set(text)))', "先 <code>set</code> 去重，再 <code>list</code> 转列表，最后 <code>sorted</code> 按字母/ASCII 排序，确保每次运行 ID 顺序完全一致。",
+          "<code>text = \"cats cat\"</code> → <code>set</code> 得 <code>{'t','a','c','s',' '}</code>（无序且去重）→ <code>sorted</code> 得 <code>[' ', 'a', 'c', 's', 't']</code>。"],
+      [9, '        self.vocab_size = len(chars)', "保存词表大小 <code>V</code>。",
+          "对 <code>['a', 'c', 's', 't']</code>，<code>vocab_size = 4</code>；对莎士比亚全文，<code>vocab_size = 65</code>。"],
+      [10, '        self.stoi = {ch: i for i, ch in enumerate(chars)}', "<strong>字典推导式</strong>：<code>enumerate</code> 给每个字符配上从 0 开始的下标 <code>(i, ch)</code>，再以 <code>ch</code> 为键、<code>i</code> 为值存入字典（string-to-int）。",
+          "若 <code>chars = ['a', 'c', 's', 't']</code>，<code>enumerate(chars)</code> 依次吐出 <code>(0,'a'), (1,'c'), (2,'s'), (3,'t')</code>，得到：<pre>self.stoi = {'a': 0, 'c': 1, 's': 2, 't': 3}\n# 等价于普通循环：\n# self.stoi = {}\n# for i, ch in enumerate(chars): self.stoi[ch] = i</pre>"],
+      [11, '        self.itos = {i: ch for i, ch in enumerate(chars)}', "把上一行的键值翻过来，建一张“编号 → 字符”的反查字典（int-to-string）。",
+          "接上例得到 <code>self.itos = {0: 'a', 1: 'c', 2: 's', 3: 't'}</code>，查 <code>self.itos[2]</code> 得 <code>'s'</code>。"],
       [12, '', ""],
-      [13, '    def encode(self, s: str) -> list[int]:', "编码接口：把字符串转成整数 ID 列表。"],
-      [14, '        return [self.stoi[c] for c in s]', "逐字符查 <code>stoi</code> 字典并返回列表。"],
+      [13, '    def encode(self, s: str) -> list[int]:', "编码方法签名：接收字符串 <code>s</code>，返回整数列表 <code>list[int]</code>。"],
+      [14, '        return [self.stoi[c] for c in s]', "<strong>列表推导式</strong>：逐字符查 <code>stoi</code>，拼成整数列表返回。",
+          "<code>tok.encode(\"cat\")</code> → 依次查 <code>'c'→1, 'a'→0, 't'→3</code> → 返回 <code>[1, 0, 3]</code>。"],
       [15, '', ""],
-      [16, '    def decode(self, ids: list[int]) -> str:', "解码接口：把整数 ID 列表还原成字符串。"],
-      [17, '        return "".join(self.itos[i] for i in ids)', "逐个 ID 查 <code>itos</code>，再用空字符串拼接成完整文本。"],
+      [16, '    def decode(self, ids: list[int]) -> str:', "解码方法签名：接收整数 ID 列表，返回还原后的字符串。"],
+      [17, '        return "".join(self.itos[i] for i in ids)', "逐个编号查 <code>itos</code> 变回字符，再用空字符串 <code>\"\"</code> 无缝拼起来。",
+          "<code>tok.decode([1, 0, 3])</code> → 查出 <code>'c', 'a', 't'</code> → <code>\"\".join(...)</code> 返回 <code>\"cat\"</code>。"],
       [18, '', ""],
       [19, '', ""]
     ]
@@ -690,19 +656,24 @@ const SOL_SECTIONS = [
   {
     title: "3. ManualEmbedding：手写词嵌入查表层",
     range: "L20 – L26",
-    summary: "不调现成的 <code>nn.Embedding</code>，亲手用参数矩阵 + 高级索引实现“按 ID 查向量”。",
+    summary: "不调现成的 <code>nn.Embedding</code>，亲手用参数矩阵 + 高级索引实现“按编号查行向量”。",
     callout: {
       type: "warn",
-      html: "<strong>常见坑点（L23）：</strong><code>* 0.02</code> 必须写在 <code>nn.Parameter(...)</code> <strong>里面</strong>！如果写成 <code>nn.Parameter(torch.randn(...)) * 0.02</code>，乘法的结果会退化成普通 Tensor，不再是模块注册的参数，优化器完全不会更新它。"
+      html: "<strong>常见坑点（L23）：</strong><code>* 0.02</code> 必须写在 <code>nn.Parameter(...)</code> <strong>里面</strong>！如果写成 <code>nn.Parameter(torch.randn(V, D)) * 0.02</code>，乘法结果退化成普通 Tensor，<code>model.parameters()</code> 根本找不到它，训练时权重一动不动。"
     },
     lines: [
-      [20, 'class ManualEmbedding(nn.Module):', "继承 <code>nn.Module</code>，使 PyTorch 能自动追踪它的参数、迁移设备、保存/加载权重。"],
-      [21, '    def __init__(self, vocab_size: int, d_model: int):', "接收词表大小 <code>V</code> 和每个字符的向量维度 <code>D</code>。"],
-      [22, '        super().__init__()', "必须调用父类构造函数，初始化 PyTorch 内部的参数/子模块注册表。"],
-      [23, '        self.weight = nn.Parameter(torch.randn(vocab_size, d_model) * 0.02)', "创建形状为 <code>[V, D]</code> 的可训练参数矩阵，每行是一个字符的向量。乘 <code>0.02</code>（GPT/LLaMA 常用初始化标准差）避免初始 logits 过大导致 softmax 饱和。"],
+      [20, 'class ManualEmbedding(nn.Module):', "<strong>类继承</strong>：括号里的 <code>nn.Module</code> 是父类。继承后自动获得 <code>.parameters()</code>（让优化器找权重）、直接调用 <code>emb(idx)</code>、<code>.to(device)</code>、保存/加载权重等全部能力。",
+          "因为继承了 <code>nn.Module</code>，后面可以写 <code>x = self.embed(idx)</code>，PyTorch 会自动触发 <code>forward</code>，而且 <code>AdamW(model.parameters())</code> 能自动把它的 <code>weight</code> 收进来训练。"],
+      [21, '    def __init__(self, vocab_size: int, d_model: int):', "接收词表大小 <code>V</code> 和每个字符用多少个数字表示（向量维度 <code>D</code>）。",
+          "白板例子是 <code>ManualEmbedding(4, 2)</code>（4 个字、每字 2 个数）；训练时是 <code>ManualEmbedding(65, 64)</code>。"],
+      [22, '        super().__init__()', "先调用父类 <code>nn.Module</code> 的初始化方法，启动内部“参数花名册”。",
+          "如果删掉这一行，下一行给 <code>self.weight</code> 赋值时会直接报 <code>AttributeError: cannot assign parameter before Module.__init__() call</code>。"],
+      [23, '        self.weight = nn.Parameter(torch.randn(vocab_size, d_model) * 0.02)', "生成 <code>[V, D]</code> 标准正态随机矩阵，乘 <code>0.02</code> 缩小初始幅度，再包成可训练参数 <code>nn.Parameter</code>。",
+          "<code>V=4, D=2</code> 时，<code>self.weight</code> 是一张 4×2 表格，初始值大约在 ±0.02 左右：<pre>tensor([[ 0.013, -0.021],  # 第 0 行 'a'\n        [-0.008,  0.019],  # 第 1 行 'c'\n        [ 0.005,  0.031],  # 第 2 行 's'\n        [-0.014, -0.004]]) # 第 3 行 't'</pre>"],
       [24, '', ""],
-      [25, '    def forward(self, idx: torch.Tensor) -> torch.Tensor:', "前向传播：输入整数索引张量 <code>idx</code> <span class='shape-tag'>[B, T]</span>。"],
-      [26, '        return self.weight[idx]', "利用 PyTorch 高级索引直接按行查表，把每个整数替换成对应长度为 <code>D</code> 的向量 <span class='shape-tag'>[B, T, D]</span>。反向传播时梯度会自动累加回被查到的那几行。"],
+      [25, '    def forward(self, idx: torch.Tensor) -> torch.Tensor:', "定义前向计算：输入整数编号张量 <code>idx</code> <span class='shape-tag'>[B, T]</span>，返回向量张量 <span class='shape-tag'>[B, T, D]</span>。"],
+      [26, '        return self.weight[idx]', "PyTorch 高级索引：把 <code>idx</code> 里的每个整数原地替换成 <code>self.weight</code> 对应的那一整行。",
+          "若 <code>self.weight</code> 为白板表 <code>[[1,0],[0,1],[2,2],[2,1]]</code>，输入 <code>idx = [[1, 0, 3]]</code>（<code>\"cat\"</code>，形状 <code>[1, 3]</code>）：<pre>self.weight[idx] → [[[0., 1.],   # 1 → 第1行 'c'\n                     [1., 0.],   # 0 → 第0行 'a'\n                     [2., 1.]]]  # 3 → 第3行 't'\n# 形状从 [1, 3] 变成 [1, 3, 2]</pre>"],
       [27, '', ""],
       [28, '', ""]
     ]
@@ -710,18 +681,24 @@ const SOL_SECTIONS = [
   {
     title: "4. stable_softmax：数值稳定的带温度 Softmax",
     range: "L29 – L34",
-    summary: "把任意实数打分（logits）变成和为 1 的概率分布，同时用“减去最大值”技巧防止 <code>exp()</code> 上溢成 <code>inf/NaN</code>。",
+    summary: "把任意实数打分（logits）变成和为 1 的概率分布，下面全程用具体向量 <code>logits = [2.0, 1.0, 6.0, 5.0]</code> 一步步算给你看。",
     callout: {
       type: "info",
-      html: "<strong>数学不变性（L32）：</strong>把所有数同时减去最大值 <code>c</code>，分子分母同乘 <code>e^(-c)</code> 刚好约掉，结果精确不变；但减完后最大元素为 <code>0</code>，所有 <code>exp(z) ∈ (0, 1]</code>，彻底消灭浮点溢出。"
+      html: "<strong>为什么一定要减最大值（L32）：</strong>如果 logits 很大，比如 <code>[10002, 10001, 10006, 10005]</code>，直接算 <code>exp(10006)</code> 会爆成 <code>inf</code>，再除总和得到 <code>inf / inf = NaN</code>。先把所有数减去最大值 <code>10006</code>，变成 <code>[-4, -5, 0, -1]</code>，数学结果 100% 不变，但所有指数输入都 ≤ 0，绝不会溢出！"
     },
     lines: [
-      [29, 'def stable_softmax(logits: torch.Tensor, temperature: float = 1.0) -> torch.Tensor:', "输入任意形状的 <code>logits</code>（最后一维是词表维 <code>V</code>），默认温度 <code>τ = 1.0</code>。"],
-      [30, '    assert temperature > 0', "温度必须大于 0（≤ 0 会除零或翻转大小顺序）。"],
-      [31, '    z = logits / temperature', "温度缩放：<code>τ &lt; 1</code> 放大差距（分布更尖锐保守），<code>τ &gt; 1</code> 缩小差距（分布更平缓随机）。"],
-      [32, '    z = z - z.max(dim=-1, keepdim=True).values', "沿最后一维取最大值并保持维度以便广播相减（<code>.values</code> 从 <code>(values, indices)</code> 中取值），确保最大值为 0，防溢出。"],
-      [33, '    e = torch.exp(z)', "逐元素取指数，将实数全部映射到 <code>(0, 1]</code> 正区间。"],
-      [34, '    return e / e.sum(dim=-1, keepdim=True)', "除以最后一维的总和，归一化成和为 <code>1.0</code> 的合法概率分布 <span class='shape-tag'>同 logits 形状</span>。"],
+      [29, 'def stable_softmax(logits: torch.Tensor, temperature: float = 1.0) -> torch.Tensor:', "输入打分张量（最后一维是词表维 <code>V</code>），可选温度参数默认 <code>1.0</code>。",
+          "输入可以是 1D <code>[4]</code>、2D <code>[B, V]</code> 或 3D <code>[B, T, V]</code>，因为后面全按 <code>dim=-1</code>（最后一维）操作，任意维度都适用。"],
+      [30, '    assert temperature > 0', "安全断言：温度必须为正数，否则立即报错。",
+          "传 <code>temperature=0</code> 会除零，传负数会把最高分变成最低分，所以用 <code>assert</code> 挡在入口。"],
+      [31, '    z = logits / temperature', "按温度缩放打分：<code>τ &lt; 1</code> 放大差距，<code>τ &gt; 1</code> 缩小差距。",
+          "原 <code>logits = [2.0, 1.0, 6.0, 5.0]</code>：<br>• <code>τ = 1.0</code> → <code>[2.0, 1.0, 6.0, 5.0]</code><br>• <code>τ = 0.5</code> → <code>[4.0, 2.0, 12.0, 10.0]</code>（领先优势翻倍）<br>• <code>τ = 2.0</code> → <code>[1.0, 0.5, 3.0, 2.5]</code>（差距减半）"],
+      [32, '    z = z - z.max(dim=-1, keepdim=True).values', "沿最后一维找最大值并减掉；<code>.values</code> 只要最大值不要下标，<code>keepdim=True</code> 保持维度方便广播相减。",
+          "<code>z = [2.0, 1.0, 6.0, 5.0]</code>，最大值是 <code>6.0</code>，相减得 <code>[-4.0, -5.0, 0.0, -1.0]</code>。<br>若是二维 <code>[2, 4]</code>，<code>keepdim=True</code> 让最大值形状是 <code>[2, 1]</code>，能直接和 <code>[2, 4]</code> 按行相减。"],
+      [33, '    e = torch.exp(z)', "对每个数算 <code>e^z</code>，全部变成 <code>(0, 1]</code> 之间的正数（最大值 <code>e^0 = 1</code>）。",
+          "<code>exp([-4, -5, 0, -1]) ≈ [0.0183, 0.0067, 1.0000, 0.3679]</code>。"],
+      [34, '    return e / e.sum(dim=-1, keepdim=True)', "除以最后一维的总和，得到总和恰好为 <code>1.0</code> 的概率分布。",
+          "总和 = <code>0.0183 + 0.0067 + 1.0000 + 0.3679 = 1.3929</code>，逐项除以 <code>1.3929</code> 得：<pre>[0.0131, 0.0048, 0.7179, 0.2641]  # 即 1.3%, 0.5%, 71.8%, 26.4%</pre>"],
       [35, '', ""],
       [36, '', ""]
     ]
@@ -729,32 +706,41 @@ const SOL_SECTIONS = [
   {
     title: "5. MinimalLM：整周通用的语言模型外壳",
     range: "L37 – L60",
-    summary: "搭好语言模型的“输入嵌入 → 中间 Blocks → 输出投影 → 自回归采样”完整骨架。Day 1 的 <code>blocks</code> 为空，本质是一个 Bigram 模型。",
+    summary: "把“查表 → 中间 Blocks → 打分 → 自回归采样”拼成完整语言模型。Day 1 的 <code>blocks</code> 为空，本质是一个 Bigram 模型。",
     lines: [
-      [37, 'class MinimalLM(nn.Module):', "定义最小语言模型类，继承 <code>nn.Module</code>。"],
-      [38, '    def __init__(self, vocab_size: int, d_model: int, tie_weights: bool = True):', "<code>tie_weights</code> 控制输入嵌入矩阵和输出投影矩阵是否共享同一份权重（Weight Tying）。"],
+      [37, 'class MinimalLM(nn.Module):', "定义最小语言模型类，同样继承 <code>nn.Module</code>。"],
+      [38, '    def __init__(self, vocab_size: int, d_model: int, tie_weights: bool = True):', "<code>tie_weights</code> 控制输入查表矩阵和输出打分矩阵是否共用同一份权重。",
+          "<code>MinimalLM(65, 64, tie_weights=True)</code> 只有 <code>65×64 = 4,160</code> 参数；<code>False</code> 有 <code>8,320</code> 参数。"],
       [39, '        super().__init__()', "初始化父类 <code>nn.Module</code>。"],
-      [40, '        self.vocab_size = vocab_size', "记录词表大小 <code>V</code>。"],
-      [41, '        self.d_model = d_model', "记录隐藏向量维度 <code>D</code>。"],
-      [42, '        self.embed = ManualEmbedding(vocab_size, d_model)', "实例化输入嵌入层，内部持有 <code>[V, D]</code> 权重矩阵。"],
-      [43, '        self.blocks = nn.ModuleList([])', "预留的 TransformerBlock 列表容器；Day 1 为空列表，Day 2–7 会往里塞入注意力与 MLP 模块。"],
-      [44, '        self.tie_weights = tie_weights', "记录是否共享权重。"],
+      [40, '        self.vocab_size = vocab_size', "记下词表大小 <code>V</code>（如 65）。"],
+      [41, '        self.d_model = d_model', "记下向量维度 <code>D</code>（如 64）。"],
+      [42, '        self.embed = ManualEmbedding(vocab_size, d_model)', "挂上我们刚写好的词嵌入层，它内部持有 <code>[V, D]</code> 的 <code>weight</code>。"],
+      [43, '        self.blocks = nn.ModuleList([])', "用 PyTorch 专用的 <code>nn.ModuleList</code> 存后续每天的 TransformerBlock（不能用普通 Python list，否则里面的参数不会被追踪）。",
+          "Day 1 为空 <code>[]</code>；Day 3 之后会变成 <code>[TransformerBlock(), TransformerBlock(), ...]</code>。"],
+      [44, '        self.tie_weights = tie_weights', "保存是否共享权重的开关。"],
       [45, '        if not tie_weights:', "如果不共享权重："],
-      [46, '            self.lm_head_weight = nn.Parameter(torch.randn(vocab_size, d_model) * 0.02)', "单独分配一份 <code>[V, D]</code> 的输出头权重（总参数量从 <code>V×D</code> 翻倍到 <code>2×V×D</code>）。"],
+      [46, '            self.lm_head_weight = nn.Parameter(torch.randn(vocab_size, d_model) * 0.02)', "单独建一张 <code>[V, D]</code> 的输出打分权重表。",
+          "这样输入用 <code>embed.weight</code>（表示“当前字是什么”），输出用 <code>lm_head_weight</code>（表示“适合跟在谁后面”），互不干扰。"],
       [47, '', ""],
-      [48, '    def forward(self, idx: torch.Tensor) -> torch.Tensor:', "前向传播：输入 token ID 序列 <span class='shape-tag'>[B, T]</span>，输出每个位置预测下一个字的打分 <span class='shape-tag'>[B, T, V]</span>。"],
-      [49, '        x = self.embed(idx)', "查表把 ID 转成嵌入向量 <span class='shape-tag'>[B, T, D]</span>。"],
-      [50, '        for blk in self.blocks:', "依次流经中间所有残差块（Day 1 为空循环，直接跳过）。"],
-      [51, '            x = blk(x)', "每个 block 保持张量形状不变 <span class='shape-tag'>[B, T, D]</span>。"],
-      [52, '        w = self.embed.weight if self.tie_weights else self.lm_head_weight', "决定输出投影使用哪份 <code>[V, D]</code> 权重矩阵。"],
-      [53, '        return x @ w.T', "矩阵乘 <code>[B, T, D] @ [D, V]</code> → <span class='shape-tag'>[B, T, V]</span>：当前向量与词表每个字符做点积，分数越高代表越可能紧跟其后。"],
+      [48, '    def forward(self, idx: torch.Tensor) -> torch.Tensor:', "前向传播：把字符编号序列 <span class='shape-tag'>[B, T]</span> 变成每个位置的下一个字打分 <span class='shape-tag'>[B, T, V]</span>。"],
+      [49, '        x = self.embed(idx)', "查表：<code>[B, T]</code> → <span class='shape-tag'>[B, T, D]</span>。",
+          "输入 <code>\"cat\"</code>（<code>[1, 3]</code>）→ <code>x</code> 形状 <code>[1, 3, 2]</code>（3 个 2 维向量）。"],
+      [50, '        for blk in self.blocks:', "依次穿过所有 TransformerBlock（Day 1 列表为空，循环执行 0 次，直接跳过）。"],
+      [51, '            x = blk(x)', "每个 block 输入输出形状都是 <span class='shape-tag'>[B, T, D]</span>，像接力棒一样一层层加工向量。"],
+      [52, '        w = self.embed.weight if self.tie_weights else self.lm_head_weight', "Python 三元表达式：共享就取 <code>embed.weight</code>，不共享就取 <code>lm_head_weight</code>，形状都是 <code>[V, D]</code>。",
+          "等价于 <code>if self.tie_weights: w = self.embed.weight else: w = self.lm_head_weight</code>。"],
+      [53, '        return x @ w.T', "<code>@</code> 是矩阵乘法，<code>.T</code> 是转置（<code>[V, D] → [D, V]</code>），结果 <span class='shape-tag'>[B, T, V]</span> 是每个位置与所有候选字符的点积。",
+          "最后一位 <code>'t' = [2, 1]</code> 分别与 <code>a=[1,0], c=[0,1], s=[2,2], t=[2,1]</code> 做点积：<pre>t·a = 2×1+1×0 = 2.0\nt·c = 2×0+1×1 = 1.0\nt·s = 2×2+1×2 = 6.0  ← 最高！\nt·t = 2×2+1×1 = 5.0</pre>"],
       [54, '', ""],
-      [55, '    @torch.no_grad()', "装饰器：推理生成时关闭自动求导，省内存、提速度。"],
-      [56, '    def generate(self, idx, max_new_tokens, temperature=1.0):', "自回归生成：从起始 prompt <code>idx</code> <span class='shape-tag'>[B, T]</span> 开始，续写 <code>max_new_tokens</code> 个新字符。"],
-      [57, '        for _ in range(max_new_tokens):', "循环逐字生成，每步多出 1 个字符。"],
-      [58, '            probs = stable_softmax(self(idx)[:, -1, :], temperature)', "<code>self(idx)</code> 得 <code>[B, 当前长度, V]</code>；<code>[:, -1, :]</code> 只取最后一个位置的 logits <span class='shape-tag'>[B, V]</span>，经 softmax 变成下一字的概率分布。"],
-      [59, '            idx = torch.cat([idx, torch.multinomial(probs, 1)], dim=1)', "<code>multinomial(probs, 1)</code> 按概率随机抽 1 个字符 <span class='shape-tag'>[B, 1]</span>，沿序列维 <code>dim=1</code> 拼接到 <code>idx</code> 末尾。"],
-      [60, '        return idx', "返回包含原始 prompt + 新生成字符的完整序列 <span class='shape-tag'>[B, T + max_new_tokens]</span>。"]
+      [55, '    @torch.no_grad()', "装饰器：告诉 PyTorch 这个函数里只做推理不训练，不要记录梯度计算图（更省内存、更快）。"],
+      [56, '    def generate(self, idx, max_new_tokens, temperature=1.0):', "自回归生成：从起始文本 <code>idx</code> 往后一个字一个字续写 <code>max_new_tokens</code> 个字。",
+          "例如 <code>idx = [[1, 0, 3]]</code>（<code>\"cat\"</code>），<code>max_new_tokens = 2</code>，最终输出长度为 <code>3 + 2 = 5</code> 的序列。"],
+      [57, '        for _ in range(max_new_tokens):', "下划线 <code>_</code> 表示“循环次数用不到循环变量本身”，只重复 <code>max_new_tokens</code> 轮。"],
+      [58, '            probs = stable_softmax(self(idx)[:, -1, :], temperature)', "<code>self(idx)</code> 算出所有位置的打分 <code>[B, T, V]</code>；<code>[:, -1, :]</code> 只切最后一位 <span class='shape-tag'>[B, V]</span>，再转概率。",
+          "<code>idx = [[1, 0, 3]]</code>（<code>\"cat\"</code>）→ <code>self(idx)</code> 是 <code>[1, 3, 4]</code> → <code>[:, -1, :]</code> 丢掉 <code>c, a</code>，只留最后一位 <code>t</code> 的打分 <code>[[2, 1, 6, 5]]</code> → softmax 得 <code>[[0.013, 0.005, 0.718, 0.264]]</code>。"],
+      [59, '            idx = torch.cat([idx, torch.multinomial(probs, 1)], dim=1)', "按概率摇骰子抽 1 个新字 <span class='shape-tag'>[B, 1]</span>，再用 <code>torch.cat(..., dim=1)</code> 接在序列右端。",
+          "大概率（71.8%）抽到 <code>[[2]]</code>（<code>'s'</code>），拼接 <code>[[1, 0, 3]]</code> 和 <code>[[2]]</code> 得到 <code>[[1, 0, 3, 2]]</code>（<code>\"cats\"</code>），下一轮再拿 <code>\"cats\"</code> 预测第 5 个字！"],
+      [60, '        return idx', "循环结束，返回拼好的完整序列 <span class='shape-tag'>[B, T + max_new_tokens]</span>。"]
     ]
   }
 ];
@@ -763,171 +749,312 @@ const TRAIN_SECTIONS = [
   {
     title: "1. 模块说明、依赖与命令行参数",
     range: "L1 – L26",
-    summary: "通过 <code>--impl</code> 动态导入模块，使同一份训练脚本既能跑你的练习代码 <code>day1_skeleton</code>，也能跑参考答案 <code>solutions.day1_solution</code>。",
+    summary: "通过 <code>--impl</code> 动态导入模块，使同一份训练脚本既能跑练习骨架，也能跑参考答案。",
     lines: [
-      [1, '"""Day 1 最后 5 分钟：把今天写的 MinimalLM（blocks 为空）在莎士比亚文本上训练一下。', "脚本文件头注释（L1–L13），解释实验目的和命令行用法。"],
+      [1, '"""Day 1 最后 5 分钟：把今天写的 MinimalLM（blocks 为空）在莎士比亚文本上训练一下。', "文件头说明（L1–L13），解释 Bigram 实验目的和用法。"],
       [2, '', ""],
-      [3, 'blocks 为空时，第 t 位的输出只取决于第 t 个字符本身，所以这其实就是一个 Bigram 模型：', "说明空 blocks 等价于只看当前 1 个字符预测下 1 个字符的 Bigram。"],
-      [4, '只能学到"某个字后面通常跟什么字"。这里得到的 val loss 就是本周的起点，以后每加一个组件都和它比。', "Day 1 的 val loss 将作为整周迭代改进的 baseline。"],
+      [3, 'blocks 为空时，第 t 位的输出只取决于第 t 个字符本身，所以这其实就是一个 Bigram 模型：', "此时第 t 位看不到前面 t-1 个字符，只能学相邻两字的搭配。"],
+      [4, '只能学到"某个字后面通常跟什么字"。这里得到的 val loss 就是本周的起点，以后每加一个组件都和它比。', "记下今天的 val loss（约 2.49），后面每天加组件都拿它当参照线。"],
       [5, '', ""],
-      [6, '脚本会同时训练两个模型：共享输入输出权重的、不共享的，各约 5 秒（CPU）。', "对比实验：CPU 上几秒即可跑完两个模型。"],
+      [6, '脚本会同时训练两个模型：共享输入输出权重的、不共享的，各约 5 秒（CPU）。', "模型很小，纯 CPU 几秒就能跑完。"],
       [7, '', ""],
-      [8, '用法：', "命令行运行示例。"],
-      [9, '    python train_day1.py                                  # 训练你写的 day1_skeleton.py', "默认加载根目录的 <code>day1_skeleton.py</code>。"],
-      [10, '    python train_day1.py --impl solutions.day1_solution   # 用参考答案跑', "传入 <code>--impl</code> 可切换到参考答案。"],
+      [8, '用法：', "命令行示例。"],
+      [9, '    python train_day1.py                                  # 训练你写的 day1_skeleton.py', "不加参数时默认测试你自己的代码。"],
+      [10, '    python train_day1.py --impl solutions.day1_solution   # 用参考答案跑', "加 <code>--impl</code> 切换成参考答案。"],
       [11, '', ""],
-      [12, '注意：loss 这里先借用 F.cross_entropy，Day 6 会手写它。', "交叉熵损失暂用 PyTorch 内置版本，后续课程再手写。"],
+      [12, '注意：loss 这里先借用 F.cross_entropy，Day 6 会手写它。', "交叉熵损失暂用 PyTorch 内置版。"],
       [13, '"""', "文件头注释结束。"],
-      [14, 'import argparse', "解析命令行参数（<code>--impl</code>、<code>--steps</code>）。"],
-      [15, 'import importlib', "按字符串名称动态导入 Python 模块。"],
-      [16, 'import math', "用来计算理论随机猜测基线 <code>math.log(V)</code>。"],
-      [17, 'import time', "用来统计训练耗时。"],
+      [14, 'import argparse', "Python 标准库，用来解析命令行里的 <code>--impl</code> 和 <code>--steps</code>。"],
+      [15, 'import importlib', "可以按字符串名字动态导包，相当于把 <code>import xxx</code> 变成变量控制。"],
+      [16, 'import math', "用来算自然对数 <code>math.log(65) ≈ 4.174</code>。"],
+      [17, 'import time', "用来记训练起止时间 <code>time.time()</code>。"],
       [18, '', ""],
-      [19, 'import torch', "导入 PyTorch 核心库。"],
-      [20, 'import torch.nn.functional as F', "导入函数式接口，这里用 <code>F.cross_entropy</code>。"],
+      [19, 'import torch', "导入 PyTorch。"],
+      [20, 'import torch.nn.functional as F', "导入无状态函数集，这里只用 <code>F.cross_entropy</code>。"],
       [21, '', ""],
       [22, 'p = argparse.ArgumentParser()', "创建命令行参数解析器。"],
-      [23, 'p.add_argument("--impl", default="day1_skeleton", help="从哪个模块导入 CharTokenizer / MinimalLM / stable_softmax")', "注册 <code>--impl</code> 参数，默认导入 <code>day1_skeleton</code>。"],
-      [24, 'p.add_argument("--steps", type=int, default=2000)', "注册 <code>--steps</code> 参数，默认训练 2000 步。"],
-      [25, 'args = p.parse_args()', "执行解析，把结果存入 <code>args</code>。"],
-      [26, 'm = importlib.import_module(args.impl)', "动态导入目标模块并赋给 <code>m</code>，后面通过 <code>m.MinimalLM</code> 等方式统一调用。"],
+      [23, 'p.add_argument("--impl", default="day1_skeleton", help="从哪个模块导入 CharTokenizer / MinimalLM / stable_softmax")', "声明 <code>--impl</code> 参数，不传时默认 <code>\"day1_skeleton\"</code>。"],
+      [24, 'p.add_argument("--steps", type=int, default=2000)', "声明 <code>--steps</code> 参数并自动转整数，默认 2000 步。"],
+      [25, 'args = p.parse_args()', "解析命令行输入，结果挂在 <code>args</code> 属性上。",
+          "运行 <code>python train_day1.py --impl solutions.day1_solution --steps 500</code> 后，<code>args.impl == \"solutions.day1_solution\"</code>，<code>args.steps == 500</code>。"],
+      [26, 'm = importlib.import_module(args.impl)', "动态导入模块赋给 <code>m</code>，后面统一写 <code>m.MinimalLM</code>。",
+          "当 <code>args.impl = \"solutions.day1_solution\"</code> 时，这一行等价于 <code>import solutions.day1_solution as m</code>。"],
       [27, '', ""]
     ]
   },
   {
     title: "2. 加载语料与训练/验证切分",
     range: "L28 – L35",
-    summary: "读取莎士比亚文本，编码为一维整数张量，按顺序切分为前 90% 训练集与后 10% 验证集。",
+    summary: "读取 111 万字符的莎士比亚戏剧文本，编码为整数序列，前 90% 训练、后 10% 验证。",
     lines: [
       [28, '# ---------- 数据：字符级，前 90% 训练，后 10% 验证 ----------', "分区注释。"],
-      [29, 'text = open("data/tinyshakespeare.txt", encoding="utf-8").read()', "以 UTF-8 读取整份莎士比亚文本字符串（约 111 万字符）。"],
-      [30, 'tok = m.CharTokenizer(text)', "用全文构建字符分词器。"],
-      [31, 'V = tok.vocab_size', "拿到词表大小 <code>V = 65</code>。"],
-      [32, 'data = torch.tensor(tok.encode(text), dtype=torch.long)', "整篇文章编码成 1D <code>int64</code> 张量（PyTorch 查表和交叉熵 target 都要求 <code>torch.long</code>）。"],
-      [33, 'n = int(0.9 * len(data))', "计算 90% 分界点下标。"],
-      [34, 'train_data, val_data = data[:n], data[n:]', "按连续切片划分训练/验证集，避免验证片段与训练片段重叠造成数据泄露。"],
+      [29, 'text = open("data/tinyshakespeare.txt", encoding="utf-8").read()', "整份文本一次性读成一个长字符串。",
+          "前几个字是 <code>\"First Citizen:\\nBefore we proceed any further...\"</code>，总长 1,115,394 字符。"],
+      [30, 'tok = m.CharTokenizer(text)', "扫描全文建立 65 字符的词表。"],
+      [31, 'V = tok.vocab_size', "词表大小 <code>V = 65</code>（换行、空格、标点、大小写英文字母）。"],
+      [32, 'data = torch.tensor(tok.encode(text), dtype=torch.long)', "全文编成 1D 的 64 位整数张量（PyTorch 索引和交叉熵 target 强制要求 <code>torch.long</code>）。",
+          "变成像 <code>tensor([18, 47, 56, 57, 58, 1, ...])</code>，形状 <code>[1115394]</code>。"],
+      [33, 'n = int(0.9 * len(data))', "计算 90% 切分点下标。",
+          "<code>int(0.9 * 1115394) = 1,003,854</code>。"],
+      [34, 'train_data, val_data = data[:n], data[n:]', "按顺序切片：前 1,003,854 字作训练集，后 111,540 字作验证集（互不重叠，防泄题）。"],
       [35, '', ""]
     ]
   },
   {
     title: "3. get_batch：构造右移一位的自监督样本",
     range: "L37 – L44",
-    summary: "语言模型不需要人工打标：文本本身就是答案——输入第 <code>t</code> 个字，正确答案就是第 <code>t+1</code> 个字。",
+    summary: "语言模型自带标签：输入第 <code>t</code> 个字，正确答案就是紧挨着的下一个字（第 <code>t+1</code> 个字）。",
     lines: [
       [36, '', ""],
-      [37, 'def get_batch(split: str, B: int = 32, T: int = 64):', "每次随机采 <code>B=32</code> 条、每条长 <code>T=64</code> 的文本片段。"],
+      [37, 'def get_batch(split: str, B: int = 32, T: int = 64):', "随机切出 <code>B=32</code> 段、每段 <code>T=64</code> 个字符的训练样本。"],
       [38, '    """随机切 B 段长度为 T 的文本。y 是 x 整体右移一位：第 t 位的答案就是第 t+1 个字符。"""', "函数说明。"],
-      [39, '    d = train_data if split == "train" else val_data', "根据 <code>split</code> 选择从训练集还是验证集抽样。"],
-      [40, '    ix = torch.randint(len(d) - T - 1, (B,))', "随机生成 <code>B</code> 个起始位置；上界减 <code>T + 1</code> 防止下面切 <code>y</code> 时下标越界。"],
-      [41, '    x = torch.stack([d[i : i + T] for i in ix])', "切出 <code>B</code> 条输入序列并堆叠成二维张量 <span class='shape-tag'>[B, T]</span>。"],
-      [42, '    y = torch.stack([d[i + 1 : i + T + 1] for i in ix])', "切出整体右移 1 位的目标答案 <span class='shape-tag'>[B, T]</span>，每个 batch 共提供 <code>32×64 = 2048</code> 个预测样本。"],
-      [43, '    return x, y', "返回输入与标签对。"],
+      [39, '    d = train_data if split == "train" else val_data', "传 <code>\"train\"</code> 用训练集，否则用验证集。"],
+      [40, '    ix = torch.randint(len(d) - T - 1, (B,))', "随机抽 <code>B</code> 个起点下标；上界减去 <code>T + 1</code> 避免切 <code>y</code> 时越界。",
+          "比如 <code>B=2</code> 时可能抽到 <code>tensor([84210, 512004])</code>，代表从全文第 84210 和第 512004 个字开始切。"],
+      [41, '    x = torch.stack([d[i : i + T] for i in ix])', "按每个起点切出长度 <code>T</code> 的 1D 切片，再用 <code>torch.stack</code> 叠成 2D 张量 <span class='shape-tag'>[B, T]</span>。",
+          "假设切到文本 <code>\"hello\"</code>（<code>T=4</code>）：输入 <code>x = \"hell\"</code>（对应 4 个编号）。"],
+      [42, '    y = torch.stack([d[i + 1 : i + T + 1] for i in ix])', "起点和终点都 <code>+1</code>，得到整体右移 1 位的答案 <span class='shape-tag'>[B, T]</span>。",
+          "接上例：答案 <code>y = \"ello\"</code>。于是这一条长 4 的文本同时训练 4 次预测：<code>h→e</code>、<code>e→l</code>、<code>l→l</code>、<code>l→o</code>！"],
+      [43, '    return x, y', "返回 <code>(x, y)</code>，两者形状都是 <code>[32, 64]</code>。"],
       [44, '', ""]
     ]
   },
   {
     title: "4. lm_loss 与 val_loss：损失计算与可复现验证",
     range: "L46 – L55",
-    summary: "展平 <code>[B, T, V]</code> 送入交叉熵；验证时固定随机种子，确保不同模型、不同时刻的评估结果完全可比。",
+    summary: "展平 <code>[B, T, V]</code> 送进交叉熵算错得有多离谱；验证时固定种子，保证每次评估抽的是同一批考题。",
     lines: [
       [45, '', ""],
-      [46, 'def lm_loss(model, x, y):', "计算一个 batch 的平均交叉熵损失。"],
-      [47, '    logits = model(x)  # [B, T, V]', "前向传播得到每个位置对 65 个候选字符的原始打分 <span class='shape-tag'>[B, T, V]</span>。"],
-      [48, '    return F.cross_entropy(logits.reshape(-1, V), y.reshape(-1))', "<code>F.cross_entropy</code> 要求输入为 <code>[N, V]</code>、标签为 <code>[N]</code>，故用 <code>reshape</code> 把 <code>B</code> 和 <code>T</code> 合并为 <code>B*T</code>，一步算完所有位置的平均损失。"],
+      [46, 'def lm_loss(model, x, y):', "计算一批样本的平均交叉熵损失（越低说明预测越准）。"],
+      [47, '    logits = model(x)  # [B, T, V]', "前向算出每个位置的 65 个候选打分 <span class='shape-tag'>[32, 64, 65]</span>。"],
+      [48, '    return F.cross_entropy(logits.reshape(-1, V), y.reshape(-1))', "<code>F.cross_entropy</code> 要求 2D 打分 <code>[N, V]</code> 和 1D 答案 <code>[N]</code>；<code>-1</code> 让 PyTorch 自动算出 <code>32×64 = 2048</code>。",
+          "直观理解交叉熵 <code>-ln(p_正确)</code>：<br>• 若模型给正确答案 100% 概率 → <code>-ln(1.0) = 0.00</code>（满分）<br>• 若给 50% 概率 → <code>-ln(0.5) ≈ 0.693</code><br>• 若 65 个字瞎猜（各 1/65）→ <code>-ln(1/65) = ln(65) ≈ 4.174</code>"],
       [49, '', ""],
       [50, '', ""],
-      [51, '@torch.no_grad()', "验证不需要反向传播，关掉梯度追踪。"],
-      [52, 'def val_loss(model, iters: int = 50) -> float:', "在验证集上连续采 50 个 batch 求平均 loss，降低单次采样的方差。"],
-      [53, '    torch.manual_seed(1)', "<strong>固定验证种子</strong>：保证每次调用 <code>val_loss</code> 抽到完全相同的 50 批验证文本，对比更公平。"],
-      [54, '    return sum(lm_loss(model, *get_batch("val")).item() for _ in range(iters)) / iters', "<code>*get_batch(...)</code> 解包出 <code>x, y</code>，<code>.item()</code> 取出标量浮点数，求和再除以 <code>iters</code>。"],
+      [51, '@torch.no_grad()', "验证不做反向传播，关闭梯度追踪省内存提速。"],
+      [52, 'def val_loss(model, iters: int = 50) -> float:', "在验证集上连考 50 批（共 <code>50×2048 = 102,400</code> 个字）取平均，结果更稳。"],
+      [53, '    torch.manual_seed(1)', "每次考试前把随机种子归回 1，确保训练前、训练后、两模型考的是<strong>完全相同的 50 套题</strong>。"],
+      [54, '    return sum(lm_loss(model, *get_batch("val")).item() for _ in range(iters)) / iters', "<code>*get_batch(\"val\")</code> 把元组 <code>(x, y)</code> 拆成两个参数传给 <code>lm_loss</code>；<code>.item()</code> 把单元素张量转成普通 Python 浮点数再求和取平均。",
+          "<code>lm_loss(model, *(x, y))</code> 完全等价于 <code>lm_loss(model, x, y)</code>；<code>tensor(2.491).item()</code> 得到 <code>2.491</code>。"],
       [55, '', ""]
     ]
   },
   {
     title: "5. top_next 与 sample：诊断预测分布与文本生成",
     range: "L57 – L71",
-    summary: "两个辅助函数：一个看单字符后面的 Top-k 概率与熵，一个以换行符开头自回归生成文本。",
+    summary: "两个观察工具：一个偷看某个字符后面排前 5 的预测和熵，一个从换行符开头实际生成一段话。",
     lines: [
       [56, '', ""],
-      [57, 'def top_next(model, ch: str, temperature: float, k: int = 5) -> str:', "检查模型在单个字符 <code>ch</code> 后最可能预测哪 <code>k</code> 个字符，以及分布的不确定性（熵）。"],
-      [58, '    logits = model(torch.tensor([tok.encode(ch)], dtype=torch.long))[0, -1]', "把单字符打包成 <span class='shape-tag'>[1, 1]</span> 喂给模型，输出 <code>[1, 1, V]</code> 后取第 0 条最后一个位置的 <span class='shape-tag'>[V]</span> 维 logits。"],
-      [59, '    probs = m.stable_softmax(logits, temperature=temperature)', "按指定温度把 logits 转成概率分布 <span class='shape-tag'>[V]</span>。"],
-      [60, '    top = torch.topk(probs, k)', "找出概率最高的前 <code>k</code> 个值（<code>top.values</code>）和对应字符 ID（<code>top.indices</code>）。"],
-      [61, '    entropy = -(probs * torch.log(probs.clamp_min(1e-12))).sum().item()', "计算香农熵 <code>H = -Σ p·ln(p)</code>；<code>clamp_min(1e-12)</code> 防止概率下溢成 0 时出现 <code>0 * log(0) = NaN</code>。"],
-      [62, '    pairs = "  ".join(f"{tok.decode([i])!r}:{p:.2f}" for p, i in zip(top.values.tolist(), top.indices.tolist()))', "用 <code>!r</code>（repr）格式化字符（让空格、换行肉眼可见），拼出 <code>'e':0.46  'a':0.22 ...</code>。"],
-      [63, '    return f"{pairs}   熵={entropy:.2f}"', "拼接前 k 项与熵值返回。"],
+      [57, 'def top_next(model, ch: str, temperature: float, k: int = 5) -> str:', "查看模型看到单字符 <code>ch</code> 后，最可能接哪 <code>k=5</code> 个字，并算分布的熵。"],
+      [58, '    logits = model(torch.tensor([tok.encode(ch)], dtype=torch.long))[0, -1]', "把单字包成 batch=1、长=1 的 <span class='shape-tag'>[1, 1]</span> 送进模型，得 <code>[1, 1, 65]</code>，再 <code>[0, -1]</code> 取出 1D 的 <span class='shape-tag'>[65]</span>。",
+          "输入 <code>ch = 'h'</code> → <code>tok.encode('h')</code> 得 <code>[46]</code> → 外面再套一层 <code>[]</code> 变成 <code>[[46]]</code>（<code>[1, 1]</code>），这样才符合模型要求的 <code>[B, T]</code> 格式。"],
+      [59, '    probs = m.stable_softmax(logits, temperature=temperature)', "用我们手写的 <code>stable_softmax</code> 把 65 个打分变成 65 个概率。"],
+      [60, '    top = torch.topk(probs, k)', "挑出概率最大的前 5 名，返回 <code>top.values</code>（概率）和 <code>top.indices</code>（字符 ID）。",
+          "例如 <code>top.values ≈ [0.34, 0.18, 0.14, 0.11, 0.10]</code>，对应字符 <code>'e', 'a', 'i', 'o', ' '</code>。"],
+      [61, '    entropy = -(probs * torch.log(probs.clamp_min(1e-12))).sum().item()', "算香农熵 <code>H = -Σ p·ln(p)</code>；<code>clamp_min(1e-12)</code> 把小于 1e-12 的数截断到 1e-12，防止 <code>0 * log(0) = NaN</code>。",
+          "熵衡量“有多犹豫”：<br>• 65 个字完全均匀猜 → <code>H = ln(65) = 4.17</code>（最犹豫）<br>• 100% 笃定只选 <code>'e'</code> → <code>H = 0.00</code>（最确定）<br>• 训练后的 <code>'h'</code>（τ=1）→ <code>H ≈ 2.03</code>"],
+      [62, '    pairs = "  ".join(f"{tok.decode([i])!r}:{p:.2f}" for p, i in zip(top.values.tolist(), top.indices.tolist()))', "<code>zip</code> 把前 5 个概率和编号两两配对，<code>!r</code> 让空格/换行显形（打印成 <code>' '</code>、<code>'\\n'</code>），<code>:.2f</code> 保留两位小数。",
+          "拼出来的字符串：<code>\"'e':0.34  'a':0.18  'i':0.14  'o':0.11  ' ':0.10\"</code>。"],
+      [63, '    return f"{pairs}   熵={entropy:.2f}"', "把前 5 名和熵值拼成一行汇总字符串返回。"],
       [64, '', ""],
       [65, '', ""],
-      [66, 'def sample(model, n_chars: int, temperature: float, seed: int = 0) -> str:', "从换行符开始生成 <code>n_chars</code> 个字符的便捷封装。"],
-      [67, '    torch.manual_seed(seed)', "固定采样随机数种子，便于横向对比不同温度或不同模型。"],
-      [68, '    start = torch.tensor([tok.encode("\\n")], dtype=torch.long)', "构造起始 prompt <code>\"\\n\"</code>，形状 <span class='shape-tag'>[1, 1]</span>。"],
-      [69, '    out = model.generate(start, max_new_tokens=n_chars, temperature=temperature)', "调用模型的 <code>generate</code> 续写 <code>n_chars</code> 个字符，得 <span class='shape-tag'>[1, 1 + n_chars]</span>。"],
-      [70, '    return tok.decode(out[0].tolist())', "取第 0 条序列转成 Python 列表，再解码回可读字符串。"],
+      [66, 'def sample(model, n_chars: int, temperature: float, seed: int = 0) -> str:', "从换行符起头生成 <code>n_chars</code> 个字符。"],
+      [67, '    torch.manual_seed(seed)', "固定抽样随机数，确保对比不同温度时起点随机流一致。"],
+      [68, '    start = torch.tensor([tok.encode("\\n")], dtype=torch.long)', "以换行符 <code>\"\\n\"</code>（编号 0）作为开头 prompt，形状 <code>[1, 1]</code>。",
+          "相当于 <code>tensor([[0]])</code>，让模型从新的一行起笔。"],
+      [69, '    out = model.generate(start, max_new_tokens=n_chars, temperature=temperature)', "循环采样 <code>n_chars</code> 次，得到形状 <code>[1, 1 + n_chars]</code> 的编号序列。"],
+      [70, '    return tok.decode(out[0].tolist())', "<code>out[0]</code> 去掉 batch 维变 1D，<code>.tolist()</code> 转 Python 列表，再 <code>decode</code> 成人类可读文本。"],
       [71, '', ""]
     ]
   },
   {
     title: "6. 初始化对比模型与训练前 Sanity Check",
     range: "L73 – L85",
-    summary: "同时创建“共享权重”与“不共享”两个模型；训练前先验证初始 loss 是否约等于理论随机猜测值 <code>ln(V) ≈ 4.174</code>。",
+    summary: "同时建“共享权重”与“不共享”两个模型；开练前先验初始 loss 是否约等于 <code>ln(65) ≈ 4.174</code>。",
     lines: [
       [72, '', ""],
       [73, '# ---------- 两个模型 ----------', "分区注释。"],
-      [74, 'models = {}', "用字典存放两个对比模型。"],
-      [75, 'for name, tie in [("共享权重", True), ("不共享", False)]:', "遍历两种配置：共享输入/输出矩阵 vs 各自独立。"],
-      [76, '    torch.manual_seed(0)', "每次建模型前都重置种子为 0，确保两者输入嵌入层初始权重一致。"],
-      [77, '    models[name] = m.MinimalLM(V, d_model=64, tie_weights=tie)', "实例化 64 维最小语言模型。"],
-      [78, 'opts = {k: torch.optim.AdamW(v.parameters(), lr=1e-2) for k, v in models.items()}', "为每个模型配一个 <code>AdamW</code> 优化器；因为 Bigram 参数很少，用较大步长 <code>lr=1e-2</code> 收敛很快。"],
+      [74, 'models = {}', "用字典存两个模型，名字当 key 方便循环统一处理。"],
+      [75, 'for name, tie in [("共享权重", True), ("不共享", False)]:', "两次循环分别拆包成 <code>(\"共享权重\", True)</code> 和 <code>(\"不共享\", False)</code>。"],
+      [76, '    torch.manual_seed(0)', "每次建模型前重置种子为 0，确保两者输入嵌入层起跑线完全相同。"],
+      [77, '    models[name] = m.MinimalLM(V, d_model=64, tie_weights=tie)', "建 64 维最小语言模型存入字典。"],
+      [78, 'opts = {k: torch.optim.AdamW(v.parameters(), lr=1e-2) for k, v in models.items()}', "字典推导式：给两个模型各自配一个 <code>AdamW</code> 优化器，学习率 <code>0.01</code>。",
+          "<code>lr=1e-2</code> 就是 <code>0.01</code>。大模型通常用 <code>3e-4</code>，这里 Bigram 参数很少，用大步长 2000 步就能快速收敛。"],
       [79, '', ""],
-      [80, 'print(f"词表 V={V}。完全瞎猜（均匀分布）的 loss = ln V = {math.log(V):.3f}")', "打印理论盲猜基线：65 选 1 均匀分布的交叉熵为 <code>-ln(1/65) = ln(65) ≈ 4.174</code>。"],
-      [81, 'for k, v in models.items():', "逐个检查两个模型的参数量与初始损失。"],
-      [82, '    n_params = sum(p.numel() for p in v.parameters())', "统计可训练参数总数（共享 <code>65×64 = 4,160</code>，不共享 <code>8,320</code>）。"],
-      [83, '    print(f"  {k}：参数 {n_params:,}，训练前 val loss = {val_loss(v):.3f}   ← 应该≈ln V，否则初始化有问题")', "经典工程 sanity check：若初始 loss 远大于 4.17，说明初始化尺度太大导致一开始就盲目自信地猜错。"],
-      [84, 'print(f"训练前采样：{sample(models[\'不共享\'], 80, 1.0)!r}\\n")', "训练前先采样 80 字（纯乱码），用来和训练后对比。"],
+      [80, 'print(f"词表 V={V}。完全瞎猜（均匀分布）的 loss = ln V = {math.log(V):.3f}")', "打印理论盲猜基线：<code>ln(65) = 4.174</code>。"],
+      [81, 'for k, v in models.items():', "逐个打印两个模型的参数量与训练前验证损失。"],
+      [82, '    n_params = sum(p.numel() for p in v.parameters())', "<code>p.numel()</code> 返回每个参数张量里有多少个浮点数，全部加起来就是总参数量。",
+          "共享权重：1 个 <code>[65, 64]</code> → <code>4,160</code>；不共享：2 个 <code>[65, 64]</code> → <code>8,320</code>。"],
+      [83, '    print(f"  {k}：参数 {n_params:,}，训练前 val loss = {val_loss(v):.3f}   ← 应该≈ln V，否则初始化有问题")', "经典工程体检：初始 loss 实测正好 <code>4.174</code>；若初始化没乘 0.02，初始 loss 会飙到十几，说明一开始就乱给极端概率。"],
+      [84, 'print(f"训练前采样：{sample(models[\'不共享\'], 80, 1.0)!r}\\n")', "训练前先抽 80 个字（比如 <code>'\\nqZ;x?K!p...'</code> 纯乱码），作为“训练前”对照样本。"],
       [85, '', ""]
     ]
   },
   {
     title: "7. 训练主循环（标准 PyTorch 四步曲）",
     range: "L86 – L106",
-    summary: "两模型每步吃完全相同的 batch，跑 2000 步梯度下降，并在结束后对比验证损失与字母 <code>'h'</code> 之后的预测。",
+    summary: "两模型每步吃完全同一批 <code>(x, y)</code>，跑 2000 步梯度下降，并在结束后对比 val loss 与 <code>'h'</code> 后面的预测。",
     lines: [
       [86, '# ---------- 训练 ----------', "分区注释。"],
-      [87, 't0 = time.time()', "记录训练开始时间戳。"],
-      [88, 'print(f"{\'step\':>6}  {\'共享权重\':>8}  {\'不共享\':>8}")', "打印对齐的表头。"],
-      [89, 'torch.manual_seed(0)', "固定训练数据抽样顺序，确保实验可复现。"],
-      [90, 'for step in range(args.steps + 1):', "从第 0 步跑到第 2000 步（+1 让最后一步刚好能被 500 整除打印）。"],
-      [91, '    x, y = get_batch("train")', "每步只抽一次 batch，两个模型共用同一份 <code>(x, y)</code> 公平赛跑。"],
-      [92, '    row = []', "暂存这一步两个模型的训练 loss，供打印用。"],
-      [93, '    for k, model in models.items():', "依次更新两个模型："],
-      [94, '        loss = lm_loss(model, x, y)', "① 前向计算当前 batch 的损失。"],
-      [95, '        opts[k].zero_grad(set_to_none=True)', "② 清空上一步残留梯度；<code>set_to_none=True</code> 直接释放梯度张量，比填 0 更快省内存。"],
-      [96, '        loss.backward()', "③ 反向传播，算出所有参数的 <code>.grad</code>。"],
-      [97, '        opts[k].step()', "④ 优化器按梯度更新参数。"],
-      [98, '        row.append(loss.item())', "记录当前模型的标量 loss。"],
-      [99, '    if step % 500 == 0:', "每 500 步汇报一次训练进度。"],
-      [100, '        print(f"{step:>6}  {row[0]:>10.3f}  {row[1]:>10.3f}")', "打印步数及两个模型对应的训练 loss。"],
-      [101, 'print(f"\\n用时 {time.time() - t0:.0f} 秒。最终 val loss：" + "，".join(f"{k} {val_loss(v):.3f}" for k, v in models.items()))', "打印总耗时与最终验证集 loss（可观察到“不共享”显著低于“共享权重”）。"],
+      [87, 't0 = time.time()', "记下开始时刻（秒），用来算总耗时。"],
+      [88, 'print(f"{\'step\':>6}  {\'共享权重\':>8}  {\'不共享\':>8}")', "<code>:&gt;6</code> 表示右对齐占 6 格，让打印表格列对齐。"],
+      [89, 'torch.manual_seed(0)', "固定训练抽样顺序，每次运行复现完全一样的 loss 曲线。"],
+      [90, 'for step in range(args.steps + 1):', "从 0 跑到 2000（+1 是为了让 <code>step=2000</code> 也能进循环并打印）。"],
+      [91, '    x, y = get_batch("train")', "每步只抽 1 次 batch，两个模型同吃一份 <code>(x, y)</code> 公平赛跑。"],
+      [92, '    row = []', "暂存这一步两模型的 loss，供每 500 步打印。"],
+      [93, '    for k, model in models.items():', "依次对两个模型做“标准 PyTorch 训练四步曲”："],
+      [94, '        loss = lm_loss(model, x, y)', "① <strong>前向算损失</strong>：看当前参数在这 2048 个字符上预测得有多差。"],
+      [95, '        opts[k].zero_grad(set_to_none=True)', "② <strong>清空旧梯度</strong>：PyTorch 默认会把梯度累加，所以每步更新前必须清空；<code>set_to_none=True</code> 直接丢掉旧张量，比填 0 更快省内存。"],
+      [96, '        loss.backward()', "③ <strong>反向传播</strong>：用链式法则自动算出 loss 对每个权重的偏导数，填进 <code>p.grad</code>。"],
+      [97, '        opts[k].step()', "④ <strong>更新权重</strong>：AdamW 按 <code>p.grad</code> 朝让 loss 变小的方向挪一步参数。",
+          "直觉例子：若某权重 <code>w = 0.02</code>，梯度 <code>grad = +0.5</code>（增大 w 会让 loss 变大），学习率 <code>0.01</code>，更新就会把它往小调：<code>w ≈ 0.02 - 0.01 × 0.5 = 0.015</code>。"],
+      [98, '        row.append(loss.item())', "记下这一步标量 loss。"],
+      [99, '    if step % 500 == 0:', "<code>%</code> 取余：只在第 0、500、1000、1500、2000 步打印。"],
+      [100, '        print(f"{step:>6}  {row[0]:>10.3f}  {row[1]:>10.3f}")', "打印进度行，例如：<code>2000       3.079       2.470</code>。"],
+      [101, 'print(f"\\n用时 {time.time() - t0:.0f} 秒。最终 val loss：" + "，".join(f"{k} {val_loss(v):.3f}" for k, v in models.items()))', "汇报耗时与最终验证集考分：共享权重卡在 <code>3.062</code>，不共享降到 <code>2.491</code>。"],
       [102, '', ""],
-      [103, 'print("\\n字母 \'h\' 后面最可能跟什么（τ=1，前 5 名）：")', "用具体字符 <code>'h'</code> 检验模型到底学到了什么规律。"],
-      [104, 'for k, v in models.items():', "对比两个模型在 <code>'h'</code> 后的预测分布："],
-      [105, '    print(f"  {k}：{top_next(v, \'h\', 1.0)}")', "不共享模型会准确学出 <code>'e', 'a', 'i', 'o'</code>；共享模型因对称约束表现明显吃亏。"],
+      [103, 'print("\\n字母 \'h\' 后面最可能跟什么（τ=1，前 5 名）：")', "用具体字符 <code>'h'</code> 直观检验学到了什么。"],
+      [104, 'for k, v in models.items():', "分别打印两个模型的预测："],
+      [105, '    print(f"  {k}：{top_next(v, \'h\', 1.0)}")', "实测对比：<br>• 共享权重：<code>'t':0.15 'h':0.14 ' ':0.13 'e':0.08 'a':0.07 熵=2.92</code>（因对称限制，把 <code>'h'</code> 自己排前面了！）<br>• 不共享：<code>'e':0.34 'a':0.18 'i':0.14 'o':0.11 ' ':0.10 熵=2.03</code>（准确学出 he/ha/hi/ho）。"],
       [106, '', ""]
     ]
   },
   {
     title: "8. 温度实验：观察 τ 对分布和生成风格的影响",
     range: "L107 – L114",
-    summary: "用表现正常的“不共享” Bigram 模型，分别在 <code>τ = 0.5 / 1.0 / 1.5</code> 下查看概率分布与 150 字采样结果。",
+    summary: "用真正学出 Bigram 规律的“不共享”模型，在 <code>τ = 0.5 / 1.0 / 1.5</code> 三档温度下对比分布和生成文本。",
     lines: [
       [107, '# ---------- 温度实验：用不共享权重的那个（真正的 Bigram） ----------', "分区注释。"],
-      [108, 'bigram = models["不共享"]', "取出没有对称束缚的真正 Bigram 模型。"],
+      [108, 'bigram = models["不共享"]', "取出没有对称束缚的不共享模型。"],
       [109, 'print("\\n温度实验（不共享权重的模型），\'h\' 后面的分布：")', "打印标题。"],
-      [110, 'for temp in [0.5, 1.0, 1.5]:', "遍历低温、标准温度、高温三档。"],
-      [111, '    print(f"  τ={temp:<4} {top_next(bigram, \'h\', temp)}")', "观察：<code>τ</code> 越小，第一名 <code>'e'</code> 占比越高、熵越低；<code>τ</code> 越大，分布越平、熵越高。"],
-      [112, 'print()', "打印空行分隔。"],
-      [113, 'for temp in [0.5, 1.0, 1.5]:', "同样三档温度，分别生成 150 个字符："],
-      [114, '    print(f"τ={temp} 采样：{sample(bigram, 150, temp)!r}\\n")', "直观对比：低温偏向重复保守的常见字母组合（如 <code>the / he / an</code>），高温更加天马行空甚至胡言乱语。"]
+      [110, 'for temp in [0.5, 1.0, 1.5]:', "遍历低温、标准、高温三档。"],
+      [111, '    print(f"  τ={temp:<4} {top_next(bigram, \'h\', temp)}")', "观察 <code>'e'</code> 占比和熵如何随温度变化。",
+          "实测效果：<br>• <code>τ=0.5</code>：<code>'e':0.60</code>，熵降到 <code>1.25</code>（极笃定）<br>• <code>τ=1.0</code>：<code>'e':0.34</code>，熵 <code>2.03</code>（贴近真实语料频率）<br>• <code>τ=1.5</code>：分布变平，熵升到 ~2.8（更多冷门字获机会）"],
+      [112, 'print()', "空行分隔。"],
+      [113, 'for temp in [0.5, 1.0, 1.5]:', "同样三档温度各生成 150 个字符："],
+      [114, '    print(f"τ={temp} 采样：{sample(bigram, 150, temp)!r}\\n")', "肉眼对比生成风格。",
+          "<code>τ=0.5</code> 会反复吐出 <code>\"Th ther t ther ... he the nd.\"</code> 这类高频词片；<code>τ=1.5</code> 会不断冒出奇怪的大写字母和标点。"]
+    ]
+  }
+];
+
+const NB_SECTIONS = [
+  {
+    title: "Cell 1（第 0 步）：环境准备与自动下载语料",
+    range: "L1 – L11",
+    summary: "兼容本地与 Google Colab：本地没有 <code>data/tinyshakespeare.txt</code> 时自动从 GitHub 拉取。",
+    lines: [
+      [1, 'import math, os, time, urllib.request', "一行导入 4 个标准库；<code>urllib.request</code> 用来下载网络文件。"],
+      [2, 'import torch', "导入 PyTorch。"],
+      [3, 'import torch.nn as nn', "导入神经网络基类模块。"],
+      [4, 'import torch.nn.functional as F   # 只在第 6 步借用 F.cross_entropy，Day 6 会手写它', "导入函数式接口，只用于交叉熵。"],
+      [5, '', ""],
+      [6, 'DATA = "data/tinyshakespeare.txt"', "保存语料的相对路径。"],
+      [7, 'if not os.path.exists(DATA):       # 在 Colab 里第一次运行时自动下载语料', "判断文件是否存在；本地仓库已有就跳过，Colab 空白环境就下载。"],
+      [8, '    os.makedirs("data", exist_ok=True)', "建 <code>data/</code> 文件夹；<code>exist_ok=True</code> 表示文件夹已存在也不报错。"],
+      [9, '    urllib.request.urlretrieve(', "从给定 URL 下载文件并存到 <code>DATA</code>。"],
+      [10, '        "https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt", DATA)', "TinyShakespeare 公开原始文本地址（1.11 MB）。"],
+      [11, 'print("PyTorch", torch.__version__, "| 语料", f"{os.path.getsize(DATA):,}", "字节")', "<code>:,</code> 加千位逗号格式化文件字节数。",
+          "运行输出：<code>PyTorch 2.16.0 | 语料 1,115,394 字节</code>。"]
+    ]
+  },
+  {
+    title: "Cell 2：自动检查框架（_report 与 _uses 防作弊检测）",
+    range: "L1 – L32",
+    summary: "notebook 内置的微型单元测试引擎：把异常翻译成人话提示，并用源码正则扫描防止偷调禁用 API。",
+    lines: [
+      [1, '#@title 检查工具（运行即可，不用看代码） { display-mode: "form" }', "Colab 折叠表单注释，打开时自动隐藏代码只露一个运行按钮。"],
+      [2, 'import inspect, re', "<code>inspect</code> 负责读函数源码，<code>re</code> 负责正则清洗。"],
+      [4, 'def _report(title, checks):', "通用跑分函数：依次执行每项检查并汇总输出 ✅ / ⏳ / ❌。"],
+      [5, '    ok = True', "只要有一项没过就翻成 <code>False</code>。"],
+      [6, '    for desc, fn in checks:', "遍历每一项 <code>(中文描述, 检查函数)</code>。"],
+      [7, '        try:', "分三种异常给出针对性提示："],
+      [8, '            fn()', "执行单项检查。"],
+      [9, '            print(f"  ✅ {desc}")', "没抛异常就是通过。"],
+      [10, '        except NotImplementedError:', "说明学生还没删掉 <code>raise NotImplementedError</code>。"],
+      [11, '            ok = False', "标记未全部通过。"],
+      [12, '            print(f"  ⏳ {desc}：还有 TODO 没写完（记得删掉 raise NotImplementedError）")', "友好提醒还有 TODO 没填。"],
+      [13, '        except AssertionError as e:', "<code>assert</code> 失败，取出里面的中文报错信息 <code>e</code>。"],
+      [14, '            ok = False', "标记失败。"],
+      [15, '            print(f"  ❌ {desc}：{e}")', "打印具体错在哪（比如“形状应为 (50, 32)，得到 (32, 50)”）。"],
+      [16, '        except Exception as e:', "其他意料之外的错误（如拼错变量名 <code>NameError</code>）。"],
+      [17, '            ok = False', "标记失败。"],
+      [18, '            print(f"  ❌ {desc}：{type(e).__name__}: {e}")', "把异常类名和内容一起打出来方便排错。"],
+      [19, '    print(f"\\n🎉 {title}全部通过，进入下一步。" if ok else "\\n改好后，先重新运行上面的代码单元，再运行这个检查。")', "全部通过就放行，否则提示修改后重新运行。"],
+      [21, 'def _uses(objs, *names):', "<code>*names</code> 收集任意多个禁用词，扫描函数源码有没有偷用。",
+          "调用 <code>_uses([stable_softmax], \"torch.softmax\", \"F.softmax\")</code> 时，<code>names</code> 是元组 <code>(\"torch.softmax\", \"F.softmax\")</code>。"],
+      [23, '    src = ""', "拼接所有目标函数的源码文本。"],
+      [24, '    for o in objs:', "逐个取源码。"],
+      [25, '        try: src += inspect.getsource(o)', "把函数/方法定义源码拿成字符串。"],
+      [29, '    for q in (\'"\' * 3, "\'" * 3):', "依次处理 <code>\"\"\"</code> 和 <code>'''</code> 两种三引号字符串。"],
+      [30, '        src = re.sub(re.escape(q) + r"[\\s\\S]*?" + re.escape(q), "", src)', "删掉所有文档字符串（<code>*?</code> 非贪婪匹配，避免跨过多个 docstring）。",
+          "若 docstring 里写了 <code>\"\"\"不能用 nn.Embedding\"\"\"</code>，删完后再检测就不会被误判违规。"],
+      [31, '    src = re.sub(r"#.*", "", src)', "删掉所有 <code>#</code> 开头的单行注释。"],
+      [32, '    return [n for n in names if n in src]', "检查纯代码里有没有命中禁用词；返回空列表 <code>[]</code> 表示完全合规。"]
+    ]
+  },
+  {
+    title: "Cell 2（续）：最巧妙的 6 个单元测试写法",
+    range: "L44 – L127",
+    summary: "把 Day 1 最容易写错的地方逐一钉死：梯度一致性、大数溢出、权重独立性、blocks 探针。",
+    lines: [
+      [44, 'ref = nn.Embedding(50, 32); ref.weight.data.copy_(emb.weight.data)', "把你手写的权重原样拷进官方 <code>nn.Embedding</code>，让两者起点一模一样。",
+          "这样下面喂同一份 <code>idx</code>，输出差异应该在浮点误差 <code>1e-6</code> 以内。"],
+      [53, 'out.backward(g); out_ref.backward(g)', "同时检验<strong>前向结果</strong>和<strong>反向梯度</strong>：传同一个随机上游梯度 <code>g</code>，验证 <code>emb.weight.grad</code> 与官方逐元素一致。",
+          "<code>idx</code> 形状 <code>[4, 12]</code>、<code>g</code> 形状 <code>[4, 12, 32]</code>，反传后比对两张 <code>[50, 32]</code> 的梯度矩阵误差 &lt; 1e-6。"],
+      [71, 'logits = torch.randn(3, 20) + 1e4', "给随机打分统一加上 <code>10,000</code> 专测溢出。",
+          "没减最大值时 <code>exp(10000) = inf</code> → <code>inf/inf = NaN</code>；先减最大值后最大值归 0，结果和 <code>torch.softmax</code> 完全一致。"],
+      [108, 'with torch.no_grad(): m.lm_head_weight.zero_()', "把不共享时的输出头 <code>lm_head_weight</code> 全部原地清零（下划线结尾 <code>zero_()</code> 表示原地修改）。",
+          "清零后 <code>x @ 0 = 0</code>；如果输出不全是 0，说明代码里写错了分支、错用了 <code>embed.weight</code>。"],
+      [113, 'class PlusOne(nn.Module): ... m.blocks.append(PlusOne())', "往原本空的 <code>blocks</code> 里塞一个“输出加 1”的假层，专查你有没有偷懒漏写 <code>for blk in self.blocks</code>。",
+          "插进去后输出应该等于 <code>(embed(idx) + 1.0) @ W.T</code>；如果没写循环，输出仍是 <code>embed(idx) @ W.T</code>，立刻露馅。"],
+      [127, 'assert torch.equal(out[:, :3], batch)', "验证 <code>generate</code> 只在末尾追加新字，不会改坏输入 prompt。",
+          "输入 <code>[\"cat\", \"sat\"]</code>（<code>[2, 3]</code>）续写 5 字得 <code>[2, 8]</code>，前 3 列 <code>out[:, :3]</code> 必须原封不动等于 <code>batch</code>。"]
+    ]
+  },
+  {
+    title: "Cell 3（第 1 步）：白板 \"cat\" 玩具例子热身",
+    range: "L1 – L16",
+    summary: "用 4 字符、2 维手工向量，把 <code>[1, 3] → [1, 3, 2] → [1, 3, 4]</code> 整个矩阵运算拍扁给你亲眼核对。",
+    lines: [
+      [1, 'W_E = torch.tensor([[1., 0.],    # 0: a', "手工写一张 <code>[4, 2]</code> 词嵌入表，第 0 行 <code>[1, 0]</code> 代表 <code>'a'</code>。"],
+      [2, '                    [0., 1.],    # 1: c', "第 1 行 <code>[0, 1]</code> 代表 <code>'c'</code>。"],
+      [3, '                    [2., 2.],    # 2: s', "第 2 行 <code>[2, 2]</code> 代表 <code>'s'</code>。"],
+      [4, '                    [2., 1.]])   # 3: t', "第 3 行 <code>[2, 1]</code> 代表 <code>'t'</code>。"],
+      [5, 'chars = "acst"', "按 0, 1, 2, 3 顺序对应的 4 个字符。"],
+      [6, '', ""],
+      [7, 'idx = torch.tensor([[1, 0, 3]])  # "cat"，形状 [B, T] = [1, 3]', "把 <code>\"cat\"</code> 编成 batch=1、长度 3 的张量 <span class='shape-tag'>[1, 3]</span>。"],
+      [8, 'x = W_E[idx]                     # 查表，形状 [1, 3, 2]', "查出 3 个二维向量：<code>[[[0,1], [1,0], [2,1]]]</code> <span class='shape-tag'>[1, 3, 2]</span>。"],
+      [9, 'logits = x @ W_E.T               # 和每个字符的向量做点积，形状 [1, 3, 4]', "每个位置的 2 维向量与 4 个字符向量做点积，得 <span class='shape-tag'>[1, 3, 4]</span>。",
+          "3 个位置各自算出 4 个分：<pre>位置0 'c'=[0,1] → [0.0, 1.0, 2.0, 1.0]\n位置1 'a'=[1,0] → [1.0, 0.0, 2.0, 2.0]\n位置2 't'=[2,1] → [2.0, 1.0, 6.0, 5.0] ← 最后一位</pre>"],
+      [10, 'print("x 的形状:", tuple(x.shape), "  logits 的形状:", tuple(logits.shape))', "打印维度 <code>(1, 3, 2)</code> 和 <code>(1, 3, 4)</code>。"],
+      [11, 'print("最后一位的得分:", logits[0, -1].tolist())', "打印 <code>[2.0, 1.0, 6.0, 5.0]</code>。",
+          "如果把输入改成 <code>[[0, 1, 3]]</code>（<code>\"act\"</code>），最后一位还是 <code>'t'</code>，得分仍旧是 <code>[2.0, 1.0, 6.0, 5.0]</code>——因为此时还没有注意力机制，看不到前面是谁！"],
+      [12, '', ""],
+      [13, 'tau = 1.0                        # ← 改成 0.2、5，重新运行，看概率怎么变', "调节温度观察变化。",
+          "改 <code>tau = 0.2</code> 时 <code>'s'</code> 飙到 <code>99.3%</code>；改 <code>tau = 5</code> 时 4 个字变成 <code>[19%, 15%, 36%, 30%]</code> 趋近均匀。"],
+      [14, 'probs = torch.softmax(logits[0, -1] / tau, dim=-1)   # 热身先借用现成的；第 4 步你会自己写', "热身阶段先借用内置 softmax，算出 <code>[0.0131, 0.0048, 0.7179, 0.2641]</code>。"],
+      [15, 'for ch, p in zip(chars, probs.tolist()):', "把每个字符和它的概率配对遍历。"],
+      [16, '    print(f"  {ch}  {\'█\' * round(p * 40):<40} {p:6.1%}")', "按 40 格满格画 ASCII 柱状图，<code>:&lt;40</code> 左对齐补空格，<code>:6.1%</code> 格式化成百分比。",
+          "当 <code>p = 0.718</code> 时，<code>round(0.718 * 40) = 29</code>，画 29 个 <code>█</code> 再显示 <code>71.8%</code>。"]
+    ]
+  },
+  {
+    title: "Cell 8（第 8 步课后思考题）：d_model 的低秩瓶颈实验",
+    range: "L1 – L6",
+    summary: "把 <code>d_model</code> 依次设为 <code>2, 4, 16, 64</code> 训练不共享权重的 Bigram，验证 <code>65×65</code> 转移矩阵的低秩压缩极限。",
+    callout: {
+      type: "info",
+      html: "<strong>实测结果：</strong><code>D=2 → 2.872</code>，<code>D=4 → 2.624</code>，<code>D=16 → 2.485</code>，<code>D=64 → 2.490</code>。所有字符对打分组成 <code>65×65</code> 矩阵 <code>W_E · W_Uᵀ</code>（共 4,225 格），其矩阵秩上限为 <code>D</code>：<code>D=2/4</code> 瓶口太窄塞不下 65 字符搭配；<code>D=16</code> 已触及 Bigram 结构天花板 <code>2.49</code>，加宽到 64 也下不去了——要再降 loss，必须让模型看到更多前文！"
+    },
+    lines: [
+      [1, '# 先猜：D 从 64 降到 2，不共享权重的 Bigram 最终 loss 会怎样？再运行（约 15 秒）。', "引导先做直觉猜想再跑代码。"],
+      [2, 'for d in [2, 4, 16, 64]:', "依次测试 4 个向量维度。"],
+      [3, '    torch.manual_seed(0)', "每次重置种子，保证公平比较。"],
+      [4, '    m = MinimalLM(V, d, tie_weights=False)', "建不共享权重的 <code>d</code> 维模型。",
+          "参数量对比：<code>D=2</code> 只有 <code>2×65×2 = 260</code> 参数；<code>D=16</code> 为 <code>2,080</code>；<code>D=64</code> 为 <code>8,320</code>。"],
+      [5, '    train({f"D={d}": m}, steps=1500, log_every=0)', "复用第 6 步封装的 <code>train()</code> 跑 1500 步；<code>log_every=0</code> 关掉中间日志。"],
+      [6, '    print(f"D = {d:>2}：val loss = {val_loss(m):.3f}")', "打印最终验证损失：<code>D=2: 2.872 → D=4: 2.624 → D=16: 2.485 → D=64: 2.490</code>。"]
     ]
   }
 ];
@@ -936,17 +1063,16 @@ function escapeHtml(s) {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-// Single-pass Python tokenizer so HTML tags are never corrupted
 const PY_KEYWORDS = new Set([
   "import", "from", "as", "class", "def", "return", "if", "else", "elif",
-  "for", "in", "not", "and", "or", "assert", "True", "False", "None"
+  "for", "in", "not", "and", "or", "assert", "True", "False", "None",
+  "try", "except", "pass", "with"
 ]);
 
 const PY_TOKEN_RE = /("""[\s\S]*?"""|"""[\s\S]*$|^[^"]*"""|f?"(?:\\.|[^"\\])*"|f?'(?:\\.|[^'\\])*'|#.*$|@[A-Za-z_][\w.]*|\b\d+(?:\.\d+)?(?:e[+-]?\d+)?\b|\b[A-Za-z_]\w*\b)/gm;
 
 function highlightPython(line, inDocstring) {
   if (!line) return { html: "&nbsp;", inDocstring };
-  // Handle docstring lines cleanly
   const tripleCount = (line.match(/"""/g) || []).length;
   if (inDocstring) {
     const nextState = tripleCount % 2 === 1 ? false : true;
@@ -997,14 +1123,17 @@ function renderSections(containerId, sections) {
   const root = document.getElementById(containerId);
   let inDoc = false;
   root.innerHTML = sections.map(sec => {
-    const rows = sec.lines.map(([ln, code, note]) => {
+    const rows = sec.lines.map(([ln, code, note, example]) => {
       const res = highlightPython(code, inDoc);
       inDoc = res.inDocstring;
       const isBlank = code.trim() === "";
+      const exBlock = example
+        ? `<div class="ex"><span class="ex-tag">举例</span>${example}</div>`
+        : "";
       return `
         <tr class="line-row ${isBlank ? "blank-row" : ""}" data-ln="${ln}">
           <td class="code-cell"><div class="code-inner"><span class="ln">${ln}</span><span class="src">${res.html}</span></div></td>
-          <td class="note-cell">${isBlank ? "（空行）" : note}</td>
+          <td class="note-cell">${isBlank ? "（空行）" : note + exBlock}</td>
         </tr>
       `;
     }).join("");
@@ -1035,113 +1164,6 @@ function renderSections(containerId, sections) {
   });
 }
 
-const NB_SECTIONS = [
-  {
-    title: "Cell 1（第 0 步）：环境准备与自动下载语料",
-    range: "L1 – L11",
-    summary: "兼容本地和 Google Colab：如果本地没有 <code>data/tinyshakespeare.txt</code>，自动从 GitHub 拉取 1.11 MB 莎士比亚语料。",
-    lines: [
-      [1, 'import math, os, time, urllib.request', "一次导入 4 个标准库：<code>math</code>（算 ln V）、<code>os</code>（路径/文件大小）、<code>time</code>（计时）、<code>urllib.request</code>（下载文件）。"],
-      [2, 'import torch', "导入 PyTorch 核心库。"],
-      [3, 'import torch.nn as nn', "导入神经网络基类模块。"],
-      [4, 'import torch.nn.functional as F   # 只在第 6 步借用 F.cross_entropy，Day 6 会手写它', "导入函数式接口，仅用于训练阶段的交叉熵计算。"],
-      [5, '', ""],
-      [6, 'DATA = "data/tinyshakespeare.txt"', "语料相对路径常量。"],
-      [7, 'if not os.path.exists(DATA):       # 在 Colab 里第一次运行时自动下载语料', "检查语料文件是否已存在；不存在才下载。"],
-      [8, '    os.makedirs("data", exist_ok=True)', "创建 <code>data/</code> 目录（<code>exist_ok=True</code> 避免目录已存在时报错）。"],
-      [9, '    urllib.request.urlretrieve(', "用标准库直接把远程文件下载到本地路径 <code>DATA</code>。"],
-      [10, '        "https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt", DATA)', "Karpathy 经典的 TinyShakespeare 原始文本地址。"],
-      [11, 'print("PyTorch", torch.__version__, "| 语料", f"{os.path.getsize(DATA):,}", "字节")', "打印当前 PyTorch 版本和语料字节数（实测输出：<code>PyTorch 2.16.0 | 语料 1,115,394 字节</code>）。"]
-    ]
-  },
-  {
-    title: "Cell 2：自动检查框架（_report 与 _uses 防作弊检测）",
-    range: "L1 – L32",
-    summary: "笔记本内嵌的微型单元测试引擎：把每项断言包成统一报告，并用源码正则扫描确认没偷调禁用 API。",
-    lines: [
-      [1, '#@title 检查工具（运行即可，不用看代码） { display-mode: "form" }', "Google Colab 专用折叠表单注释，打开时默认隐藏代码只显示“运行”按钮。"],
-      [2, 'import inspect, re', "<code>inspect</code> 读取函数源码，<code>re</code> 用正则剔除注释和 docstring。"],
-      [4, 'def _report(title, checks):', "通用测试执行器：接收模块名和 <code>[(描述, 测试函数), ...]</code> 列表。"],
-      [5, '    ok = True', "记录是否全部检查通过。"],
-      [6, '    for desc, fn in checks:', "依次运行每个检查函数："],
-      [7, '        try:', "捕获三类异常并给出友好提示："],
-      [8, '            fn()', "执行单项测试。"],
-      [9, '            print(f"  ✅ {desc}")', "无异常则打印绿色通过。"],
-      [10, '        except NotImplementedError:', "还没删掉 skeleton 里的 <code>raise NotImplementedError</code>。"],
-      [11, '            ok = False', "标记未全部通过。"],
-      [12, '            print(f"  ⏳ {desc}：还有 TODO 没写完（记得删掉 raise NotImplementedError）")', "提示学生还有 TODO 没完成。"],
-      [13, '        except AssertionError as e:', "断言失败（形状/数值/规则不对）。"],
-      [14, '            ok = False', "标记失败。"],
-      [15, '            print(f"  ❌ {desc}：{e}")', "打印自定义错误提示。"],
-      [16, '        except Exception as e:', "其他运行时错误（如 NameError、TypeError 等）。"],
-      [17, '            ok = False', "标记失败。"],
-      [18, '            print(f"  ❌ {desc}：{type(e).__name__}: {e}")', "连同异常类型名一起打印，方便排错。"],
-      [19, '    print(f"\\n🎉 {title}全部通过，进入下一步。" if ok else "\\n改好后，先重新运行上面的代码单元，再运行这个检查。")', "汇总结果并给出下一步指引。"],
-      [21, 'def _uses(objs, *names):', "规则检查：在指定函数/方法的源码中查找是否出现了禁用写法。"],
-      [23, '    src = ""', "拼接所有待检查对象的源代码。"],
-      [24, '    for o in objs:', "逐个取源码（<code>inspect.getsource</code> 在交互环境偶尔拿不到时安全跳过）。"],
-      [25, '        try: src += inspect.getsource(o)', "把方法源码拼到 <code>src</code>。"],
-      [29, '    for q in (\'"\' * 3, "\'" * 3):', "遍历双三引号和单三引号："],
-      [30, '        src = re.sub(re.escape(q) + r"[\\s\\S]*?" + re.escape(q), "", src)', "非贪婪正则删掉所有 docstring，防止注释里写“不能用 nn.Embedding”被误判。"],
-      [31, '    src = re.sub(r"#.*", "", src)', "删掉所有 <code>#</code> 单行注释。"],
-      [32, '    return [n for n in names if n in src]', "返回纯代码里仍命中的禁用字符串列表；为空说明合规。"]
-    ]
-  },
-  {
-    title: "Cell 2（续）：四大核心测试点精华（Embedding 梯度 / Softmax 溢出 / Blocks 探针）",
-    range: "L34 – L139",
-    summary: "最值得看懂的 4 个巧妙测试手法：它们把 Day 1 最容易踩的坑全钉死了。",
-    lines: [
-      [44, 'ref = nn.Embedding(50, 32); ref.weight.data.copy_(emb.weight.data)', "<strong>对齐官方 Embedding：</strong>把你手写的权重原样拷进 <code>nn.Embedding</code>，保证两者起点完全一致。"],
-      [53, 'out.backward(g); out_ref.backward(g)', "<strong>同时测前向和反向梯度：</strong>传入相同上游随机梯度 <code>g</code>，验证 <code>emb.weight.grad</code> 与官方逐元素误差 &lt; 1e-6。"],
-      [71, 'logits = torch.randn(3, 20) + 1e4', "<strong>极限防溢出测试：</strong>给 logits 统一加上 <code>10,000</code>（直接 <code>exp(1e4)</code> 必得 <code>inf/NaN</code>），验证你真的写了减最大值。"],
-      [108, 'with torch.no_grad(): m.lm_head_weight.zero_()', "<strong>真假独立头测试：</strong>把 <code>lm_head_weight</code> 清零，若输出全为 0，才证明不共享时确实用了它而不是误用了 <code>embed.weight</code>。"],
-      [113, 'class PlusOne(nn.Module): ... m.blocks.append(PlusOne())', "<strong>Blocks 探针测试：</strong>往空的 <code>m.blocks</code> 里塞一个“输出 +1”的假层，确认 <code>forward</code> 里真写了 <code>for blk in self.blocks</code>。"],
-      [127, 'assert torch.equal(out[:, :3], batch)', "<strong>Prompt 保护测试：</strong>验证 <code>generate</code> 只在末尾拼接新字，不会原地篡改输入 prompt。"]
-    ]
-  },
-  {
-    title: "Cell 3（第 1 步）：白板 \"cat\" 玩具例子热身",
-    range: "L1 – L16",
-    summary: "用 4 个字符、2 维手工向量，把 <code>[1, 3] → [1, 3, 2] → [1, 3, 4]</code> 整个矩阵运算拍扁给你亲眼算一遍。",
-    lines: [
-      [1, 'W_E = torch.tensor([[1., 0.],    # 0: a', "手工构造 <code>[4, 2]</code> 词嵌入表，第 0 行代表字符 <code>'a'</code>。"],
-      [2, '                    [0., 1.],    # 1: c', "第 1 行代表 <code>'c'</code>。"],
-      [3, '                    [2., 2.],    # 2: s', "第 2 行代表 <code>'s'</code>。"],
-      [4, '                    [2., 1.]])   # 3: t', "第 3 行代表 <code>'t'</code>。"],
-      [5, 'chars = "acst"', "按 0, 1, 2, 3 顺序对应的字符表。"],
-      [6, '', ""],
-      [7, 'idx = torch.tensor([[1, 0, 3]])  # "cat"，形状 [B, T] = [1, 3]', "把 <code>\"cat\"</code> 编成 batch=1、长 3 的整数张量 <span class='shape-tag'>[1, 3]</span>。"],
-      [8, 'x = W_E[idx]                     # 查表，形状 [1, 3, 2]', "按行查表取出 3 个二维向量：<code>c=[0,1]</code>, <code>a=[1,0]</code>, <code>t=[2,1]</code> <span class='shape-tag'>[1, 3, 2]</span>。"],
-      [9, 'logits = x @ W_E.T               # 和每个字符的向量做点积，形状 [1, 3, 4]', "最后一位 <code>t=[2,1]</code> 分别与 <code>a,c,s,t</code> 点积，得 <code>[2.0, 1.0, 6.0, 5.0]</code> <span class='shape-tag'>[1, 3, 4]</span>。"],
-      [10, 'print("x 的形状:", tuple(x.shape), "  logits 的形状:", tuple(logits.shape))', "打印张量形状，印证维度变换。"],
-      [11, 'print("最后一位的得分:", logits[0, -1].tolist())', "只看最后一个字符 <code>'t'</code> 的输出打分；把输入改成 <code>\"act\"</code> 结果完全不变，因为此时还没加注意力，看不到前文！"],
-      [12, '', ""],
-      [13, 'tau = 1.0                        # ← 改成 0.2、5，重新运行，看概率怎么变', "温度开关：可改成 0.2（<code>s</code> 飙到 99.3%）或 5（趋近均匀）。"],
-      [14, 'probs = torch.softmax(logits[0, -1] / tau, dim=-1)   # 热身先借用现成的；第 4 步你会自己写', "把得分 <code>[2, 1, 6, 5]</code> 转成概率 <code>[1.3%, 0.5%, 71.8%, 26.4%]</code>。"],
-      [15, 'for ch, p in zip(chars, probs.tolist()):', "遍历 4 个字符和对应概率："],
-      [16, '    print(f"  {ch}  {\'█\' * round(p * 40):<40} {p:6.1%}")', "画 40 格宽的终端 ASCII 条形图，肉眼对比概率大小。"]
-    ]
-  },
-  {
-    title: "Cell 8（第 8 步课后思考题）：d_model 的低秩瓶颈实验",
-    range: "L1 – L6",
-    summary: "把 <code>d_model</code> 依次设为 <code>2, 4, 16, 64</code> 训练不共享权重的 Bigram，验证 <code>65×65</code> 转移矩阵的低秩压缩极限。",
-    callout: {
-      type: "info",
-      html: "<strong>实测结果（已跑出）：</strong><code>D=2 → 2.872</code>，<code>D=4 → 2.624</code>，<code>D=16 → 2.485</code>，<code>D=64 → 2.490</code>。所有字符对打分组成 <code>65×65</code> 矩阵 <code>W_E · W_Uᵀ</code>，其矩阵秩上限为 <code>D</code>：<code>D</code> 太小（2/4）装不下 65 个字符之间的搭配规律；<code>D=16</code> 就已逼近 Bigram 结构天花板 <code>2.49</code>，继续加宽到 64 也没法更低——想再降 loss，必须加注意力看更多前文！"
-    },
-    lines: [
-      [1, '# 先猜：D 从 64 降到 2，不共享权重的 Bigram 最终 loss 会怎样？再运行（约 15 秒）。', "引导先做直觉预测，再跑实验验证。"],
-      [2, 'for d in [2, 4, 16, 64]:', "依次测试 4 种隐藏维度 <code>D</code>。"],
-      [3, '    torch.manual_seed(0)', "每次固定随机种子，公平对比。"],
-      [4, '    m = MinimalLM(V, d, tie_weights=False)', "构造独立输出头的 <code>d</code> 维 Bigram 模型（参数量 <code>2 × 65 × d</code>）。"],
-      [5, '    train({f"D={d}": m}, steps=1500, log_every=0)', "复用第 6 步封装的 <code>train()</code> 跑 1500 步；<code>log_every=0</code> 关闭中间日志，只留最终汇总。"],
-      [6, '    print(f"D = {d:>2}：val loss = {val_loss(m):.3f}")', "打印每个维度最终的验证集 loss。"]
-    ]
-  }
-];
-
 renderSections("tab-sol", SOL_SECTIONS);
 renderSections("tab-train", TRAIN_SECTIONS);
 renderSections("tab-nb", NB_SECTIONS);
@@ -1156,8 +1178,14 @@ document.querySelectorAll(".tab-btn").forEach(btn => {
   });
 });
 
+// Toggle Examples
+const toggleExBtn = document.getElementById("toggle-ex");
+toggleExBtn.addEventListener("click", () => {
+  const hidden = document.body.classList.toggle("hide-ex");
+  toggleExBtn.textContent = hidden ? "显示举例" : "隐藏举例";
+});
+
 // Lab A: Softmax Temperature Interactive Demo
-// Representative logits after 'h' in tinyshakespeare
 const DEMO_CANDIDATES = [
   { ch: "'e'", logit: 3.15 },
   { ch: "'a'", logit: 2.25 },
@@ -1208,9 +1236,7 @@ const stripX = document.getElementById("strip-x");
 const stripY = document.getElementById("strip-y");
 const shiftExplain = document.getElementById("shift-explain");
 
-function fmtCh(ch) {
-  return ch === " " ? "␣" : ch;
-}
+function fmtCh(ch) { return ch === " " ? "␣" : ch; }
 
 function selectPair(idx) {
   stripX.querySelectorAll(".ch-cell").forEach((el, i) => el.classList.toggle("active-pair", i === idx));
