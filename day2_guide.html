@@ -1,0 +1,2283 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Mini-Transformer Day 2 逐行代码精讲（带具体举例）</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --surface-2: #f1f5f9;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #475569;
+    --subtle: #64748b;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+    --accent-border: #bfdbfe;
+    --warn-bg: #fffbeb;
+    --warn-border: #fcd34d;
+    --warn-text: #92400e;
+    --good-bg: #ecfdf5;
+    --good-border: #6ee7b7;
+    --good-text: #065f46;
+    --ex-bg: #f0f9ff;
+    --ex-border: #38bdf8;
+    --ex-label: #0369a1;
+    --code-bg: #0f172a;
+    --code-text: #e2e8f0;
+    --code-ln: #64748b;
+    --kw: #c084fc;
+    --fn: #60a5fa;
+    --str: #86efac;
+    --num: #fbbf24;
+    --cmt: #64748b;
+    --cls: #38bdf8;
+    --dec: #f472b6;
+    --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 4px 14px rgba(15, 23, 42, 0.04);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.65;
+  }
+
+  body.hide-ex .ex { display: none; }
+
+  .container {
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 28px 20px 64px;
+  }
+
+  header {
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+    color: #fff;
+    border-radius: 16px;
+    padding: 28px 32px;
+    margin-bottom: 24px;
+    box-shadow: var(--shadow);
+  }
+
+  header h1 {
+    margin: 0 0 8px;
+    font-size: 26px;
+    letter-spacing: -0.01em;
+  }
+
+  header p {
+    margin: 0;
+    color: #cbd5e1;
+    font-size: 15px;
+  }
+
+  .pipeline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+  }
+
+  .pipe-node {
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 10px;
+    padding: 7px 12px;
+    font-size: 13px;
+  }
+
+  .pipe-node strong {
+    display: block;
+    color: #fff;
+    font-size: 13px;
+  }
+
+  .pipe-node span {
+    color: #93c5fd;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+  }
+
+  .pipe-arrow {
+    color: #93c5fd;
+    font-weight: 700;
+    font-size: 16px;
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 18px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 4px 12px;
+  }
+
+  .pill code {
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 20px;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: rgba(248, 250, 252, 0.94);
+    backdrop-filter: blur(8px);
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tab-btn {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    padding: 9px 15px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .tab-btn:hover {
+    border-color: var(--accent-border);
+    color: var(--accent);
+  }
+
+  .tab-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.28);
+  }
+
+  .toggle-ex-btn {
+    margin-left: auto;
+    border: 1px solid var(--ex-border);
+    background: var(--ex-bg);
+    color: var(--ex-label);
+    padding: 8px 13px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .toggle-ex-btn:hover {
+    background: #e0f2fe;
+  }
+
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  .section-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    margin-bottom: 22px;
+    overflow: hidden;
+    box-shadow: var(--shadow);
+  }
+
+  .section-head {
+    padding: 16px 22px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-2);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .section-head h2 {
+    margin: 0;
+    font-size: 17px;
+    color: var(--text);
+  }
+
+  .section-head .range {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    color: var(--accent);
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    padding: 2px 9px;
+    border-radius: 999px;
+  }
+
+  .section-summary {
+    padding: 12px 22px;
+    font-size: 14px;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+    background: #fcfdff;
+  }
+
+  .line-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .line-row {
+    border-bottom: 1px solid var(--border);
+    transition: background 0.12s ease;
+  }
+
+  .line-row:last-child { border-bottom: none; }
+
+  .line-row.blank-row td.code-cell {
+    padding-top: 3px;
+    padding-bottom: 3px;
+  }
+
+  .line-row.blank-row td.note-cell {
+    padding-top: 3px;
+    padding-bottom: 3px;
+    color: #cbd5e1;
+    font-size: 12px;
+  }
+
+  .line-row:not(.blank-row):hover td.note-cell { background: #f8fbff; }
+  .line-row:not(.blank-row):hover td.code-cell { background: #172554; }
+  .line-row.selected td.note-cell { background: #dbeafe; }
+  .line-row.selected td.code-cell { background: #1e3a8a; }
+
+  td.code-cell {
+    width: 47%;
+    background: var(--code-bg);
+    color: var(--code-text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    font-size: 13px;
+    line-height: 1.55;
+    padding: 8px 14px 8px 0;
+    vertical-align: top;
+    white-space: pre;
+    overflow-x: auto;
+    border-right: 1px solid #1e293b;
+  }
+
+  .code-inner {
+    display: flex;
+    align-items: flex-start;
+  }
+
+  .ln {
+    display: inline-block;
+    width: 44px;
+    flex-shrink: 0;
+    text-align: right;
+    padding-right: 12px;
+    color: var(--code-ln);
+    user-select: none;
+  }
+
+  .src {
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  td.note-cell {
+    width: 53%;
+    padding: 9px 18px;
+    vertical-align: top;
+    font-size: 14px;
+    color: var(--text);
+  }
+
+  .note-cell code, .callout code, .lab-card code, .section-summary code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12.5px;
+    background: #eef2ff;
+    color: #1e40af;
+    padding: 1px 5px;
+    border-radius: 5px;
+  }
+
+  .ex {
+    margin-top: 7px;
+    padding: 7px 11px;
+    background: var(--ex-bg);
+    border-left: 3px solid var(--ex-border);
+    border-radius: 0 8px 8px 0;
+    font-size: 13px;
+    color: #1e293b;
+    line-height: 1.55;
+  }
+
+  .ex-tag {
+    display: inline-block;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--ex-label);
+    background: #e0f2fe;
+    padding: 0 6px;
+    border-radius: 4px;
+    margin-right: 6px;
+  }
+
+  .ex pre {
+    margin: 5px 0 0;
+    padding: 6px 9px;
+    background: #ffffff;
+    border: 1px solid #bae6fd;
+    border-radius: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.45;
+    overflow-x: auto;
+    color: #0f172a;
+  }
+
+  .shape-tag {
+    display: inline-block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11.5px;
+    font-weight: 600;
+    background: var(--good-bg);
+    color: var(--good-text);
+    border: 1px solid var(--good-border);
+    padding: 0 6px;
+    border-radius: 6px;
+    margin-left: 4px;
+  }
+
+  .callout {
+    margin: 0;
+    padding: 13px 22px;
+    font-size: 13.5px;
+    border-top: 1px solid var(--border);
+  }
+
+  .callout.warn {
+    background: var(--warn-bg);
+    color: var(--warn-text);
+    border-top-color: var(--warn-border);
+  }
+
+  .callout.info {
+    background: var(--accent-soft);
+    color: #1e3a8a;
+    border-top-color: var(--accent-border);
+  }
+
+  /* Syntax colors */
+  .tok-kw { color: var(--kw); font-weight: 600; }
+  .tok-fn { color: var(--fn); }
+  .tok-cls { color: var(--cls); font-weight: 600; }
+  .tok-str { color: var(--str); }
+  .tok-num { color: var(--num); }
+  .tok-cmt { color: var(--cmt); font-style: italic; }
+  .tok-dec { color: var(--dec); }
+
+  /* Interactive Labs */
+  .lab-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+    gap: 20px;
+  }
+
+  .lab-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px 22px;
+    box-shadow: var(--shadow);
+  }
+
+  .lab-card h3 { margin: 0 0 8px; font-size: 17px; }
+  .lab-card p.desc { margin: 0 0 16px; font-size: 13.5px; color: var(--muted); }
+
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  .slider-row input[type="range"] { flex: 1; accent-color: var(--accent); }
+
+  .temp-badge {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-weight: 700;
+    font-size: 15px;
+    color: var(--accent);
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    padding: 3px 10px;
+    border-radius: 8px;
+    min-width: 78px;
+    text-align: center;
+  }
+
+  .bar-list { display: flex; flex-direction: column; gap: 9px; margin-bottom: 14px; }
+
+  .bar-item {
+    display: grid;
+    grid-template-columns: 44px 1fr 56px;
+    align-items: center;
+    gap: 10px;
+    font-size: 13.5px;
+  }
+
+  .char-box {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-weight: 700;
+    text-align: center;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 3px 0;
+  }
+
+  .bar-track { height: 22px; background: var(--surface-2); border-radius: 6px; overflow: hidden; }
+  .bar-fill { height: 100%; background: linear-gradient(90deg, #3b82f6, #2563eb); border-radius: 6px; transition: width 0.12s ease; }
+  .bar-pct { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; text-align: right; color: var(--muted); font-size: 13px; }
+
+  .stat-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 12px;
+    background: var(--surface-2);
+    border-radius: 10px;
+    font-size: 13.5px;
+  }
+
+  .shift-demo { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow-x: auto; }
+  .char-strip { display: flex; gap: 4px; margin: 8px 0; flex-wrap: wrap; }
+
+  .ch-cell {
+    width: 30px;
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.12s ease;
+  }
+
+  .ch-cell.in-x { background: #dbeafe; border-color: #60a5fa; color: #1e40af; }
+  .ch-cell.in-y { background: #dcfce7; border-color: #4ade80; color: #166534; }
+  .ch-cell.active-pair { transform: translateY(-2px); box-shadow: 0 2px 6px rgba(37, 99, 235, 0.3); border-width: 2px; }
+
+  .btn-group { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+  .mini-btn { border: 1px solid var(--border); background: var(--surface); padding: 4px 10px; border-radius: 7px; font-size: 12.5px; cursor: pointer; }
+  .mini-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  footer { margin-top: 28px; text-align: center; font-size: 13px; color: var(--subtle); }
+
+  @media (max-width: 860px) {
+    .line-table, .line-table tbody, .line-row, td.code-cell, td.note-cell { display: block; width: 100%; }
+    td.code-cell { border-right: none; border-bottom: 1px dashed #334155; }
+    td.note-cell { padding: 8px 14px 12px; }
+    .line-row.blank-row { display: none; }
+    .toggle-ex-btn { margin-left: 0; }
+  }
+
+  /* Day 2 additions */
+  .line-table { table-layout: fixed; }
+  .mini-table { border-collapse: collapse; margin: 8px 0 6px; font-size: 13px; background: #fff; color: var(--text); }
+  .mini-table th, .mini-table td { border: 1px solid var(--border); padding: 4px 10px; text-align: left; vertical-align: top; }
+  .mini-table th { background: var(--surface-2); font-weight: 600; }
+  .mini-table td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; white-space: nowrap; }
+  .mini-table tr.hit td { background: #dbeafe; }
+  .lab-card .mini-table { width: 100%; }
+
+  .calc-grid {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 6px 14px;
+    align-items: baseline;
+    padding: 12px 14px;
+    background: var(--surface-2);
+    border-radius: 10px;
+    font-size: 13.5px;
+    margin-bottom: 12px;
+  }
+  .calc-grid .k { color: var(--muted); }
+  .calc-grid .v { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+
+  .lab-note { padding: 9px 12px; border-radius: 10px; font-size: 13px; border: 1px solid; }
+  .lab-note.warn { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn-text); }
+  .lab-note.good { background: var(--good-bg); border-color: var(--good-border); color: var(--good-text); }
+  .lab-note code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; }
+
+  .mini-btn.on, .mini-btn.on:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Mini-Transformer Day 2 逐行代码精讲（带具体举例）</h1>
+    <p>左代码、右精讲 + 蓝色“举例”块，完整覆盖 <code>solutions/day2_solution.py</code>，并对照 <code>day2_skeleton.py</code> 的 4 个 TODO。页面上的计算结果都是用 PyTorch 实际跑出来的。点击任意行可锁定高亮。</p>
+    <div class="pipeline">
+      <div class="pipe-node"><strong>idx</strong><span>[32, 64]</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>embed（残差流 x）</strong><span>[32, 64, 64]</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>RMSNorm</strong><span>[32, 64, 64]</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>gate_proj / up_proj</strong><span>[32, 64, 176]</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>silu(gate) * up</strong><span>[32, 64, 176]</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>down_proj（增量）</strong><span>[32, 64, 64]</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>x + 增量</strong><span>[32, 64, 64]</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>norm_f</strong><span>[32, 64, 64]</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>x @ w.T</strong><span>[32, 64, 65]</span></div>
+    </div>
+  </header>
+
+  <div class="legend">
+    <span class="pill"><code>B</code> batch：一次喂几段文字（今天 32）</span>
+    <span class="pill"><code>T</code> 每段几个字符（今天 64）</span>
+    <span class="pill"><code>D</code> 残差流宽度 <code>d_model</code>（今天 64；手算例子用 2 或 3）</span>
+    <span class="pill"><code>H</code> SwiGLU 中间层宽度 <code>hidden_dim</code>（今天新出现，176）</span>
+    <span class="pill"><code>V</code> 词表大小 <code>vocab_size</code>（65）</span>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab-btn active" data-tab="sol">1. solutions/day2_solution.py（74 行）</button>
+    <button class="tab-btn" data-tab="todo">2. day2_skeleton.py 的 4 个 TODO</button>
+    <button class="tab-btn" data-tab="pit">3. 常见坑（错误写法实测）</button>
+    <button class="tab-btn" data-tab="shape">4. 形状与参数量</button>
+    <button class="tab-btn" data-tab="lab">5. 互动图解（RMSNorm / 门控）</button>
+    <button class="toggle-ex-btn" id="toggle-ex" type="button">隐藏举例</button>
+  </div>
+
+  <div id="tab-sol" class="tab-panel active"></div>
+  <div id="tab-todo" class="tab-panel"></div>
+  <div id="tab-pit" class="tab-panel"></div>
+  <div id="tab-shape" class="tab-panel"></div>
+
+  <div id="tab-lab" class="tab-panel">
+    <div class="lab-grid">
+      <div class="lab-card">
+        <h3>实验 A：RMSNorm 只留方向，不管大小</h3>
+        <p class="desc">D = 2，<code>weight</code> 取初值全 1。拖动 x₁、x₂，或点按钮。看 <code>[1, 7]</code>、<code>[10, 70]</code>、<code>[100, 700]</code> 的输出是不是一样。</p>
+        <div class="btn-group">
+          <button class="mini-btn" onclick="setRms(1, 7)">[1, 7]</button>
+          <button class="mini-btn" onclick="setRms(10, 70)">[10, 70]</button>
+          <button class="mini-btn" onclick="setRms(100, 700)">[100, 700]</button>
+          <button class="mini-btn" onclick="setRms(3, -4)">[3, -4]</button>
+          <button class="mini-btn" onclick="setRms(300, 300)">[300, 300]</button>
+          <button class="mini-btn" onclick="setRms(0, 0)">[0, 0]</button>
+        </div>
+        <div class="slider-row">
+          <label for="rms-x1"><strong>x₁</strong></label>
+          <input id="rms-x1" type="range" min="-1000" max="1000" step="1" value="1" />
+          <span class="temp-badge" id="rms-x1-val">x₁ = 1</span>
+        </div>
+        <div class="slider-row">
+          <label for="rms-x2"><strong>x₂</strong></label>
+          <input id="rms-x2" type="range" min="-1000" max="1000" step="1" value="7" />
+          <span class="temp-badge" id="rms-x2-val">x₂ = 7</span>
+        </div>
+        <div class="calc-grid" id="rms-calc"></div>
+        <div class="lab-note good" id="rms-fp16"></div>
+      </div>
+
+      <div class="lab-card">
+        <h3>实验 B：门控像水龙头上的阀门</h3>
+        <p class="desc">一个通道：gate 那一路的值 z 决定阀门开多大，up 那一路的值 v 是内容。sigmoid 门最多全开；SiLU 门在 z 为正时还会按比例放大。</p>
+        <div class="btn-group">
+          <button class="mini-btn" onclick="setGate(2, 3)">z = 2, v = 3</button>
+          <button class="mini-btn" onclick="setGate(-2, 3)">z = -2, v = 3</button>
+          <button class="mini-btn" onclick="setGate(-5, 3)">z = -5, v = 3</button>
+          <button class="mini-btn" onclick="setGate(0, 3)">z = 0, v = 3</button>
+          <button class="mini-btn" onclick="setGate(5, 3)">z = 5, v = 3</button>
+        </div>
+        <div class="slider-row">
+          <label for="gate-z"><strong>gate z</strong></label>
+          <input id="gate-z" type="range" min="-6" max="6" step="0.1" value="2" />
+          <span class="temp-badge" id="gate-z-val">z = 2.0</span>
+        </div>
+        <div class="slider-row">
+          <label for="gate-v"><strong>up v</strong></label>
+          <input id="gate-v" type="range" min="-4" max="4" step="0.1" value="3" />
+          <span class="temp-badge" id="gate-v-val">v = 3.0</span>
+        </div>
+        <div class="bar-list" id="gate-bars"></div>
+        <div class="calc-grid" id="gate-calc"></div>
+      </div>
+
+      <div class="lab-card">
+        <h3>实验 C：Michael Jordan 通道（门控 = “并且”）</h3>
+        <p class="desc">x = [名是 Michael, 姓是 Jordan, 和篮球有关]。gate 行 [4, 0, 0]，up 行 [0, 1, 0]，down 列 [0, 0, 1]。为了手算，跳过 RMSNorm。点按钮切换输入和写法。</p>
+        <div class="btn-group">
+          <button class="mini-btn" id="mj-x1" onclick="toggleMj(0)">名是 Michael：是</button>
+          <button class="mini-btn" id="mj-x2" onclick="toggleMj(1)">姓是 Jordan：是</button>
+        </div>
+        <div class="btn-group">
+          <button class="mini-btn mj-mode" data-mode="swiglu">SwiGLU：门 × 内容</button>
+          <button class="mini-btn mj-mode" data-mode="nogate">拿掉门控：up 换成 1</button>
+          <button class="mini-btn mj-mode" data-mode="onepath">只有一路：silu(4x₁ + 4x₂)</button>
+        </div>
+        <div class="calc-grid" id="mj-calc"></div>
+        <table class="mini-table" id="mj-table"></table>
+      </div>
+    </div>
+
+    <div class="section-card" style="margin-top:20px;">
+      <div class="section-head">
+        <h2>残差流：一块只能往上加的黑板</h2>
+        <span class="range">核心直觉</span>
+      </div>
+      <div style="padding:16px 22px;font-size:14px;color:var(--text);">
+        <p style="margin-top:0;">每个 block 读残差流，算一个增量，再加回去：</p>
+        <p style="font-family:ui-monospace,Menlo,monospace;background:var(--surface-2);padding:10px 14px;border-radius:8px;margin:10px 0;">
+          x ← x + F(Norm(x))　　展开 L 层：x<sub>L</sub> = x<sub>0</sub> + F<sub>1</sub> + F<sub>2</sub> + … + F<sub>L</sub>
+        </p>
+        <p>没有哪一层能擦掉别人写的东西，只能往上加。进出形状一直是 <code>[B, T, D]</code>，所以 block 可以随便叠多少层。</p>
+        <p><strong>为什么加回去，而不是直接 x ← F(x)：</strong>对 x 求导，∂x<sub>l+1</sub>/∂x<sub>l</sub> = I + ∂F/∂x<sub>l</sub>。不管 F 学成什么样，那个 I 都把梯度原样传回前一层。叠 8 层、32 层，梯度都不会在半路消失。</p>
+        <p style="margin-bottom:0;"><strong>为什么今天 loss 降不下去：</strong>MLP 是逐位置的。标签页 1 里 L57 的举例实测过：只改第 3 个位置，只有第 3 个位置的输出变了。第 t 位只看得到第 t 个字符，模型仍然是 Bigram。要越过 Bigram 的天花板，位置之间得交流，这就是 Day 3 的因果自注意力。</p>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    Mini-Transformer Day 2 逐行精讲（带具体举例）· 源码路径：<code>solutions/day2_solution.py</code> &amp; <code>day2_skeleton.py</code> · 教程：<code>docs/day2.md</code>
+  </footer>
+</div>
+
+<script>
+// Tuple format: [lineNumber, sourceCode, explanationHtml, optionalExampleHtml]
+
+const SOL_SECTIONS = [
+ {
+  "title": "1. 模块说明与导入",
+  "range": "L1 – L6",
+  "summary": "Day 1 的部件直接从 Day 1 参考答案导入，今天只写新东西。",
+  "lines": [
+   [
+    1,
+    "\"\"\"Day 2 参考答案。先自己写，写完或卡住再看。\"\"\"",
+    "模块 docstring。和 Day 1 一样：先自己写，卡住再看。"
+   ],
+   [
+    2,
+    "import torch",
+    "导入 PyTorch。今天新用到 <code>torch.ones<\/code>、<code>torch.rsqrt<\/code>、<code>torch.sigmoid<\/code>。"
+   ],
+   [
+    3,
+    "import torch.nn as nn",
+    "导入 <code>nn<\/code>，用来继承 <code>nn.Module<\/code>、创建 <code>nn.Parameter<\/code> 和 <code>nn.ModuleList<\/code>。<code>nn.Linear<\/code>、<code>nn.RMSNorm<\/code>、<code>nn.SiLU<\/code> 今天禁用。"
+   ],
+   [
+    4,
+    "",
+    ""
+   ],
+   [
+    5,
+    "from solutions.day1_solution import CharTokenizer, ManualEmbedding, stable_softmax  # noqa: F401",
+    "从 Day 1 参考答案导入三个部件。这个文件自己用不到它们，导入是为了让别人能从这里取：训练脚本写的是 <code>m.CharTokenizer<\/code>、<code>m.stable_softmax<\/code>。<code># noqa: F401<\/code> 告诉代码检查工具，“导入了没用”是故意的。",
+    "骨架 L10–L11 的注释：想用自己写的 Day 1，把 <code>solutions.day1_solution<\/code> 换成 <code>day1_skeleton<\/code>，前提是 Day 1 的测试全部通过。"
+   ],
+   [
+    6,
+    "from solutions.day1_solution import MinimalLM as Day1LM",
+    "把 Day 1 的 <code>MinimalLM<\/code> 改名成 <code>Day1LM<\/code> 导入。今天要定义一个同名的新 <code>MinimalLM<\/code>，改名后两者不会混。",
+    "L60 写成 <code>class MinimalLM(Day1LM):<\/code>，一眼能看出新模型建在 Day 1 的底盘上。"
+   ],
+   [
+    7,
+    "",
+    ""
+   ],
+   [
+    8,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "2. swiglu_hidden_dim：算中间层宽度 H（现成的，不用写）",
+  "range": "L9 – L11",
+  "summary": "SwiGLU 中间层的宽度 H：先算 8D/3，再向上取到 <code>multiple_of<\/code> 的倍数。骨架里已经写好。",
+  "callout": {
+   "type": "info",
+   "html": "<strong>为什么是 8D/3：<\/strong>GPT-2 的 MLP 有两个矩阵，H = 4D，参数量 2 × D × 4D = 8D²。SwiGLU 有三个矩阵，参数量 3 × D × H。令它也等于 8D²，得 H = 8D/3。D = 64 时：8D² = 32,768；H 取 176 后，3 × 64 × 176 = 33,792，几乎一样多。"
+  },
+  "lines": [
+   [
+    9,
+    "def swiglu_hidden_dim(d_model: int, multiple_of: int = 16) -> int:",
+    "输入残差流宽度 D，返回 H。<code>multiple_of<\/code> 默认 16，让 H 是 16 的倍数。",
+    "<code>swiglu_hidden_dim(64)<\/code> 返回 <code>176<\/code>。全页的 H 就是它。"
+   ],
+   [
+    10,
+    "    hidden = int(8 * d_model / 3)",
+    "先算 8D/3。<code>int()<\/code> 直接砍掉小数。",
+    "<code>8 * 64 / 3 = 170.666...<\/code>，<code>int(...)<\/code> 得 <code>170<\/code>。"
+   ],
+   [
+    11,
+    "    return multiple_of * ((hidden + multiple_of - 1) // multiple_of)",
+    "向上取到 <code>multiple_of<\/code> 的倍数。<code>//<\/code> 是整除，结果向下取整；先加上 <code>multiple_of - 1<\/code> 再整除，就变成了向上取整。",
+    "<pre>(170 + 15) // 16 = 11\n16 * 11 = 176\n\n# D = 4096，multiple_of = 256\nint(8 * 4096 / 3) = 10922\n(10922 + 255) // 256 = 43\n256 * 43 = 11008\n\n# D = 4096，用默认的 16\nswiglu_hidden_dim(4096) = 10928<\/pre>教程里说，11,008 正是 Llama 2 7B 和 OLMo 2 7B 的 MLP 宽度，它们取到 256 的倍数。"
+   ],
+   [
+    12,
+    "",
+    ""
+   ],
+   [
+    13,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "3. ManualLinear：不带偏置的线性层",
+  "range": "L14 – L20 · TODO 1",
+  "summary": "一个 <code>[out, in]<\/code> 的权重矩阵，前向就是 <code>x @ W.T<\/code>。今天的 <code>gate_proj<\/code>、<code>up_proj<\/code>、<code>down_proj<\/code> 都是它。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong>和 Day 1 同一个坑（L17）：<\/strong><code>* 0.02<\/code> 必须写在 <code>nn.Parameter(...)<\/code> 里面。写成 <code>nn.Parameter(torch.randn(176, 64)) * 0.02<\/code>，结果实测是普通的 <code>Tensor<\/code>，<code>isinstance(..., nn.Parameter)<\/code> 为 <code>False<\/code>，优化器找不到它。"
+  },
+  "lines": [
+   [
+    14,
+    "class ManualLinear(nn.Module):",
+    "继承 <code>nn.Module<\/code>，和 Day 1 的 <code>ManualEmbedding<\/code> 一样。"
+   ],
+   [
+    15,
+    "    def __init__(self, in_features: int, out_features: int):",
+    "参数顺序是先输入维、后输出维，和 <code>nn.Linear(in, out)<\/code> 一样。",
+    "<code>ManualLinear(64, 176)<\/code>：每个位置 64 维进、176 维出，这是 <code>gate_proj<\/code> 和 <code>up_proj<\/code>。<code>ManualLinear(176, 64)<\/code> 是 <code>down_proj<\/code>。"
+   ],
+   [
+    16,
+    "        super().__init__()",
+    "先初始化父类，<code>self.weight<\/code> 才能登记成参数。"
+   ],
+   [
+    17,
+    "        self.weight = nn.Parameter(torch.randn(out_features, in_features) * 0.02)",
+    "权重形状写成 <code>[out, in]<\/code>：每一行对应一个输出维。和 <code>nn.Linear<\/code>、Hugging Face 权重文件的存法一致，加餐时可以直接装载 OLMo 2 的权重。初始化和 Day 1 一样：标准正态分布乘 0.02。没有偏置：Llama、OLMo 2 的线性层都不带偏置。",
+    "<code>torch.manual_seed(0)<\/code> 后建 <code>ManualLinear(64, 176)<\/code>：<code>weight<\/code> 形状 <code>[176, 64]<\/code>，共 11,264 个数，标准差实测 0.0200。<code>nn.Linear(64, 176, bias=False).weight<\/code> 的形状也是 <code>[176, 64]<\/code>。"
+   ],
+   [
+    18,
+    "",
+    ""
+   ],
+   [
+    19,
+    "    def forward(self, x: torch.Tensor) -> torch.Tensor:",
+    "最后一维是 <code>in_features<\/code>，前面有几维都行：<span class='shape-tag'>[..., in]<\/span> → <span class='shape-tag'>[..., out]<\/span>。"
+   ],
+   [
+    20,
+    "        return x @ self.weight.T",
+    "<code>.T<\/code> 把 <code>[out, in]<\/code> 转成 <code>[in, out]<\/code>，再做矩阵乘。<code>x<\/code> 前面的 B、T 两维原样保留，每个位置的向量各乘各的。",
+    "<pre>weight = [[1, 2],\n          [3, 4],\n          [5, 6]]     # 形状 [3, 2]：in = 2，out = 3\nx = [1, 1]  →  x @ weight.T = [3, 7, 11]\nx = [1, 0]  →  [1, 3, 5]    # 正好是 weight 的第 0 列<\/pre>真实尺寸：<code>[32, 64, 64] @ [64, 176]<\/code> → <code>[32, 64, 176]<\/code>。"
+   ],
+   [
+    21,
+    "",
+    ""
+   ],
+   [
+    22,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "4. RMSNorm：把向量调到统一大小",
+  "range": "L23 – L32 · TODO 2",
+  "summary": "每个位置的向量除以 √(mean(x²) + ε)，再乘可学习的 <code>weight<\/code>。只保留方向和各维之间的比例，丢掉整体大小。例子用 D = 2、<code>x = [1, 7]<\/code>。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong>三个坑（实测见“常见坑”标签页）：<\/strong>① L31 用 <code>sum<\/code> 代替 <code>mean<\/code>：[1, 7] 得到 [0.1414, 0.9899]，整体小 √D 倍。② L31 忘了 <code>keepdim=True<\/code>：<code>[32, 64, 64]<\/code> 的输入直接报形状错误。③ 跳过 L30 的 <code>.float()<\/code>：fp16 的 300 平方后是 inf，输出变成全 0。"
+  },
+  "lines": [
+   [
+    23,
+    "class RMSNorm(nn.Module):",
+    "RMS 是 root mean square：平方、求平均、再开根号，衡量向量整体有多大。"
+   ],
+   [
+    24,
+    "    def __init__(self, d_model: int, eps: float = 1e-6):",
+    "<code>d_model<\/code> 是要归一化的那一维的长度 D。<code>eps<\/code> 是一个很小的数，防止除以 0。",
+    "全零向量 <code>[0, 0]<\/code>：<code>rsqrt(0 + 1e-6)<\/code> 实测约 1000，乘 0 还是 0，输出 <code>[0, 0]<\/code>。没有 eps：<code>rsqrt(0) = inf<\/code>，<code>0 × inf = nan<\/code>，输出 <code>[nan, nan]<\/code>。"
+   ],
+   [
+    25,
+    "        super().__init__()",
+    "初始化父类。"
+   ],
+   [
+    26,
+    "        self.eps = eps",
+    "存下 eps。它是固定的数，不参与训练。"
+   ],
+   [
+    27,
+    "        self.weight = nn.Parameter(torch.ones(d_model))",
+    "每一维一个缩放系数（教程公式里的 g），初始化为全 1：一开始不放大也不缩小。训练中每一维自己学放大多少。",
+    "<code>RMSNorm(2).weight<\/code> 初值是 <code>[1., 1.]<\/code>。如果学成 <code>[2.0, 0.5]<\/code>，<code>[1, 7]<\/code> 的输出就从 <code>[0.2, 1.4]<\/code> 变成 <code>[0.4, 0.7]<\/code>。"
+   ],
+   [
+    28,
+    "",
+    ""
+   ],
+   [
+    29,
+    "    def forward(self, x: torch.Tensor) -> torch.Tensor:",
+    "输入 <span class='shape-tag'>[..., D]<\/span>，输出形状和 dtype 都不变。"
+   ],
+   [
+    30,
+    "        x32 = x.float()",
+    "先转成 float32 再算。fp16 能表示的最大数是 65,504，平方很容易超过它。输入本来就是 float32 时，<code>.float()<\/code> 什么也不做。",
+    "fp16 里 <code>300²<\/code> 实测是 <code>inf<\/code>，float32 里是 <code>90000<\/code>。<br>fp16 的临界点：<code>255²<\/code> 实测得 <code>65024<\/code>，没溢出；<code>256²<\/code> 就是 <code>inf<\/code>。"
+   ],
+   [
+    31,
+    "        x32 = x32 * torch.rsqrt(x32.pow(2).mean(dim=-1, keepdim=True) + self.eps)",
+    "一行做四件事：<code>pow(2)<\/code> 逐元素平方；<code>mean(dim=-1, keepdim=True)<\/code> 沿最后一维求平均，并保留这一维（长度变成 1）；加 <code>eps<\/code>；<code>torch.rsqrt<\/code> 求 1/√。最后乘回 <code>x32<\/code>，每个位置的 D 个数乘同一个系数。",
+    "<pre>x                 = [1, 7]\nx.pow(2)          = [1, 49]\n.mean(...)        = [25]        # (1 + 49) / 2\nrsqrt(25 + eps)   = 0.2         # 1 / 5\nx * 0.2           = [0.2, 1.4]<\/pre>x = [10, 70]：平方 [100, 4900]，平均 [2500]，rsqrt 0.02，结果还是 [0.2, 1.4]。<br>形状：输入 <code>[32, 64, 64]<\/code>，<code>mean(..., keepdim=True)<\/code> 得 <code>[32, 64, 1]<\/code>，能和 <code>[32, 64, 64]<\/code> 广播相乘。"
+   ],
+   [
+    32,
+    "        return (x32 * self.weight).to(x.dtype)",
+    "乘上每一维的 <code>weight<\/code> <span class='shape-tag'>[D]<\/span>（广播到每个位置），再用 <code>.to(x.dtype)<\/code> 转回输入原来的类型。",
+    "fp16 的 <code>torch.full((2, 64), 300.0)<\/code> 进来：中间在 float32 里算，输出 dtype 是 <code>float16<\/code>，每个数都是 <code>1.0<\/code>。<br><code>weight<\/code> 全 1 时，<code>torch.randn(3, 64)<\/code> 每行输出的 <code>mean(y²)<\/code> 实测在 0.999998 到 0.999999 之间，也就是 RMS = 1（差的那一点来自 eps）。"
+   ],
+   [
+    33,
+    "",
+    ""
+   ],
+   [
+    34,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "5. silu：光滑的“自己给自己开门”",
+  "range": "L35 – L36 · TODO 3",
+  "summary": "SiLU(z) = z · σ(z)，σ 是 sigmoid，把任何数压到 0 到 1 之间。像 ReLU，但处处光滑，负数那一边留了一点点。",
+  "lines": [
+   [
+    35,
+    "def silu(x: torch.Tensor) -> torch.Tensor:",
+    "逐元素的激活函数，输入什么形状，输出就是什么形状。禁用 <code>F.silu<\/code>、<code>nn.SiLU<\/code>，可以用 <code>torch.sigmoid<\/code>。"
+   ],
+   [
+    36,
+    "    return x * torch.sigmoid(x)",
+    "σ(z) 是阀门开多大，z 是内容：z 自己决定放多少自己过去。",
+    "<pre>z            = [-2,      0,    2     ]\nsigmoid(z)   = [0.1192,  0.5,  0.8808]\nsilu(z)      = [-0.2384, 0,    1.7616]\nrelu(z)      = [0,       0,    2     ]<\/pre>负数那一边：<code>silu(-5) = -0.0335<\/code>，<code>silu(-10) = -0.00045<\/code>。在 [-5, 0] 上按 0.0001 的间隔扫一遍，最小值约 -0.2785，在 z ≈ -1.279 处。和 <code>F.silu<\/code> 在 [-8, 8] 上比，最大误差 4.8e-7。"
+   ],
+   [
+    37,
+    "",
+    ""
+   ],
+   [
+    38,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "6. SwiGLU：带门控的 MLP",
+  "range": "L39 – L47 · TODO 3",
+  "summary": "<code>down_proj( silu(gate_proj(x)) * up_proj(x) )<\/code>。gate 那一路决定阀门开多大，up 那一路提供内容，两路逐元素相乘，再压回 D 维。",
+  "callout": [
+   {
+    "type": "info",
+    "html": "<strong>门控能表达“并且”：Michael Jordan 例子<\/strong>（3Blue1Brown 第 7 章）。把一个位置的残差流简化成 3 维：x = [名是 Michael, 姓是 Jordan, 和篮球有关]，只设一个通道（H = 1）：<code>gate_proj<\/code> 的一行 = [4, 0, 0]，<code>up_proj<\/code> 的一行 = [0, 1, 0]，<code>down_proj<\/code> 的一列 = [0, 0, 1]。装进 <code>SwiGLU(3, 1)<\/code> 实测（为了手算，跳过 RMSNorm，直接把 x 送进 SwiGLU）：<table class='mini-table'><tr><th>输入<\/th><th>x<\/th><th>门 silu(gate)<\/th><th>内容 up<\/th><th>h = 门 × 内容<\/th><th>加回残差流以后<\/th><\/tr><tr><td>Michael Jordan<\/td><td class='mono'>[1, 1, 0]<\/td><td class='mono'>silu(4) = 3.93<\/td><td class='mono'>1<\/td><td class='mono'><strong>3.93<\/strong><\/td><td class='mono'>[1, 1, 3.93]<\/td><\/tr><tr><td>Michael Phelps<\/td><td class='mono'>[1, 0, 0]<\/td><td class='mono'>3.93<\/td><td class='mono'>0<\/td><td class='mono'><strong>0<\/strong><\/td><td>不变<\/td><\/tr><tr><td>Jordan（约旦）<\/td><td class='mono'>[0, 1, 0]<\/td><td class='mono'>silu(0) = 0<\/td><td class='mono'>1<\/td><td class='mono'><strong>0<\/strong><\/td><td>不变<\/td><\/tr><\/table>两个条件各占一路，相乘以后只有都满足才不是 0。对比：拿掉门控（up 换成常数 1，h = silu(4x₁)），三个输入得 3.93、3.93、0，所有叫 Michael 的人都被写上“篮球”；只用一路 silu(4x₁ + 4x₂)，得 8.00、3.93、3.93，只满足一个条件也有一半的强度。“互动图解”里可以切换这三种写法。"
+   },
+   {
+    "type": "warn",
+    "html": "<strong>常见错误（L47）：<\/strong>SiLU 套在 up 那一路，或者两路都套。形状全对，不报错，数却不对。用 gate = [2, -2]、up = [3, 3] 实测：正确是 [5.2848, -0.7152]；<code>gate * silu(up)<\/code> 得 [5.7154, -5.7154]；两路都套得 [5.0341, -0.6813]。<code>test_swiglu_matches_reference<\/code> 会报“前向输出不一致：顺序是 down( silu(gate(x)) * up(x) )”。"
+   }
+  ],
+  "lines": [
+   [
+    39,
+    "class SwiGLU(nn.Module):",
+    "名字来自 Swish（就是 SiLU）加 GLU（Gated Linear Unit，门控线性单元）。"
+   ],
+   [
+    40,
+    "    def __init__(self, d_model: int, hidden_dim: int):",
+    "D 是残差流宽度，H（<code>hidden_dim<\/code>）是中间层宽度。",
+    "今天是 <code>SwiGLU(64, 176)<\/code>。"
+   ],
+   [
+    41,
+    "        super().__init__()",
+    "初始化父类。"
+   ],
+   [
+    42,
+    "        self.gate_proj = ManualLinear(d_model, hidden_dim)",
+    "门那一路，D → H。名字必须叫 <code>gate_proj<\/code>，和 Hugging Face 一致，测试按名字找。",
+    "<code>gate_proj.weight<\/code> 形状 <code>[176, 64]<\/code>。每一行属于一个通道：这个通道的门看什么。"
+   ],
+   [
+    43,
+    "        self.up_proj = ManualLinear(d_model, hidden_dim)",
+    "内容那一路，D → H。",
+    "<code>up_proj.weight<\/code> 形状也是 <code>[176, 64]<\/code>。每一行是一个通道的内容取什么。"
+   ],
+   [
+    44,
+    "        self.down_proj = ManualLinear(hidden_dim, d_model)",
+    "压回去，H → D。必须回到 D，因为结果要加回残差流。",
+    "<code>down_proj.weight<\/code> 形状 <code>[64, 176]<\/code>。每一列对应一个通道：这个通道往残差流的哪个方向写。三个矩阵共 3 × 64 × 176 = 33,792 个参数（实测）。"
+   ],
+   [
+    45,
+    "",
+    ""
+   ],
+   [
+    46,
+    "    def forward(self, x: torch.Tensor) -> torch.Tensor:",
+    "<span class='shape-tag'>[B, T, D]<\/span> → <span class='shape-tag'>[B, T, D]<\/span>，中间经过 H 维。"
+   ],
+   [
+    47,
+    "        return self.down_proj(silu(self.gate_proj(x)) * self.up_proj(x))",
+    "从里往外读：① <code>gate_proj(x)<\/code>、<code>up_proj(x)<\/code> 各得 <span class='shape-tag'>[B, T, H]<\/span>；② SiLU 只套在 gate 那一路；③ <code>*<\/code> 是逐元素相乘，不是矩阵乘；④ <code>down_proj<\/code> 压回 <span class='shape-tag'>[B, T, D]<\/span>。",
+    "两个通道的小例子：<pre>gate = [2, -2]      up = [3, 3]\nsilu(gate)       = [1.7616, -0.2384]\nsilu(gate) * up  = [5.2848, -0.7152]\n# 第一个通道几乎全开，第二个几乎关上<\/pre>真实形状：<code>x<\/code> <code>[32, 64, 64]<\/code> → <code>gate<\/code>、<code>up<\/code>、<code>silu(gate) * up<\/code> 都是 <code>[32, 64, 176]<\/code> → 输出 <code>[32, 64, 64]<\/code>。"
+   ],
+   [
+    48,
+    "",
+    ""
+   ],
+   [
+    49,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "7. MLPBlock：Pre-Norm 残差块",
+  "range": "L50 – L57 · TODO 4",
+  "summary": "x ← x + MLP(RMSNorm(x))。读残差流，算一个增量，再加回去。进出形状一样，所以能叠任意多层。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong>常见错误（L57）：<\/strong>写成两行 <code>x = self.norm(x)<\/code>、<code>return x + self.mlp(x)<\/code>。这样加回去的是归一化以后的 x。实测：<code>MLPBlock(2, 16)<\/code> 把 <code>down_proj<\/code> 清零（MLP 输出恒为 0），输入 [10, 70]：正确写法原样输出 [10, 70]，错误写法输出 [0.2, 1.4]。残差流每过一层就被归一化一次，等于偷偷变成了 Post-Norm 的一种变形。<code>test_mlp_block_residual_and_positionwise<\/code> 会报“MLP 输出为 0 时，block 应该原样输出 x：是不是忘了加回 x？”"
+  },
+  "lines": [
+   [
+    50,
+    "class MLPBlock(nn.Module):",
+    "今天的 block：RMSNorm、SwiGLU、残差相加。Day 3 起，前面还会加一个注意力子层。"
+   ],
+   [
+    51,
+    "    def __init__(self, d_model: int, hidden_dim: int):",
+    "和 SwiGLU 一样接收 D 和 H。这个 <code>__init__<\/code> 骨架里已经写好。"
+   ],
+   [
+    52,
+    "        super().__init__()",
+    "初始化父类。"
+   ],
+   [
+    53,
+    "        self.norm = RMSNorm(d_model)",
+    "MLP 动手之前先“调音量”：把读到的向量调到 RMS = 1。",
+    "为什么 MLP 前面非要有它：SwiGLU 大约是输入的二次函数。<code>torch.manual_seed(0)<\/code> 建 <code>SwiGLU(64, 176)<\/code>，喂不同 RMS 的输入，输出的 RMS 实测：<pre>输入 RMS   0.01      0.1       1         10        100\n输出 RMS   3.40e-07  3.40e-05  3.43e-03  4.39e-01  4.82e+01<\/pre>输入放大 10 倍，输出放大约 100 倍。太小学不动，太大会溢出。数字和教程里的表略有出入（权重和输入都是随机的），规律一样。"
+   ],
+   [
+    54,
+    "        self.mlp = SwiGLU(d_model, hidden_dim)",
+    "加工的部分。",
+    "<code>MLPBlock(64, 176)<\/code> 实测 33,856 个参数 = 33,792（SwiGLU）+ 64（RMSNorm）。"
+   ],
+   [
+    55,
+    "",
+    ""
+   ],
+   [
+    56,
+    "    def forward(self, x: torch.Tensor) -> torch.Tensor:",
+    "<span class='shape-tag'>[B, T, D]<\/span> → <span class='shape-tag'>[B, T, D]<\/span>。"
+   ],
+   [
+    57,
+    "        return x + self.mlp(self.norm(x))",
+    "从里往外：<code>self.norm(x)<\/code> 归一化出一份副本给 MLP 读；<code>self.mlp(...)<\/code> 算出增量；<code>x + ...<\/code> 把增量加回原来的 x。原来的 x 没被归一化。",
+    "两个实测：<br>① 逐位置：<code>MLPBlock(64, 176)<\/code>，输入 <code>[1, 6, 64]<\/code>，只给第 3 个位置加 1。6 个位置输出的最大变化是 <code>[0, 0, 0, 1.011, 0, 0]<\/code>，其他位置完全不变，位置之间不交流。<br>② 刚初始化时增量很小：<code>MinimalLM(65, 64)<\/code> 里，Embedding 写下的初稿 RMS 约 0.0198，<code>self.norm<\/code> 之后约 0.9987，MLP 算出的增量 RMS 约 0.0036。"
+   ],
+   [
+    58,
+    "",
+    ""
+   ],
+   [
+    59,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "8. MinimalLM：Day 1 底盘 + MLPBlock + norm_f",
+  "range": "L60 – L74 · TODO 4",
+  "summary": "继承 Day 1 的 <code>MinimalLM<\/code>，把空的 <code>blocks<\/code> 换成 <code>n_layers<\/code> 个 MLPBlock，出口前加一个 <code>norm_f<\/code>。<code>generate<\/code> 一行没写，直接继承。",
+  "callout": {
+   "type": "info",
+   "html": "<strong>从 Day 1 继承了什么：<\/strong><code>super().__init__<\/code> 跑完 Day 1 的构造函数，留下 <code>vocab_size<\/code>、<code>d_model<\/code>、<code>embed<\/code>、<code>tie_weights<\/code>（不共享时还有 <code>lm_head_weight<\/code>），以及一个空的 <code>blocks<\/code>。L65 用新的 <code>blocks<\/code> 换掉空列表，L66 新增 <code>norm_f<\/code>。<code>forward<\/code> 重写了；<code>generate<\/code> 没重写，实测 <code>MinimalLM.generate is Day1LM.generate<\/code> 为 <code>True<\/code>。Day 1 的 <code>generate<\/code> 里调用的是 <code>self(idx)<\/code>，所以会自动走今天的新 <code>forward<\/code>。"
+  },
+  "lines": [
+   [
+    60,
+    "class MinimalLM(Day1LM):",
+    "继承 Day 1 的 <code>MinimalLM<\/code>（L6 改名成了 <code>Day1LM<\/code>）。新类和旧类同名，训练脚本和测试照旧写 <code>m.MinimalLM<\/code>。",
+    "实测方法查找顺序（MRO）：新 <code>MinimalLM<\/code> → Day 1 的 <code>MinimalLM<\/code> → <code>nn.Module<\/code> → <code>object<\/code>。"
+   ],
+   [
+    61,
+    "    def __init__(self, vocab_size: int, d_model: int, n_layers: int = 1,",
+    "比 Day 1 多两个参数。<code>n_layers<\/code>：叠几层 block，默认 1。"
+   ],
+   [
+    62,
+    "                 hidden_dim: int | None = None, tie_weights: bool = True):",
+    "<code>hidden_dim<\/code>：中间层宽度，可以不传。<code>int | None<\/code> 的意思是“整数或者 None”。<code>tie_weights<\/code> 和 Day 1 一样。"
+   ],
+   [
+    63,
+    "        super().__init__(vocab_size, d_model, tie_weights)",
+    "先跑 Day 1 的构造函数，把 Day 1 的东西全部建好。参数顺序要和 Day 1 的 <code>(vocab_size, d_model, tie_weights)<\/code> 对上。",
+    "跑完这一行：<code>self.embed.weight<\/code> 是 <code>[65, 64]<\/code>，<code>self.blocks<\/code> 是空的 <code>nn.ModuleList<\/code>；<code>tie_weights=False<\/code> 时还多一个 <code>[65, 64]<\/code> 的 <code>lm_head_weight<\/code>。"
+   ],
+   [
+    64,
+    "        hidden_dim = hidden_dim or swiglu_hidden_dim(d_model)",
+    "<code>a or b<\/code>：a 为“假”时取 b。<code>None<\/code> 算假，所以不传就用 <code>swiglu_hidden_dim(d_model)<\/code>。",
+    "<code>MinimalLM(65, 64)<\/code> 的 H 是 176；传 <code>hidden_dim=128<\/code> 就是 128。注意 <code>0<\/code> 也算假：传 <code>hidden_dim=0<\/code> 实测还是 176。"
+   ],
+   [
+    65,
+    "        self.blocks = nn.ModuleList([MLPBlock(d_model, hidden_dim) for _ in range(n_layers)])",
+    "建 <code>n_layers<\/code> 个 MLPBlock，各有各的参数，换掉 Day 1 的空列表。必须用 <code>nn.ModuleList<\/code>，里面的参数才会被登记。",
+    "<code>n_layers=8<\/code> 时，整个模型实测 275,072 个参数。"
+   ],
+   [
+    66,
+    "        self.norm_f = RMSNorm(d_model)",
+    "出口前最后一次 RMSNorm。Pre-Norm 的残差流本身从不归一化（每个 block 只归一化给 MLP 读的那份副本），所以出口前要补一次。",
+    "<code>MinimalLM(65, 64)<\/code> 的全部参数（<code>named_parameters()<\/code> 实测）：<pre>embed.weight                    [65, 64]\nblocks.0.norm.weight            [64]\nblocks.0.mlp.gate_proj.weight   [176, 64]\nblocks.0.mlp.up_proj.weight     [176, 64]\nblocks.0.mlp.down_proj.weight   [64, 176]\nnorm_f.weight                   [64]<\/pre>合计 38,080 个。Day 1 共享权重时是 4,160 个，约 9.2 倍。"
+   ],
+   [
+    67,
+    "",
+    ""
+   ],
+   [
+    68,
+    "    def forward(self, idx: torch.Tensor) -> torch.Tensor:",
+    "重写 Day 1 的 <code>forward<\/code>：<span class='shape-tag'>[B, T]<\/span> → <span class='shape-tag'>[B, T, V]<\/span>。"
+   ],
+   [
+    69,
+    "        x = self.embed(idx)",
+    "查表，残差流从这里开始：<span class='shape-tag'>[B, T, D]<\/span>。",
+    "<code>idx<\/code> <code>[32, 64]<\/code> → <code>x<\/code> <code>[32, 64, 64]<\/code>。刚初始化时 RMS 约 0.02（Day 1 的 <code>* 0.02<\/code>）。"
+   ],
+   [
+    70,
+    "        for blk in self.blocks:",
+    "依次流过每个 block。Day 1 这里循环 0 次，今天至少 1 次。"
+   ],
+   [
+    71,
+    "            x = blk(x)",
+    "每个 block 做 x ← x + F(Norm(x))，形状一直是 <span class='shape-tag'>[B, T, D]<\/span>。",
+    "展开 L 层：x<sub>L<\/sub> = x<sub>0<\/sub> + F<sub>1<\/sub> + F<sub>2<\/sub> + … + F<sub>L<\/sub>。每一层只能往上加，不能擦掉别人写的。"
+   ],
+   [
+    72,
+    "        x = self.norm_f(x)",
+    "和 Day 1 相比唯一新增的一步：投影之前过一次 <code>norm_f<\/code>。",
+    "实测：<code>norm_f<\/code> 之后各位置的 RMS 平均约 0.9987。测试把 <code>norm_f.weight<\/code> 清零，看 logits 是不是全 0，以此确认你用了它（参考答案实测全 0）。"
+   ],
+   [
+    73,
+    "        w = self.embed.weight if self.tie_weights else self.lm_head_weight",
+    "和 Day 1 一样：共享就用 <code>embed.weight<\/code>，否则用 <code>lm_head_weight<\/code>，形状都是 <span class='shape-tag'>[V, D]<\/span>。"
+   ],
+   [
+    74,
+    "        return x @ w.T",
+    "投影回词表：<span class='shape-tag'>[B, T, D]<\/span> @ <span class='shape-tag'>[D, V]<\/span> → <span class='shape-tag'>[B, T, V]<\/span>。",
+    "<code>[32, 64, 64] @ [64, 65]<\/code> → <code>[32, 64, 65]<\/code>。继承来的 <code>generate<\/code> 照常能用：从 <code>[1, 1]<\/code> 起续写 10 个字，输出形状 <code>[1, 11]<\/code>。"
+   ]
+  ]
+ }
+];
+
+const TODO_SECTIONS = [
+ {
+  "title": "0. 文件头：规则与 Day 1 导入",
+  "range": "骨架 L1 – L13",
+  "summary": "先看规则：哪些现成的层不能用，写完怎么验收。",
+  "lines": [
+   [
+    1,
+    "\"\"\"Day 2：残差流与逐位置的 MLP。RMSNorm → SwiGLU → 残差相加，插进 Day 1 的 blocks。",
+    "今天的顺序：RMSNorm → SwiGLU → 残差相加，插进 Day 1 留空的 <code>blocks<\/code>。"
+   ],
+   [
+    2,
+    "",
+    ""
+   ],
+   [
+    3,
+    "规则：禁用 nn.Linear / F.linear、nn.RMSNorm / F.rms_norm / nn.LayerNorm、F.silu / nn.SiLU，",
+    "禁用清单。这些层今天都要自己写。测试 <code>test_no_forbidden_apis<\/code> 会检查源码，用了就报错。"
+   ],
+   [
+    4,
+    "只用 nn.Parameter、@、pow、mean、rsqrt、sigmoid 这些基础操作，把 4 个 TODO 填完（记得删掉 raise）。",
+    "只许用这些基础操作。每写完一个 TODO，删掉那一行 <code>raise NotImplementedError<\/code>。"
+   ],
+   [
+    5,
+    "验收：pytest -v test_day2.py，然后 python train_day2.py",
+    "验收：先 <code>pytest -v test_day2.py<\/code>，再 <code>python train_day2.py<\/code>。"
+   ],
+   [
+    6,
+    "\"\"\"",
+    "docstring 结束。"
+   ],
+   [
+    7,
+    "import torch",
+    "和答案 L2 一样。"
+   ],
+   [
+    8,
+    "import torch.nn as nn",
+    "和答案 L3 一样。"
+   ],
+   [
+    9,
+    "",
+    ""
+   ],
+   [
+    10,
+    "# Day 1 的部件直接用参考答案，保证今天的结果不受 Day 1 代码的影响。",
+    "Day 1 的部件直接用参考答案，今天的结果不受你 Day 1 代码的影响。"
+   ],
+   [
+    11,
+    "# 想用自己写的，把 solutions.day1_solution 换成 day1_skeleton（前提是 day1 的测试全部通过）。",
+    "想用自己写的 Day 1：把 <code>solutions.day1_solution<\/code> 换成 <code>day1_skeleton<\/code>，前提是 Day 1 的测试全部通过。"
+   ],
+   [
+    12,
+    "from solutions.day1_solution import CharTokenizer, ManualEmbedding, stable_softmax  # noqa: F401",
+    "和答案 L5 一样。"
+   ],
+   [
+    13,
+    "from solutions.day1_solution import MinimalLM as Day1LM",
+    "和答案 L6 一样。"
+   ]
+  ]
+ },
+ {
+  "title": "swiglu_hidden_dim（现成的）",
+  "range": "骨架 L16 – L19 = 答案 L9 – L11",
+  "summary": "不用写。和答案一字不差，只多一行 docstring。",
+  "lines": [
+   [
+    16,
+    "def swiglu_hidden_dim(d_model: int, multiple_of: int = 16) -> int:",
+    "= 答案 L9。"
+   ],
+   [
+    17,
+    "    \"\"\"SwiGLU 的中间层宽度：8/3 × d_model，再向上取到 multiple_of 的倍数。d_model=64 时是 176。（现成的，不用写）\"\"\"",
+    "说明：8/3 × d_model，再向上取到 <code>multiple_of<\/code> 的倍数；d_model = 64 时是 176。"
+   ],
+   [
+    18,
+    "    hidden = int(8 * d_model / 3)",
+    "= 答案 L10。"
+   ],
+   [
+    19,
+    "    return multiple_of * ((hidden + multiple_of - 1) // multiple_of)",
+    "= 答案 L11。"
+   ]
+  ]
+ },
+ {
+  "title": "TODO 1：ManualLinear",
+  "range": "骨架 L22 – L36 → 答案 L14 – L20",
+  "summary": "建议 3 分钟。对应测试 <code>test_linear_matches_pytorch<\/code>：<code>weight<\/code> 的形状是 <code>[out, in]<\/code>，前向和梯度都与 <code>nn.Linear(bias=False)<\/code> 一致。",
+  "lines": [
+   [
+    22,
+    "class ManualLinear(nn.Module):",
+    "= 答案 L14。"
+   ],
+   [
+    23,
+    "    \"\"\"手写无偏置的线性层（禁用 nn.Linear）。Llama、OLMo 2 里的线性层都不带偏置。\"\"\"",
+    "禁用 <code>nn.Linear<\/code>，不带偏置。"
+   ],
+   [
+    24,
+    "",
+    ""
+   ],
+   [
+    25,
+    "    def __init__(self, in_features: int, out_features: int):",
+    "= 答案 L15。"
+   ],
+   [
+    26,
+    "        super().__init__()",
+    "= 答案 L16。"
+   ],
+   [
+    27,
+    "        # TODO 1: 创建形状为 (out_features, in_features) 的可学习参数 self.weight",
+    "要建 <code>self.weight<\/code>，形状 <code>(out_features, in_features)<\/code>。"
+   ],
+   [
+    28,
+    "        # 和 Day 1 一样：标准正态分布乘 0.02，再包进 nn.Parameter",
+    "初始化和 Day 1 一样。"
+   ],
+   [
+    29,
+    "        # 形状写成 [out, in]，和 nn.Linear、Hugging Face 的权重文件一致，加餐时可以直接装载 OLMo 2 的权重",
+    "形状为什么是 <code>[out, in]<\/code>：和 <code>nn.Linear<\/code>、Hugging Face 一致。"
+   ],
+   [
+    30,
+    "        self.weight = None",
+    "占位。换成答案 L17：<code>self.weight = nn.Parameter(torch.randn(out_features, in_features) * 0.02)<\/code>。"
+   ],
+   [
+    31,
+    "        raise NotImplementedError",
+    "写完删掉。"
+   ],
+   [
+    32,
+    "",
+    ""
+   ],
+   [
+    33,
+    "    def forward(self, x: torch.Tensor) -> torch.Tensor:",
+    "= 答案 L19。"
+   ],
+   [
+    34,
+    "        \"\"\"x: [..., in_features] -> [..., out_features]\"\"\"",
+    "形状约定：最后一维从 <code>in_features<\/code> 变成 <code>out_features<\/code>。"
+   ],
+   [
+    35,
+    "        # TODO 1: 一行：x 乘以 weight 的转置",
+    "→ 答案 L20：<code>return x @ self.weight.T<\/code>。"
+   ],
+   [
+    36,
+    "        raise NotImplementedError",
+    "换成上面那一行。"
+   ]
+  ]
+ },
+ {
+  "title": "TODO 2：RMSNorm",
+  "range": "骨架 L39 – L59 → 答案 L23 – L32",
+  "summary": "建议 7 分钟。对应测试 <code>test_rmsnorm_matches_pytorch<\/code>（前向、对输入的梯度、对 weight 的梯度都与 <code>nn.RMSNorm<\/code> 一致）和 <code>test_rmsnorm_scale_invariance_and_fp16<\/code>（[1, 7] → [0.2, 1.4]；放大 10 倍不变；fp16 的 300 不溢出）。",
+  "lines": [
+   [
+    39,
+    "class RMSNorm(nn.Module):",
+    "= 答案 L23。"
+   ],
+   [
+    40,
+    "    \"\"\"手写 RMSNorm（禁用 nn.RMSNorm / F.rms_norm）。",
+    "禁用 <code>nn.RMSNorm<\/code>、<code>F.rms_norm<\/code>（还有 <code>nn.LayerNorm<\/code>）。"
+   ],
+   [
+    41,
+    "",
+    ""
+   ],
+   [
+    42,
+    "    y = x / sqrt(mean(x²) + eps) * weight，mean 沿最后一维求。",
+    "公式。<code>mean<\/code> 沿最后一维求。"
+   ],
+   [
+    43,
+    "    \"\"\"",
+    "docstring 结束。"
+   ],
+   [
+    44,
+    "",
+    ""
+   ],
+   [
+    45,
+    "    def __init__(self, d_model: int, eps: float = 1e-6):",
+    "= 答案 L24。"
+   ],
+   [
+    46,
+    "        super().__init__()",
+    "= 答案 L25。"
+   ],
+   [
+    47,
+    "        self.eps = eps",
+    "= 答案 L26，已经写好。"
+   ],
+   [
+    48,
+    "        # TODO 2: 创建可学习的缩放参数 self.weight，形状 (d_model,)，初始化为全 1",
+    "要建可学习的缩放参数，全 1。"
+   ],
+   [
+    49,
+    "        self.weight = None",
+    "占位。换成答案 L27：<code>self.weight = nn.Parameter(torch.ones(d_model))<\/code>。"
+   ],
+   [
+    50,
+    "        raise NotImplementedError",
+    "写完删掉。"
+   ],
+   [
+    51,
+    "",
+    ""
+   ],
+   [
+    52,
+    "    def forward(self, x: torch.Tensor) -> torch.Tensor:",
+    "= 答案 L29。"
+   ],
+   [
+    53,
+    "        \"\"\"x: [..., D] -> [..., D]，dtype 和输入一样\"\"\"",
+    "dtype 要和输入一样，所以最后有 <code>.to(x.dtype)<\/code>。"
+   ],
+   [
+    54,
+    "        # TODO 2:",
+    "下面四步对应答案 L30–L32 三行。"
+   ],
+   [
+    55,
+    "        # 1) 先转成 float32 再算：x.float()。fp16 里 300² = 90000 已经超过 65,504，会变成 inf",
+    "第 1 步 → 答案 L30：<code>x32 = x.float()<\/code>。"
+   ],
+   [
+    56,
+    "        # 2) 沿最后一维求 x² 的均值（keepdim=True），加 eps，用 torch.rsqrt 求 1/sqrt",
+    "第 2 步 → 答案 L31 括号里那部分：<code>torch.rsqrt(x32.pow(2).mean(dim=-1, keepdim=True) + self.eps)<\/code>。"
+   ],
+   [
+    57,
+    "        # 3) x 乘以这个系数，再乘 self.weight",
+    "第 3 步 → 答案 L31 的 <code>x32 * ...<\/code>，加上 L32 的 <code>* self.weight<\/code>。"
+   ],
+   [
+    58,
+    "        # 4) 转回输入的 dtype：.to(x.dtype)",
+    "第 4 步 → 答案 L32 的 <code>.to(x.dtype)<\/code>。"
+   ],
+   [
+    59,
+    "        raise NotImplementedError",
+    "换成答案 L30–L32。"
+   ]
+  ]
+ },
+ {
+  "title": "TODO 3：silu 和 SwiGLU",
+  "range": "骨架 L62 – L83 → 答案 L35 – L47",
+  "summary": "建议 6 分钟。对应测试 <code>test_silu_matches_pytorch<\/code>（与 <code>F.silu<\/code> 一致；-0.2384、0、1.7616）和 <code>test_swiglu_matches_reference<\/code>（三个线性层的名字和形状；参数量 3DH；前向与参考实现一致）。",
+  "lines": [
+   [
+    62,
+    "def silu(x: torch.Tensor) -> torch.Tensor:",
+    "= 答案 L35。"
+   ],
+   [
+    63,
+    "    \"\"\"SiLU（也叫 Swish）：x · sigmoid(x)。禁用 F.silu / nn.SiLU，可以用 torch.sigmoid。\"\"\"",
+    "禁用 <code>F.silu<\/code>、<code>nn.SiLU<\/code>；<code>torch.sigmoid<\/code> 可以用。"
+   ],
+   [
+    64,
+    "    # TODO 3: 一行",
+    "→ 答案 L36：<code>return x * torch.sigmoid(x)<\/code>。"
+   ],
+   [
+    65,
+    "    raise NotImplementedError",
+    "换成上面那一行。"
+   ],
+   [
+    66,
+    "",
+    ""
+   ],
+   [
+    67,
+    "",
+    ""
+   ],
+   [
+    68,
+    "class SwiGLU(nn.Module):",
+    "= 答案 L39。"
+   ],
+   [
+    69,
+    "    \"\"\"Llama / OLMo 2 的 MLP：down_proj( silu(gate_proj(x)) * up_proj(x) )。\"\"\"",
+    "SwiGLU 的完整公式。"
+   ],
+   [
+    70,
+    "",
+    ""
+   ],
+   [
+    71,
+    "    def __init__(self, d_model: int, hidden_dim: int):",
+    "= 答案 L40。"
+   ],
+   [
+    72,
+    "        super().__init__()",
+    "= 答案 L41。"
+   ],
+   [
+    73,
+    "        # TODO 3: 用 ManualLinear 建三个线性层（名字和 Hugging Face 一致）：",
+    "→ 答案 L42–L44。名字必须一模一样，测试按名字逐个取 <code>gate_proj<\/code>、<code>up_proj<\/code>、<code>down_proj<\/code>。"
+   ],
+   [
+    74,
+    "        #   self.gate_proj: D -> H     self.up_proj: D -> H     self.down_proj: H -> D",
+    "三个层的输入输出维度。"
+   ],
+   [
+    75,
+    "        raise NotImplementedError",
+    "换成答案 L42–L44 三行。"
+   ],
+   [
+    76,
+    "",
+    ""
+   ],
+   [
+    77,
+    "    def forward(self, x: torch.Tensor) -> torch.Tensor:",
+    "= 答案 L46。"
+   ],
+   [
+    78,
+    "        \"\"\"x: [B, T, D] -> [B, T, D]\"\"\"",
+    "形状约定。"
+   ],
+   [
+    79,
+    "        # TODO 3:",
+    "下面三步合成答案 L47 一行。"
+   ],
+   [
+    80,
+    "        # 1) gate = silu(gate_proj(x))     [B, T, H]",
+    "第 1 步：<code>silu(self.gate_proj(x))<\/code>，SiLU 只套这一路。"
+   ],
+   [
+    81,
+    "        # 2) up = up_proj(x)               [B, T, H]",
+    "第 2 步：<code>self.up_proj(x)<\/code>，不套 SiLU。"
+   ],
+   [
+    82,
+    "        # 3) 逐元素相乘，再用 down_proj 投影回 D 维",
+    "第 3 步：<code>*<\/code> 逐元素相乘，再 <code>self.down_proj(...)<\/code>。"
+   ],
+   [
+    83,
+    "        raise NotImplementedError",
+    "换成答案 L47：<code>return self.down_proj(silu(self.gate_proj(x)) * self.up_proj(x))<\/code>。"
+   ]
+  ]
+ },
+ {
+  "title": "TODO 4：MLPBlock.forward 和 MinimalLM.forward",
+  "range": "骨架 L86 – L116 → 答案 L50 – L74",
+  "summary": "建议 7 分钟。两个 <code>__init__<\/code> 骨架里都写好了，只写两个 <code>forward<\/code>。对应测试 <code>test_mlp_block_residual_and_positionwise<\/code>（MLP 输出为 0 时原样通过；改一个位置，其他位置不变）和 <code>test_model_uses_blocks_and_final_norm<\/code>（参数量、经过 blocks、用了 norm_f、共享与不共享、generate）。",
+  "lines": [
+   [
+    86,
+    "class MLPBlock(nn.Module):",
+    "= 答案 L50。"
+   ],
+   [
+    87,
+    "    \"\"\"今天的 block：Pre-Norm 残差块。x → x + MLP(RMSNorm(x))\"\"\"",
+    "Pre-Norm 残差块的公式。"
+   ],
+   [
+    88,
+    "",
+    ""
+   ],
+   [
+    89,
+    "    def __init__(self, d_model: int, hidden_dim: int):",
+    "= 答案 L51。"
+   ],
+   [
+    90,
+    "        super().__init__()",
+    "= 答案 L52。"
+   ],
+   [
+    91,
+    "        self.norm = RMSNorm(d_model)",
+    "= 答案 L53，已经写好。"
+   ],
+   [
+    92,
+    "        self.mlp = SwiGLU(d_model, hidden_dim)",
+    "= 答案 L54，已经写好。"
+   ],
+   [
+    93,
+    "",
+    ""
+   ],
+   [
+    94,
+    "    def forward(self, x: torch.Tensor) -> torch.Tensor:",
+    "= 答案 L56。"
+   ],
+   [
+    95,
+    "        \"\"\"x: [B, T, D] -> [B, T, D]\"\"\"",
+    "形状约定。"
+   ],
+   [
+    96,
+    "        # TODO 4: 一行：先归一化，再过 MLP，结果加回 x（残差相加）",
+    "→ 答案 L57：<code>return x + self.mlp(self.norm(x))<\/code>。一行写完，别拆成两行（见“常见坑”第 5 条）。"
+   ],
+   [
+    97,
+    "        raise NotImplementedError",
+    "换成上面那一行。"
+   ],
+   [
+    98,
+    "",
+    ""
+   ],
+   [
+    99,
+    "",
+    ""
+   ],
+   [
+    100,
+    "class MinimalLM(Day1LM):",
+    "= 答案 L60。"
+   ],
+   [
+    101,
+    "    \"\"\"Day 1 的底盘 + n_layers 个 MLPBlock + 最后一层 RMSNorm。generate 直接继承 Day 1 的。\"\"\"",
+    "<code>generate<\/code> 直接继承 Day 1，不用写。"
+   ],
+   [
+    102,
+    "",
+    ""
+   ],
+   [
+    103,
+    "    def __init__(self, vocab_size: int, d_model: int, n_layers: int = 1,",
+    "= 答案 L61。"
+   ],
+   [
+    104,
+    "                 hidden_dim: int | None = None, tie_weights: bool = True):",
+    "= 答案 L62。"
+   ],
+   [
+    105,
+    "        super().__init__(vocab_size, d_model, tie_weights)",
+    "= 答案 L63。"
+   ],
+   [
+    106,
+    "        hidden_dim = hidden_dim or swiglu_hidden_dim(d_model)",
+    "= 答案 L64。"
+   ],
+   [
+    107,
+    "        self.blocks = nn.ModuleList([MLPBlock(d_model, hidden_dim) for _ in range(n_layers)])",
+    "= 答案 L65。"
+   ],
+   [
+    108,
+    "        self.norm_f = RMSNorm(d_model)  # Pre-Norm 的残差流本身从不归一化，所以出口前要补一次",
+    "= 答案 L66。注释说明了为什么出口前要补一次 RMSNorm。"
+   ],
+   [
+    109,
+    "",
+    ""
+   ],
+   [
+    110,
+    "    def forward(self, idx: torch.Tensor) -> torch.Tensor:",
+    "= 答案 L68。"
+   ],
+   [
+    111,
+    "        \"\"\"idx: [B, T] -> logits: [B, T, V]\"\"\"",
+    "形状约定。"
+   ],
+   [
+    112,
+    "        # TODO 4: 和 Day 1 一样，只多一步：",
+    "和 Day 1 一样，只多一步。"
+   ],
+   [
+    113,
+    "        # 1) x = self.embed(idx)，依次流过 self.blocks",
+    "→ 答案 L69–L71。"
+   ],
+   [
+    114,
+    "        # 2) 新增：x = self.norm_f(x)",
+    "→ 答案 L72：<code>x = self.norm_f(x)<\/code>。"
+   ],
+   [
+    115,
+    "        # 3) 投影回词表：共享时用 self.embed.weight，否则用 self.lm_head_weight",
+    "→ 答案 L73–L74。"
+   ],
+   [
+    116,
+    "        raise NotImplementedError",
+    "换成答案 L69–L74 六行。"
+   ]
+  ]
+ }
+];
+
+const PIT_SECTIONS = [
+ {
+  "title": "坑 1：RMSNorm 用 sum 代替 mean",
+  "range": "答案 L31",
+  "summary": "sum 是平方和，没有除以 D。分母大了 √D 倍，结果整体小 √D 倍。✗ 是错误写法，✓ 是参考答案。",
+  "callout": {
+   "type": "warn",
+   "html": "测试实测挂 2 个：<code>test_rmsnorm_matches_pytorch<\/code> 报“前向输出不一致”；<code>test_rmsnorm_scale_invariance_and_fp16<\/code> 报“[1, 7] 应得 [0.2, 1.4]：是不是用了 sum 而不是 mean？”"
+  },
+  "lines": [
+   [
+    "✗",
+    "x32 = x32 * torch.rsqrt(x32.pow(2).sum(dim=-1, keepdim=True) + self.eps)",
+    "平方和，不是平均。",
+    "[1, 7]：平方和 50，<code>rsqrt(50)<\/code> ≈ 0.1414，输出 <code>[0.1414, 0.9899]<\/code>，是正确结果的 1/√2。<br>D = 64：<code>torch.randn(3, 64)<\/code> 每行输出的 RMS 实测都是 0.125 = 1/8 = 1/√64。"
+   ],
+   [
+    "✓",
+    "x32 = x32 * torch.rsqrt(x32.pow(2).mean(dim=-1, keepdim=True) + self.eps)",
+    "平方的平均 = 平方和 ÷ D。[1, 7] → [0.2, 1.4]；D = 64 时每行输出的 RMS 实测约 1.0000。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 2：忘了 keepdim=True",
+  "range": "答案 L31",
+  "summary": "不写 keepdim，求完平均的那一维直接消失，形状对不上。",
+  "callout": {
+   "type": "warn",
+   "html": "测试实测挂 4 个，都是 <code>RuntimeError<\/code>。更麻烦的是形状碰巧对得上的时候，它不报错：1 维的 <code>[1, 7]<\/code> 照样得到 <code>[0.2, 1.4]<\/code>；<code>[64, 64]<\/code> 的输入（T = D = 64）也不报错，但第 j 列的数乘的是第 j 行的系数，实测前 3 行输出的 RMS 是 1.036、1.062、0.815，不是 1。"
+  },
+  "lines": [
+   [
+    "✗",
+    "x32 = x32 * torch.rsqrt(x32.pow(2).mean(dim=-1) + self.eps)",
+    "少了 <code>keepdim=True<\/code>。",
+    "输入 <code>[32, 64, 64]<\/code>：<code>mean(dim=-1)<\/code> 得 <code>[32, 64]<\/code>。广播从右往左对齐：64 对 64 可以，下一维 64 对 32 不行。实测报错：<pre>RuntimeError: The size of tensor a (64)\nmust match the size of tensor b (32)\nat non-singleton dimension 1<\/pre>"
+   ],
+   [
+    "✓",
+    "x32 = x32 * torch.rsqrt(x32.pow(2).mean(dim=-1, keepdim=True) + self.eps)",
+    "<code>[32, 64, 1]<\/code> 的最后一维是 1，广播成 64：同一个位置的 64 个数乘同一个系数。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 3：跳过 .float()",
+  "range": "答案 L30",
+  "summary": "平时看不出来。只有输入是 fp16、数又比较大的时候才出事。",
+  "callout": {
+   "type": "warn",
+   "html": "float32 的普通输入，跳过 <code>.float()<\/code> 的结果和正确写法实测完全一样，所以只有 <code>test_rmsnorm_scale_invariance_and_fp16<\/code> 会挂，报“fp16 输入溢出了：要先 .float() 再求平方”。实测 8 个测试挂 1 个。"
+  },
+  "lines": [
+   [
+    "✗",
+    "x32 = x",
+    "直接拿 fp16 算。",
+    "输入 <code>torch.full((2, 64), 300.0, dtype=torch.float16)<\/code>，逐步实测：<pre>x.pow(2)          → inf     # 90000 > 65504\n.mean(...)        → inf\nrsqrt(inf + eps)  → 0\nx * 0             → 0       # 输出全 0<\/pre>"
+   ],
+   [
+    "✓",
+    "x32 = x.float()",
+    "float32 里 300² = 90000，没问题。最后 <code>.to(x.dtype)<\/code> 转回 fp16，输出全是 1.0。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 4：SiLU 套错了路",
+  "range": "答案 L47",
+  "summary": "形状全对，不报错，数却不对。还用 gate = [2, -2]、up = [3, 3]。",
+  "callout": {
+   "type": "warn",
+   "html": "<code>test_swiglu_matches_reference<\/code> 用 <code>F.silu<\/code> 另写了一份参考实现来比，容差 1e-6。在一组随机权重和输入上实测，套错路的输出最大差约 0.0068，两路都套约 0.0115，远超容差。报“前向输出不一致：顺序是 down( silu(gate(x)) * up(x) )”。套错路时实测 8 个测试挂 1 个。"
+  },
+  "lines": [
+   [
+    "✗",
+    "return self.down_proj(self.gate_proj(x) * silu(self.up_proj(x)))",
+    "SiLU 套在 up 那一路。",
+    "<code>gate * silu(up)<\/code> = <code>[5.7154, -5.7154]<\/code>。第二个通道本该几乎关上，现在和第一个一样大。"
+   ],
+   [
+    "✗",
+    "return self.down_proj(silu(self.gate_proj(x)) * silu(self.up_proj(x)))",
+    "两路都套。",
+    "<code>silu(gate) * silu(up)<\/code> = <code>[5.0341, -0.6813]<\/code>。"
+   ],
+   [
+    "✓",
+    "return self.down_proj(silu(self.gate_proj(x)) * self.up_proj(x))",
+    "只有 gate 那一路套 SiLU。",
+    "<code>silu(gate) * up<\/code> = <code>[5.2848, -0.7152]<\/code>。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 5：加回的是归一化以后的 x",
+  "range": "答案 L57",
+  "summary": "残差要加回原来的 x，不是归一化以后的那份。",
+  "callout": {
+   "type": "warn",
+   "html": "<code>test_mlp_block_residual_and_positionwise<\/code> 把 <code>down_proj<\/code> 清零，检查 block 是否原样输出 x，报“MLP 输出为 0 时，block 应该原样输出 x：是不是忘了加回 x？”。这种写法等于偷偷变成了 Post-Norm 的一种变形。实测 8 个测试挂 1 个。"
+  },
+  "lines": [
+   [
+    "✗",
+    "x = self.norm(x)",
+    "把 x 本身换成了归一化后的版本。"
+   ],
+   [
+    "✗",
+    "return x + self.mlp(x)",
+    "这里的 x 已经不是原来的 x。",
+    "<code>MLPBlock(2, 16)<\/code>，把 <code>down_proj<\/code> 清零，MLP 输出恒为 0。输入 <code>[10, 70]<\/code>：输出 <code>[0.2, 1.4]<\/code>，原来的大小丢了。<br>RMS 约 4.80 的输入 <code>[1, 6, 64]<\/code>，过一层这样的 block 后 RMS 变成 1.00。残差流每过一层就被归一化一次。"
+   ],
+   [
+    "✓",
+    "return x + self.mlp(self.norm(x))",
+    "同样的设置，输出 <code>[10, 70]<\/code>，原样通过；RMS 4.80 的输入过一层后还是 4.80。"
+   ]
+  ]
+ }
+];
+
+const SHAPE_SECTIONS = [
+ {
+  "title": "形状一路走下来",
+  "range": "B = 32 · T = 64 · D = 64 · H = 176 · V = 65",
+  "summary": "把 <code>MinimalLM(65, 64)<\/code> 的 forward 拆开，一步一步跑，打印每一步的形状。左边的代码就是实际运行的代码。",
+  "lines": [
+   [
+    1,
+    "torch.manual_seed(0)",
+    "固定随机数，结果可复现。"
+   ],
+   [
+    2,
+    "model = MinimalLM(65, 64)",
+    "V = 65，D = 64。默认 1 层 block、共享权重、H = 176。"
+   ],
+   [
+    3,
+    "idx = torch.randint(0, 65, (32, 64))",
+    "<span class='shape-tag'>[32, 64]<\/span> B = 32 段，每段 T = 64 个字符编号。"
+   ],
+   [
+    4,
+    "x = model.embed(idx)",
+    "<span class='shape-tag'>[32, 64, 64]<\/span> 残差流的初稿。"
+   ],
+   [
+    5,
+    "blk = model.blocks[0]",
+    "取出唯一的 block。"
+   ],
+   [
+    6,
+    "xn = blk.norm(x)",
+    "<span class='shape-tag'>[32, 64, 64]<\/span> 归一化出的副本，形状不变。"
+   ],
+   [
+    7,
+    "gate = blk.mlp.gate_proj(xn)",
+    "<span class='shape-tag'>[32, 64, 176]<\/span> D = 64 拉宽到 H = 176。"
+   ],
+   [
+    8,
+    "up = blk.mlp.up_proj(xn)",
+    "<span class='shape-tag'>[32, 64, 176]<\/span> 内容那一路，也拉宽到 H。"
+   ],
+   [
+    9,
+    "h = silu(gate) * up",
+    "<span class='shape-tag'>[32, 64, 176]<\/span> 逐元素相乘，形状不变。"
+   ],
+   [
+    10,
+    "delta = blk.mlp.down_proj(h)",
+    "<span class='shape-tag'>[32, 64, 64]<\/span> 压回 D：这就是增量。"
+   ],
+   [
+    11,
+    "x = x + delta",
+    "<span class='shape-tag'>[32, 64, 64]<\/span> 加回残差流。"
+   ],
+   [
+    12,
+    "x = model.norm_f(x)",
+    "<span class='shape-tag'>[32, 64, 64]<\/span> 出口前最后一次归一化。"
+   ],
+   [
+    13,
+    "logits = x @ model.embed.weight.T",
+    "<span class='shape-tag'>[32, 64, 65]<\/span> 每个位置对 65 个字符的打分。",
+    "<code>[32, 64, 64] @ [64, 65]<\/code>。和直接调用 <code>model(idx)<\/code> 比，<code>torch.allclose<\/code> 实测为 <code>True<\/code>。"
+   ]
+  ]
+ },
+ {
+  "title": "参数量",
+  "range": "实测 p.numel()",
+  "summary": "逐个数一遍。今天的参数大部分在 SwiGLU 里。",
+  "callout": {
+   "type": "info",
+   "html": "<strong>8D/3 的来历：<\/strong>GPT-2 式的 MLP 是 2 × D × 4D，D = 64 时是 32,768；SwiGLU 是 3 × D × H，H 取 176 时是 33,792，几乎一样多。"
+  },
+  "lines": [
+   [
+    1,
+    "count = lambda mod: sum(p.numel() for p in mod.parameters())",
+    "<code>numel()<\/code> 是一个张量里有多少个数，全部加起来。"
+   ],
+   [
+    2,
+    "count(ManualLinear(64, 176))",
+    "<strong>11,264<\/strong> = 64 × 176。<code>gate_proj<\/code>、<code>up_proj<\/code> 各一个。"
+   ],
+   [
+    3,
+    "count(ManualLinear(176, 64))",
+    "<strong>11,264<\/strong>。<code>down_proj<\/code>。"
+   ],
+   [
+    4,
+    "count(RMSNorm(64))",
+    "<strong>64<\/strong>。每一维一个缩放系数。"
+   ],
+   [
+    5,
+    "count(SwiGLU(64, 176))",
+    "<strong>33,792<\/strong> = 3 × 64 × 176。"
+   ],
+   [
+    6,
+    "count(MLPBlock(64, 176))",
+    "<strong>33,856<\/strong> = 33,792 + 64。"
+   ],
+   [
+    7,
+    "count(Day1LM(65, 64))",
+    "<strong>4,160<\/strong> = 65 × 64。Day 1 共享权重的模型只有一张查表矩阵。"
+   ],
+   [
+    8,
+    "count(MinimalLM(65, 64))",
+    "<strong>38,080<\/strong> = 4,160 + 33,856 + 64（<code>norm_f<\/code>）。是 Day 1 的约 9.2 倍，其中 SwiGLU 占 89%。"
+   ],
+   [
+    9,
+    "count(MinimalLM(65, 64, tie_weights=False))",
+    "<strong>42,240<\/strong>。多一个 <code>[65, 64]<\/code> 的 <code>lm_head_weight<\/code>。"
+   ],
+   [
+    10,
+    "count(MinimalLM(65, 64, n_layers=8))",
+    "<strong>275,072<\/strong> = 4,160 + 8 × 33,856 + 64。"
+   ],
+   [
+    11,
+    "3 * 4096 * swiglu_hidden_dim(4096, 256)",
+    "<strong>135,266,304<\/strong>，约 1.35 亿：D = 4096、H = 11,008 时一层 MLP 的参数量。"
+   ]
+  ]
+ }
+];
+
+function escapeHtml(s) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+const PY_KEYWORDS = new Set([
+  "import", "from", "as", "class", "def", "return", "if", "else", "elif",
+  "for", "in", "not", "and", "or", "assert", "True", "False", "None",
+  "try", "except", "pass", "with", "lambda", "is"
+]);
+
+const PY_TOKEN_RE = /("""[\s\S]*?"""|"""[\s\S]*$|^[^"]*"""|f?"(?:\\.|[^"\\])*"|f?'(?:\\.|[^'\\])*'|#.*$|@[A-Za-z_][\w.]*|\b\d+(?:\.\d+)?(?:e[+-]?\d+)?\b|\b[A-Za-z_]\w*\b)/gm;
+
+function highlightPython(line, inDocstring) {
+  if (!line) return { html: "&nbsp;", inDocstring };
+  const tripleCount = (line.match(/"""/g) || []).length;
+  if (inDocstring) {
+    const nextState = tripleCount % 2 === 1 ? false : true;
+    return { html: `<span class="tok-str">${escapeHtml(line)}</span>`, inDocstring: nextState };
+  }
+  if (line.trimStart().startsWith('"""')) {
+    const nextState = tripleCount === 1 ? true : false;
+    return { html: `<span class="tok-str">${escapeHtml(line)}</span>`, inDocstring: nextState };
+  }
+
+  let out = "";
+  let last = 0;
+  let prevWord = "";
+  PY_TOKEN_RE.lastIndex = 0;
+  let m;
+  while ((m = PY_TOKEN_RE.exec(line)) !== null) {
+    if (m.index > last) out += escapeHtml(line.slice(last, m.index));
+    const tok = m[0];
+    const esc = escapeHtml(tok);
+    if (tok.startsWith("#")) {
+      out += `<span class="tok-cmt">${esc}</span>`;
+    } else if (tok.startsWith('"') || tok.startsWith("'") || tok.startsWith('f"') || tok.startsWith("f'")) {
+      out += `<span class="tok-str">${esc}</span>`;
+    } else if (tok.startsWith("@")) {
+      out += `<span class="tok-dec">${esc}</span>`;
+    } else if (/^\d/.test(tok)) {
+      out += `<span class="tok-num">${esc}</span>`;
+    } else if (PY_KEYWORDS.has(tok)) {
+      out += `<span class="tok-kw">${esc}</span>`;
+      prevWord = tok;
+    } else if (prevWord === "class") {
+      out += `<span class="tok-cls">${esc}</span>`;
+      prevWord = "";
+    } else if (prevWord === "def") {
+      out += `<span class="tok-fn">${esc}</span>`;
+      prevWord = "";
+    } else {
+      out += esc;
+      prevWord = "";
+    }
+    last = m.index + tok.length;
+  }
+  if (last < line.length) out += escapeHtml(line.slice(last));
+  return { html: out, inDocstring: false };
+}
+
+function renderSections(containerId, sections) {
+  const root = document.getElementById(containerId);
+  let inDoc = false;
+  root.innerHTML = sections.map(sec => {
+    const rows = sec.lines.map(([ln, code, note, example]) => {
+      const res = highlightPython(code, inDoc);
+      inDoc = res.inDocstring;
+      const isBlank = code.trim() === "";
+      const exBlock = example
+        ? `<div class="ex"><span class="ex-tag">举例</span>${example}</div>`
+        : "";
+      return `
+        <tr class="line-row ${isBlank ? "blank-row" : ""}" data-ln="${ln}">
+          <td class="code-cell"><div class="code-inner"><span class="ln">${ln}</span><span class="src">${res.html}</span></div></td>
+          <td class="note-cell">${isBlank ? "（空行）" : note + exBlock}</td>
+        </tr>
+      `;
+    }).join("");
+
+    const callout = [].concat(sec.callout || [])
+      .map(c => `<div class="callout ${c.type}">${c.html}</div>`)
+      .join("");
+
+    return `
+      <section class="section-card">
+        <div class="section-head">
+          <h2>${sec.title}</h2>
+          <span class="range">${sec.range}</span>
+        </div>
+        <div class="section-summary">${sec.summary}</div>
+        <table class="line-table"><tbody>${rows}</tbody></table>
+        ${callout}
+      </section>
+    `;
+  }).join("");
+
+  root.addEventListener("click", (e) => {
+    const row = e.target.closest(".line-row");
+    if (!row || row.classList.contains("blank-row")) return;
+    const wasSelected = row.classList.contains("selected");
+    root.querySelectorAll(".line-row.selected").forEach(r => r.classList.remove("selected"));
+    if (!wasSelected) row.classList.add("selected");
+  });
+}
+
+renderSections("tab-sol", SOL_SECTIONS);
+renderSections("tab-todo", TODO_SECTIONS);
+renderSections("tab-pit", PIT_SECTIONS);
+renderSections("tab-shape", SHAPE_SECTIONS);
+
+// Tabs
+document.querySelectorAll(".tab-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+  });
+});
+
+// Toggle Examples
+const toggleExBtn = document.getElementById("toggle-ex");
+toggleExBtn.addEventListener("click", () => {
+  const hidden = document.body.classList.toggle("hide-ex");
+  toggleExBtn.textContent = hidden ? "显示举例" : "隐藏举例";
+});
+
+
+// ---------- Day 2 互动实验 ----------
+function sigmoid(z) { return 1 / (1 + Math.exp(-z)); }
+function siluJs(z) { return z * sigmoid(z); }
+function fmt4(v) { return (Math.abs(v) < 5e-5 ? 0 : v).toFixed(4); }
+function fmtNum(v) { return Number.isInteger(v) ? v.toLocaleString("en-US") : String(+v.toFixed(4)); }
+function fmtSig(v) { return String(+v.toPrecision(5)); }
+
+// Lab A: RMSNorm
+const FP16_MAX = 65504;
+const rmsX1 = document.getElementById("rms-x1");
+const rmsX2 = document.getElementById("rms-x2");
+
+function updateRms() {
+  const x1 = parseInt(rmsX1.value, 10);
+  const x2 = parseInt(rmsX2.value, 10);
+  document.getElementById("rms-x1-val").textContent = `x₁ = ${x1}`;
+  document.getElementById("rms-x2-val").textContent = `x₂ = ${x2}`;
+  const s1 = x1 * x1, s2 = x2 * x2;
+  const ms = (s1 + s2) / 2;
+  const r = 1 / Math.sqrt(ms + 1e-6);
+  const y1 = x1 * r, y2 = x2 * r;
+  const yRms = Math.sqrt((y1 * y1 + y2 * y2) / 2);
+  document.getElementById("rms-calc").innerHTML = `
+    <span class="k">x</span><span class="v">[${x1}, ${x2}]</span>
+    <span class="k">x.pow(2)</span><span class="v">[${fmtNum(s1)}, ${fmtNum(s2)}]</span>
+    <span class="k">mean(x²)</span><span class="v">${fmtNum(ms)}</span>
+    <span class="k">RMS = √mean(x²)</span><span class="v">${fmt4(Math.sqrt(ms))}</span>
+    <span class="k">rsqrt(mean + eps)</span><span class="v">${fmtSig(r)}</span>
+    <span class="k">输出 = x × rsqrt</span><span class="v"><strong>[${fmt4(y1)}, ${fmt4(y2)}]</strong></span>
+    <span class="k">输出的 RMS</span><span class="v">${fmt4(yRms)}${ms === 0 ? "（全零输入：靠 eps 才没有除以 0）" : ""}</span>`;
+  const maxSq = Math.max(s1, s2);
+  const note = document.getElementById("rms-fp16");
+  if (maxSq > FP16_MAX) {
+    note.className = "lab-note warn";
+    note.innerHTML = `x² 里最大的是 ${fmtNum(maxSq)}，超过 fp16 的上限 65,504。输入如果是 fp16 又跳过 <code>.float()</code>，平方这一步就变成 inf，输出全 0。`;
+  } else {
+    note.className = "lab-note good";
+    note.innerHTML = `x² 里最大的是 ${fmtNum(maxSq)}，没超过 fp16 的上限 65,504，平方这一步不会溢出。`;
+  }
+}
+rmsX1.addEventListener("input", updateRms);
+rmsX2.addEventListener("input", updateRms);
+window.setRms = function(a, b) {
+  rmsX1.value = a;
+  rmsX2.value = b;
+  updateRms();
+};
+updateRms();
+
+// Lab B: gate
+const gateZ = document.getElementById("gate-z");
+const gateV = document.getElementById("gate-v");
+
+function updateGate() {
+  const z = parseFloat(gateZ.value);
+  const v = parseFloat(gateV.value);
+  document.getElementById("gate-z-val").textContent = `z = ${z.toFixed(1)}`;
+  document.getElementById("gate-v-val").textContent = `v = ${v.toFixed(1)}`;
+  const s = sigmoid(z);
+  const si = siluJs(z);
+  const pct = (s * 100).toFixed(1);
+  document.getElementById("gate-bars").innerHTML = `
+    <div class="bar-item">
+      <div class="char-box">σ(z)</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+      <div class="bar-pct">${pct}%</div>
+    </div>`;
+  document.getElementById("gate-calc").innerHTML = `
+    <span class="k">阀门开度 σ(z)</span><span class="v">${fmt4(s)}</span>
+    <span class="k">SiLU(z) = z × σ(z)</span><span class="v">${fmt4(si)}</span>
+    <span class="k">sigmoid 门（GLU）：v × σ(z)</span><span class="v">${fmt4(v * s)}</span>
+    <span class="k">SwiGLU：v × SiLU(z)</span><span class="v"><strong>${fmt4(v * si)}</strong></span>`;
+}
+gateZ.addEventListener("input", updateGate);
+gateV.addEventListener("input", updateGate);
+window.setGate = function(z, v) {
+  gateZ.value = z;
+  gateV.value = v;
+  updateGate();
+};
+updateGate();
+
+// Lab C: Michael Jordan channel
+const mjState = { x: [1, 1], mode: "swiglu" };
+const MJ_INPUTS = [
+  { name: "Michael Jordan", x: [1, 1] },
+  { name: "Michael Phelps", x: [1, 0] },
+  { name: "Jordan（约旦）", x: [0, 1] },
+  { name: "都不是", x: [0, 0] }
+];
+
+function mjCalc(x1, x2, mode) {
+  if (mode === "onepath") {
+    const g = 4 * x1 + 4 * x2;
+    return { gateText: `4x₁ + 4x₂ = ${g}`, sg: siluJs(g), upText: "（没有这一路）", h: siluJs(g) };
+  }
+  const g = 4 * x1;
+  const sg = siluJs(g);
+  const up = mode === "nogate" ? 1 : x2;
+  const upText = mode === "nogate" ? "常数 1" : `x₂ = ${x2}`;
+  return { gateText: `4x₁ = ${g}`, sg, upText, h: sg * up };
+}
+
+function fmtH(v) { return v === 0 ? "0" : fmt4(v); }
+
+function updateMj() {
+  const [x1, x2] = mjState.x;
+  document.getElementById("mj-x1").textContent = `名是 Michael：${x1 ? "是" : "否"}`;
+  document.getElementById("mj-x2").textContent = `姓是 Jordan：${x2 ? "是" : "否"}`;
+  document.getElementById("mj-x1").classList.toggle("on", x1 === 1);
+  document.getElementById("mj-x2").classList.toggle("on", x2 === 1);
+  document.querySelectorAll(".mj-mode").forEach(b => b.classList.toggle("on", b.dataset.mode === mjState.mode));
+  const r = mjCalc(x1, x2, mjState.mode);
+  document.getElementById("mj-calc").innerHTML = `
+    <span class="k">x</span><span class="v">[${x1}, ${x2}, 0]</span>
+    <span class="k">gate</span><span class="v">${r.gateText}</span>
+    <span class="k">门 silu(gate)</span><span class="v">${fmtH(r.sg)}</span>
+    <span class="k">内容 up</span><span class="v">${r.upText}</span>
+    <span class="k">h</span><span class="v"><strong>${fmtH(r.h)}</strong></span>
+    <span class="k">加回残差流以后</span><span class="v">[${x1}, ${x2}, ${fmtH(r.h)}]</span>`;
+  const rows = MJ_INPUTS.map(inp => {
+    const rr = mjCalc(inp.x[0], inp.x[1], mjState.mode);
+    const hit = inp.x[0] === x1 && inp.x[1] === x2 ? " class=\"hit\"" : "";
+    return `<tr${hit}><td>${inp.name}</td><td class="mono">[${inp.x[0]}, ${inp.x[1]}, 0]</td><td class="mono">${fmtH(rr.h)}</td></tr>`;
+  }).join("");
+  document.getElementById("mj-table").innerHTML =
+    `<tr><th>同一种写法下的四种输入</th><th>x</th><th>写进“篮球”维的 h</th></tr>${rows}`;
+}
+
+window.toggleMj = function(i) {
+  mjState.x[i] = 1 - mjState.x[i];
+  updateMj();
+};
+document.querySelectorAll(".mj-mode").forEach(btn => {
+  btn.addEventListener("click", () => {
+    mjState.mode = btn.dataset.mode;
+    updateMj();
+  });
+});
+updateMj();
+</script>
+</body>
+</html>
