@@ -12,12 +12,12 @@
 
 ## 一周安排
 
-Day 1 已完成，Day 2–7 是草案。
+Day 1、Day 2 已完成，Day 3–7 是草案。
 
 | 天 | 主题 | 手写 | 验收 |
 |---|---|---|---|
 | 1 | 全景：文字怎么变成下一个字 | 字符分词器、Embedding、LM Head、带温度的 softmax、生成循环 | 测试；训练成 Bigram |
-| 2 | 残差流与逐位置的 MLP | RMSNorm、SwiGLU、残差相加 | 前向和梯度与 `nn.RMSNorm` 一致 |
+| 2 | 残差流与逐位置的 MLP | 无偏置线性层、RMSNorm、SwiGLU、Pre-Norm 残差块 | 前向和梯度与 `nn.RMSNorm` 一致；叠 8 层，拆掉残差或 RMSNorm 看会发生什么 |
 | 3 | 因果自注意力（单头） | 缩放点积注意力、下三角 mask | 改动最后一个字，前面所有位置的输出不变 |
 | 4 | 多头、GQA、QK-Norm | 拆头与合头、KV 头共享、QK-Norm | 8 个 Q 头配 2 个 KV 头时形状正确；算清 KV 显存省了多少 |
 | 5 | 位置信息：RoPE | 频率表、旋转 | 内积只取决于相对位置 m − n |
@@ -32,9 +32,10 @@ Day 1 已完成，Day 2–7 是草案。
 | 天 | 模型 | val loss |
 |---|---|---|
 | — | 均匀瞎猜（ln 65） | 4.174 |
+| — | Bigram 天花板：直接数数，只看当前字符时的最好成绩 | 2.48 |
 | 1 | Bigram，共享权重 | 3.06 |
 | 1 | Bigram，不共享权重 | 2.49 |
-| 2 | + RMSNorm + SwiGLU | |
+| 2 | + RMSNorm + SwiGLU（共享权重） | 2.49 |
 | 3 | + 因果注意力 | |
 | 5 | + RoPE | |
 | 6 | 多层完整模型 | |
@@ -44,13 +45,13 @@ Day 1 已完成，Day 2–7 是草案。
 ```bash
 cd ~/src/mini-transformer
 source .venv/bin/activate        # 已装好 torch、pytest、numpy、jupyterlab
-jupyter lab day1_codelab.ipynb   # codelab 方式
+jupyter lab day2_codelab.ipynb   # codelab 方式
 # 或者用 .py 文件：
-pytest -v test_day1.py
-python train_day1.py
+pytest -v test_day2.py
+python train_day2.py
 ```
 
-在 Colab 里用：打开 colab.research.google.com，选"文件 → 上传笔记本"，上传 `day1_codelab.ipynb`。语料会自动下载，不需要 GPU。
+在 Colab 里用：打开 colab.research.google.com，选"文件 → 上传笔记本"，上传当天的 `dayN_codelab.ipynb`。语料会自动下载，不需要 GPU。
 
 在新机器上从头搭环境：
 
