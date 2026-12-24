@@ -148,7 +148,7 @@ footer{margin-top:64px;padding-top:16px;border-top:1px solid var(--border);color
   nav.toc,.copy{display:none}
   body{background:#fff}
   details{border:0;padding:0} details>summary{display:none} details>*{display:block}
-  h2{break-after:avoid} pre,table,.pipe,.todo,.stream,.ladder,.fig{break-inside:avoid}
+  h2{break-after:avoid} pre,table,.pipe,.todo,.stream,.ladder,.fig,.lens{break-inside:avoid}
 }
 
 /* ---- Day 2 additions ---- */
@@ -193,6 +193,25 @@ svg .curve{stroke:var(--accent);stroke-width:2.5;fill:none}
 svg .relu{stroke:var(--faint);stroke-width:1.5;stroke-dasharray:5 4;fill:none}
 svg .axis{stroke:var(--border);stroke-width:1}
 svg .pt{fill:var(--accent)}
+svg .fut{fill:none;stroke:var(--faint);stroke-width:1.5;stroke-dasharray:5 4}
+svg .hlbox{fill:var(--accent-soft);stroke:var(--accent);stroke-width:2.5}
+svg .stream{stroke:var(--accent);stroke-width:6;stroke-linecap:round}
+svg .frame{fill:none;stroke:var(--muted);stroke-width:1.2;stroke-dasharray:6 5}
+svg .plus{fill:var(--panel);stroke:var(--accent);stroke-width:2}
+svg .tc{fill:var(--fg);font:13px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+svg .tcb{fill:var(--fg);font:600 14px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+svg .tcm{fill:var(--muted);font:12px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+svg .tcf{fill:var(--faint);font:13px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+svg .today{fill:var(--accent);font:600 12px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+svg .att{stroke:var(--c4);stroke-width:2;fill:none}
+svg .ahc{fill:var(--accent)} svg .aho{fill:var(--c4)}
+svg .vec{stroke:var(--accent);stroke-width:2.5;fill:none}
+.lens{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:12px 0 4px}
+.lcard{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:10px 14px}
+.lh{font-weight:650}
+.lsub{font-size:13px;color:var(--muted);margin-top:8px}
+.bar.before{background:var(--faint)}
+@media (max-width:640px){.lens{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -201,11 +220,12 @@ svg .pt{fill:var(--accent)}
   <div class="t">目录</div>
   <a href="#prep">准备</a>
   <a href="#board">一、白板</a>
-  <a class="sub" href="#residual">1.1 残差流</a>
-  <a class="sub" href="#rmsnorm">1.2 RMSNorm</a>
-  <a class="sub" href="#swiglu">1.3 SwiGLU</a>
-  <a class="sub" href="#placement">1.4 归一化放在哪儿</a>
-  <a class="sub" href="#quiz">1.5 快问快答</a>
+  <a class="sub" href="#overview">1.1 全景</a>
+  <a class="sub" href="#residual">1.2 残差流</a>
+  <a class="sub" href="#rmsnorm">1.3 RMSNorm</a>
+  <a class="sub" href="#swiglu">1.4 SwiGLU</a>
+  <a class="sub" href="#placement">1.5 归一化放在哪儿</a>
+  <a class="sub" href="#quiz">1.6 快问快答</a>
   <a href="#code">二、写代码</a>
   <a href="#test">三、验收</a>
   <a href="#train">四、训练与深度实验</a>
@@ -235,6 +255,7 @@ svg .pt{fill:var(--accent)}
 <div class="goal">
   <div style="font-weight:650;margin-bottom:4px">今天结束时</div>
   <ul>
+    <li>说清楚一个 Transformer block 里四样东西各管什么：注意力在位置之间搬运信息，MLP 在每个位置内部加工，RMSNorm 把输入调到统一大小，残差把结果加回主干道。今天写后三样。</li>
     <li>能在白板上画出残差流：每个 block 读它、算一个增量、再加回去，也就是 <span class="math">x ← x + F(<span class="up">Norm</span>(x))</span>。</li>
     <li>亲手写出 4 个部件：不带偏置的线性层、RMSNorm、SwiGLU、Pre-Norm 残差块。前向和梯度都与 PyTorch 自带的实现一致。</li>
     <li>训练后看到两件事：共享权重的模型从 Day 1 的 3.06 降到 <strong>2.49</strong>，Day 1 留下的问题解决了；但不管共享不共享，都突破不了 Bigram 的天花板 <strong>2.48</strong>。</li>
@@ -269,9 +290,84 @@ source .venv/bin/activate</code></pre>
 <!-- ============================================================ -->
 <h2 id="board">一、白板 <span class="time">10 分钟</span></h2>
 
-<h3 id="residual">1.1 残差流 <span class="time">3 分钟</span></h3>
+<h3 id="overview">1.1 全景：今天的零件装在哪儿 <span class="time">2 分钟</span></h3>
 
-<p>把 Day 1 那张图中间的 blocks 展开：</p>
+<p>先看一个完整的现代 Transformer。Llama、OLMo 2 都是这个结构，区别只在层数和宽度：</p>
+
+<figure class="fig"><svg viewBox="0 0 690 600" role="img" aria-label="现代 Transformer 的结构：Embedding，N 个 block（每个 block 是 RMSNorm 加注意力、RMSNorm 加 SwiGLU，各自加回残差流），最后 RMSNorm 和 LM Head">
+<defs><marker id="ahA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<text class="tx" x="150" y="20" text-anchor="middle">idx [B, T]</text>
+<path class="ln" d="M150,26 V42" marker-end="url(#ahA)"/>
+<rect class="bx" x="85" y="44" width="130" height="34" rx="6"/><text class="tx" x="150" y="66" text-anchor="middle">Embedding</text>
+<text class="tcm" x="614" y="66">Day 1</text>
+<line class="stream" x1="150" y1="82" x2="150" y2="428"/>
+<text class="tcm" x="162" y="106">残差流 x  [B, T, D]</text>
+<rect class="frame" x="40" y="120" width="560" height="258" rx="12"/>
+
+<path class="ln" d="M150,152 H198" marker-end="url(#ahA)"/>
+<rect class="bxa" x="200" y="135" width="100" height="34" rx="6"/><text class="tx" x="250" y="157" text-anchor="middle">RMSNorm</text>
+<path class="ln" d="M300,152 H328" marker-end="url(#ahA)"/>
+<rect class="fut" x="330" y="135" width="150" height="34" rx="6"/><text class="tcf" x="405" y="157" text-anchor="middle">因果自注意力</text>
+<text class="tcm" x="250" y="188" text-anchor="middle">调到统一大小</text>
+<text class="tcm" x="405" y="188" text-anchor="middle">位置之间搬运信息</text>
+<path class="ln" d="M480,152 H505 V214 H166" marker-end="url(#ahA)"/>
+<circle class="plus" cx="150" cy="214" r="13"/><text class="today" x="150" y="219" text-anchor="middle" style="font-size:17px">+</text>
+<text class="tcm" x="614" y="157">Day 3–5</text>
+
+<path class="ln" d="M150,262 H198" marker-end="url(#ahA)"/>
+<rect class="bxa" x="200" y="245" width="100" height="34" rx="6"/><text class="tx" x="250" y="267" text-anchor="middle">RMSNorm</text>
+<path class="ln" d="M300,262 H328" marker-end="url(#ahA)"/>
+<rect class="hlbox" x="330" y="245" width="150" height="34" rx="6"/><text class="tcb" x="405" y="267" text-anchor="middle">SwiGLU（MLP）</text>
+<text class="tcm" x="250" y="298" text-anchor="middle">调到统一大小</text>
+<text class="tcm" x="405" y="298" text-anchor="middle">每个位置内部加工</text>
+<path class="ln" d="M480,262 H505 V324 H166" marker-end="url(#ahA)"/>
+<circle class="plus" cx="150" cy="324" r="13"/><text class="today" x="150" y="329" text-anchor="middle" style="font-size:17px">+</text>
+<text class="today" x="614" y="267">今天</text>
+<text class="tcm" x="168" y="366">以上是 1 个 block，叠 N 层（OLMo 2 7B：N = 32）</text>
+<rect class="bxa" x="70" y="432" width="160" height="34" rx="6"/><text class="tc" x="150" y="454" text-anchor="middle">RMSNorm（norm_f）</text>
+<text class="today" x="614" y="454">今天</text>
+<path class="ln" d="M150,466 V484" marker-end="url(#ahA)"/>
+<rect class="bx" x="85" y="486" width="130" height="34" rx="6"/><text class="tx" x="150" y="508" text-anchor="middle">LM Head</text>
+<text class="tcm" x="614" y="508">Day 1</text>
+<path class="ln" d="M150,520 V538" marker-end="url(#ahA)"/>
+<text class="tx" x="150" y="556" text-anchor="middle">logits [B, T, V]</text>
+<rect class="bxa" x="40" y="578" width="18" height="12" rx="3"/><text class="tcm" x="64" y="589">今天写的</text>
+<rect class="bx" x="140" y="578" width="18" height="12" rx="3"/><text class="tcm" x="164" y="589">Day 1 写好的</text>
+<rect class="fut" x="262" y="578" width="18" height="12" rx="3"/><text class="tcm" x="286" y="589">之后几天</text>
+<circle class="plus" cx="376" cy="584" r="7"/><text class="tcm" x="390" y="589">残差相加：把子层的结果加回残差流（今天）</text>
+</svg></figure>
+
+<table>
+  <tr><th>零件</th><th>在网络里干什么</th><th>打个比方</th><th>去掉会怎样</th></tr>
+  <tr><td><strong>残差流</strong></td><td>贯穿所有层的主干道，形状一直是 <code>[B, T, D]</code>。每个子层的结果都加到它上面</td><td>所有人共用的一块黑板</td><td>层数一多就训不动（今天的实验：8 层卡在 3.3）</td></tr>
+  <tr><td><strong>RMSNorm</strong></td><td>每个子层动手之前，先把读到的向量调到统一的大小（RMS = 1）</td><td>调音量：不管原来多大声，先调到标准音量再处理</td><td>数值失控（今天的实验：10 次训练炸了 4 次）</td></tr>
+  <tr><td><strong>注意力</strong>（Day 3）</td><td>让每个位置去看前面的位置，把需要的信息搬过来</td><td>开会，互相交流</td><td>每个位置只看得到自己，模型就是 Bigram</td></tr>
+  <tr><td><strong>SwiGLU（MLP）</strong></td><td>每个位置各自加工手上的信息，算出要写回黑板的内容</td><td>散会以后各自消化、查资料</td><td>少了大约 2/3 的参数，也少了存放知识的地方</td></tr>
+</table>
+
+<div class="note">
+  <div class="h">一个 block = 先开会，再各自消化</div>
+  注意力让位置之间交流，MLP 让每个位置消化交流来的东西。两个子层动手之前都先用 RMSNorm 调音量，算完都把结果加回残差流。
+</div>
+
+<p><strong>今天只写后半个 block。</strong>没有注意力，每个位置只看得到自己：</p>
+
+<figure class="fig"><svg viewBox="0 0 700 270" role="img" aria-label="左：今天只有 MLP，每个位置只看得到自己；右：Day 3 起先注意力再 MLP，后面的位置能看到前面">
+<defs><marker id="ahP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker><marker id="ahO" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="aho" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<text class="tcb" x="165" y="22" text-anchor="middle">今天：只有 MLP</text><text class="tc" x="70" y="58" text-anchor="middle">只看到 c</text><path class="ln" d="M70,108 V70" marker-end="url(#ahP)"/><rect class="bxa" x="35" y="110" width="70" height="32" rx="6"/><text class="tx" x="70" y="131" text-anchor="middle">MLP</text><path class="ln" d="M70,200 V146" marker-end="url(#ahP)"/><rect class="bx" x="50" y="200" width="40" height="30" rx="6"/><text class="tx" x="70" y="220" text-anchor="middle">c</text><text class="tc" x="165" y="58" text-anchor="middle">只看到 a</text><path class="ln" d="M165,108 V70" marker-end="url(#ahP)"/><rect class="bxa" x="130" y="110" width="70" height="32" rx="6"/><text class="tx" x="165" y="131" text-anchor="middle">MLP</text><path class="ln" d="M165,200 V146" marker-end="url(#ahP)"/><rect class="bx" x="145" y="200" width="40" height="30" rx="6"/><text class="tx" x="165" y="220" text-anchor="middle">a</text><text class="tc" x="260" y="58" text-anchor="middle">只看到 t</text><path class="ln" d="M260,108 V70" marker-end="url(#ahP)"/><rect class="bxa" x="225" y="110" width="70" height="32" rx="6"/><text class="tx" x="260" y="131" text-anchor="middle">MLP</text><path class="ln" d="M260,200 V146" marker-end="url(#ahP)"/><rect class="bx" x="240" y="200" width="40" height="30" rx="6"/><text class="tx" x="260" y="220" text-anchor="middle">t</text><text class="tcm" x="165" y="258" text-anchor="middle">每一列各算各的，列与列之间没有连线</text>
+<line class="axis" x1="350" y1="10" x2="350" y2="262"/>
+<text class="tcb" x="535" y="22" text-anchor="middle">Day 3 起：先注意力，再 MLP</text><text class="tc" x="440" y="58" text-anchor="middle">看到 c</text><path class="ln" d="M440,108 V70" marker-end="url(#ahP)"/><rect class="bxa" x="405" y="110" width="70" height="32" rx="6"/><text class="tx" x="440" y="131" text-anchor="middle">MLP</text><path class="ln" d="M440,200 V146" marker-end="url(#ahP)"/><rect class="bx" x="420" y="200" width="40" height="30" rx="6"/><text class="tx" x="440" y="220" text-anchor="middle">c</text><text class="tc" x="535" y="58" text-anchor="middle">看到 c a</text><path class="ln" d="M535,108 V70" marker-end="url(#ahP)"/><rect class="bxa" x="500" y="110" width="70" height="32" rx="6"/><text class="tx" x="535" y="131" text-anchor="middle">MLP</text><path class="ln" d="M535,200 V146" marker-end="url(#ahP)"/><rect class="bx" x="515" y="200" width="40" height="30" rx="6"/><text class="tx" x="535" y="220" text-anchor="middle">a</text><path class="att" d="M446,200 L525,148" marker-end="url(#ahO)"/><text class="tc" x="630" y="58" text-anchor="middle">看到 c a t</text><path class="ln" d="M630,108 V70" marker-end="url(#ahP)"/><rect class="bxa" x="595" y="110" width="70" height="32" rx="6"/><text class="tx" x="630" y="131" text-anchor="middle">MLP</text><path class="ln" d="M630,200 V146" marker-end="url(#ahP)"/><rect class="bx" x="610" y="200" width="40" height="30" rx="6"/><text class="tx" x="630" y="220" text-anchor="middle">t</text><path class="att" d="M456,200 L606,148" marker-end="url(#ahO)"/><path class="att" d="M541,200 L620,148" marker-end="url(#ahO)"/><text class="tcm" x="535" y="258" text-anchor="middle">橙色斜线 = 注意力：后面的位置从前面搬信息</text>
+</svg></figure>
+
+<p><strong>那今天的 MLP 能干什么？</strong>它把"当前是什么字"翻译成"下一个字可能是什么"。训练完会看到（<a href="#lens">第四部分</a>）：</p>
+<ul>
+  <li>在 'q' 这个位置，加 MLP 的增量之前，LM Head 从残差流里读出的是 'q' 自己（58%）。黑板上只写着"我是 q"。</li>
+  <li>加上增量以后，读出的是 'u'（99%）。MLP 把"我是 q"改写成了"下一个是 u"。</li>
+</ul>
+
+<h3 id="residual">1.2 残差流 <span class="time">2 分钟</span></h3>
+
+<p>把今天的模型画出来。block 里只有 MLP 子层，Day 3 起每个 block 前面再加一个注意力子层：</p>
 
 <div class="stream">
   <div class="srow">
@@ -318,7 +414,7 @@ source .venv/bin/activate</code></pre>
   </ul>
 </div>
 
-<h3 id="rmsnorm">1.2 RMSNorm <span class="time">3 分钟</span></h3>
+<h3 id="rmsnorm">1.3 RMSNorm <span class="time">2 分钟</span></h3>
 
 <div class="eq">
   <span class="math"><span class="up">RMSNorm</span>(x)</span> <span>=</span>
@@ -340,6 +436,19 @@ source .venv/bin/activate</code></pre>
   <li><code>x = [1, 7]</code>：平方的平均 = (1 + 49) / 2 = 25，RMS = 5，结果 <strong><code>[0.2, 1.4]</code></strong>。</li>
   <li><code>x = [10, 70]</code>：平方的平均 = 2500，RMS = 50，结果还是 <strong><code>[0.2, 1.4]</code></strong>。只保留方向和各维之间的比例，丢掉整体大小。</li>
 </ol>
+
+<figure class="fig"><svg viewBox="0 0 580 225" role="img" aria-label="RMSNorm 把长短不一的向量缩放到同样的长度，方向不变">
+<defs><marker id="ahV" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path class="ahc" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<line class="axis" x1="40" y1="185" x2="230" y2="185"/><line class="axis" x1="40" y1="185" x2="40" y2="15"/><line class="vec" x1="40" y1="185" x2="70.9" y2="176.7" marker-end="url(#ahV)"/><line class="vec" x1="40" y1="185" x2="110.7" y2="114.3" marker-end="url(#ahV)"/><line class="vec" x1="40" y1="185" x2="91.9" y2="25.2" marker-end="url(#ahV)"/>
+<text class="tc" x="125" y="214" text-anchor="middle">读到的向量：大小不一</text>
+<path class="ln" d="M240,110 H310" marker-end="url(#ahA2)"/><text class="tx" x="275" y="100" text-anchor="middle">RMSNorm</text>
+<path class="fut" d="M460,185 A105,105 0 0 0 355,80"/>
+<line class="axis" x1="355" y1="185" x2="545" y2="185"/><line class="axis" x1="355" y1="185" x2="355" y2="15"/><line class="vec" x1="355" y1="185" x2="456.4" y2="157.8" marker-end="url(#ahV)"/><line class="vec" x1="355" y1="185" x2="429.2" y2="110.8" marker-end="url(#ahV)"/><line class="vec" x1="355" y1="185" x2="387.4" y2="85.1" marker-end="url(#ahV)"/>
+<text class="tc" x="450" y="214" text-anchor="middle">之后：方向不变，长度统一（RMS = 1）</text>
+<defs><marker id="ahA2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+</svg></figure>
+
+<p><strong>在网络里的作用：</strong>每个子层动手之前都先过一次 RMSNorm。残差流一层层往上加，越往后可能越大，但每个子层看到的输入大小始终一样。再乘上 <span class="math">g</span>，每一维按自己学到的倍数放大或缩小。</p>
 
 <div class="point">
   <div class="h">为什么 MLP 前面非要有它？</div>
@@ -370,7 +479,7 @@ source .venv/bin/activate</code></pre>
   Day 1 讲过，fp16 能表示的最大数是 65,504。向量里只要有一个数是 300，它的平方 90,000 就已经溢出。所以先转成 float32 算完，再转回原来的类型。Llama 和 OLMo 2 的代码都是这么写的。
 </div>
 
-<h3 id="swiglu">1.3 SwiGLU <span class="time">3 分钟</span></h3>
+<h3 id="swiglu">1.4 SwiGLU <span class="time">3 分钟</span></h3>
 
 <figure class="fig"><svg viewBox="0 0 680 170" role="img" aria-label="SwiGLU 结构图：x 分两路，gate_proj 后接 SiLU，与 up_proj 的结果逐元素相乘，再经 down_proj 回到 D 维">
 <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -447,7 +556,7 @@ source .venv/bin/activate</code></pre>
   同一个 MLP 对每个位置各算一遍，位置之间不交流。所以今天的模型里，第 t 位仍然只看得到第 t 个字符。
 </div>
 
-<h3 id="placement">1.4 归一化放在哪儿 <span class="time">1 分钟，Day 6 再细比</span></h3>
+<h3 id="placement">1.5 归一化放在哪儿 <span class="time">1 分钟，Day 6 再细比</span></h3>
 
 <table>
   <tr><th>放法</th><th>一层怎么算</th><th>谁在用</th></tr>
@@ -461,9 +570,10 @@ source .venv/bin/activate</code></pre>
   <li><strong>OLMo 2：</strong>把归一化挪到增量上，先把 F 的输出归一化，再加回去。残差流仍然是直通的，每层加进去的量也被控制住了。OLMo 2 的论文说这让训练更稳定。</li>
 </ul>
 
-<h3 id="quiz">1.5 快问快答 <span class="time">开始写代码前 1 分钟</span></h3>
+<h3 id="quiz">1.6 快问快答 <span class="time">开始写代码前 1 分钟</span></h3>
 
 <ol class="quiz">
+  <li>一个 block 里，注意力和 MLP 怎么分工？RMSNorm 和残差又各管什么？</li>
   <li>今天共享权重的模型，参数是 Day 1 的 9 倍，为什么 loss 还是降不到 2.48 以下？</li>
   <li>RMSNorm([10, 70]) 和 RMSNorm([1, 7]) 是什么关系？</li>
   <li><span class="math">x<sub>l+1</sub> = x<sub>l</sub> + F(x<sub>l</sub>)</span> 对 <span class="math">x<sub>l</sub></span> 求导是什么？去掉 "<span class="math">x<sub>l</sub> +</span>" 之后呢？</li>
@@ -473,6 +583,7 @@ source .venv/bin/activate</code></pre>
 <details>
   <summary>答案</summary>
   <ol>
+    <li>注意力在位置之间搬运信息，MLP 在每个位置内部加工。RMSNorm 在两个子层动手之前把输入调到统一大小，残差把它们算出的增量加回主干道。</li>
     <li>MLP 是逐位置的，第 t 位只看得到第 t 个字符，所以模型仍然是 Bigram。2.48 是直接数"a 后面接 b"出现的次数算出来的，是只看当前字符时最好的预测。参数再多也越不过它。</li>
     <li>一样（忽略 ε）。RMSNorm 只保留方向和比例，整体放大多少倍都会被除掉。</li>
     <li>有残差时是 <span class="math">I + ∂F/∂x<sub>l</sub></span>。去掉之后只剩 <span class="math">∂F/∂x<sub>l</sub></span>，8 层就是 8 个矩阵连乘，很容易整体变得极小或极大。</li>
@@ -610,7 +721,14 @@ return x + self.mlp(x)</code></pre>
 
 'h' 后面最可能跟什么：
    Day1 共享：'t':0.15  'h':0.14  ' ':0.13  'e':0.08  'a':0.07
-   Day2 共享：'e':0.34  'a':0.17  'i':0.15  'o':0.10  ' ':0.10</code></pre>
+   Day2 共享：'e':0.34  'a':0.17  'i':0.15  'o':0.10  ' ':0.10
+
+这个 block 做了什么（Day2 共享）：MLP 的增量加上去之前和之后，LM Head 分别读出什么
+   'q'  加之前：'q':0.58  '&amp;':0.24  '$':0.08  'j':0.02  'X':0.02
+        加之后：'u':0.99  'o':0.00  'r':0.00  'y':0.00  'e':0.00
+   'h'  加之前：'h':1.00  'w':0.00  'H':0.00  'q':0.00  'B':0.00
+        加之后：'e':0.34  'a':0.17  'i':0.15  'o':0.10  ' ':0.10</code></pre>
+
 
 <div class="ladder">
   <div class="lrow"><span>Day 1 共享</span><div class="lbar bad" style="width:94.6%"></div><span class="p">3.062</span></div>
@@ -623,7 +741,48 @@ return x + self.mlp(x)</code></pre>
 <ul>
   <li><strong>共享权重的模型从 3.06 降到 2.49。</strong>Day 1 说过，共享权重的毛病是打分左右对称，"h 后面接 h" 的得分天然偏大。现在中间多了一个 block，最后一位的向量 <span class="math">h<sub>t</sub></span> 不再等于输入向量 <span class="math">e<sub>x<sub>t</sub></sub></span>，对称被打破，'h' 后面终于是 'e' 了。</li>
   <li><strong>不共享的模型没有变好</strong>：2.491，和 Day 1 一模一样，两个都贴着天花板 2.48。</li>
+  <li><strong>block 做了什么：</strong>下面的图把同一个位置的残差流读了两次。
+    <ul>
+      <li>加之前，残差流里只有 Embedding 写的初稿。共享权重时，初稿和自己的点积最大，所以读出来是"我自己"：'q' 读出 'q'，'h' 读出 'h'。</li>
+      <li>MLP 读了初稿，算出一个增量加上去，把"我是 q"改成了"下一个是 u"（99%）。这就是 MLP 在今天这个模型里的全部工作：每个位置各自把"当前是什么字"翻译成"下一个字可能是什么"。</li>
+      <li>这种在中间直接用 LM Head 读残差流的方法叫 logit lens。Day 7 读取残差流时还会用到。</li>
+    </ul>
+  </li>
 </ul>
+
+<div class="lens" id="lens">
+  <div class="lcard">
+    <div class="lh">'q' 这个位置</div>
+    <div class="lsub">加增量之前：黑板上只有"我是 q"</div>
+    <div class="bars">
+      <span>q</span><div class="bar before" style="width:58%"></div><span class="p">58%</span>
+      <span>&amp;</span><div class="bar before" style="width:24%"></div><span class="p">24%</span>
+      <span>$</span><div class="bar before" style="width:8%"></div><span class="p">8%</span>
+    </div>
+    <div class="lsub">加增量之后：MLP 改写成"下一个是 u"</div>
+    <div class="bars">
+      <span><b>u</b></span><div class="bar" style="width:99%"></div><span class="p"><b>99%</b></span>
+      <span>o</span><div class="bar" style="width:0.5%"></div><span class="p">0%</span>
+      <span>r</span><div class="bar" style="width:0.5%"></div><span class="p">0%</span>
+    </div>
+  </div>
+  <div class="lcard">
+    <div class="lh">'h' 这个位置</div>
+    <div class="lsub">加增量之前：黑板上只有"我是 h"</div>
+    <div class="bars">
+      <span>h</span><div class="bar before" style="width:100%"></div><span class="p">100%</span>
+      <span>w</span><div class="bar before" style="width:0.5%"></div><span class="p">0%</span>
+      <span>H</span><div class="bar before" style="width:0.5%"></div><span class="p">0%</span>
+    </div>
+    <div class="lsub">加增量之后：下一个多半是元音</div>
+    <div class="bars">
+      <span><b>e</b></span><div class="bar" style="width:34%"></div><span class="p"><b>34%</b></span>
+      <span>a</span><div class="bar" style="width:17%"></div><span class="p">17%</span>
+      <span>i</span><div class="bar" style="width:15%"></div><span class="p">15%</span>
+    </div>
+  </div>
+</div>
+<p class="cap">同一个位置的残差流读两次：一次在 MLP 加增量之前，一次在之后。都用 norm_f 和 LM Head 来读，只列前 3 名。</p>
 
 <h3>3. 深度实验：叠 8 层，拆掉零件</h3>
 
