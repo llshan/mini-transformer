@@ -487,7 +487,7 @@ source .venv/bin/activate</code></pre>
 
 <div class="point">
   <div class="h">先说清楚 SwiGLU 和 MLP 的关系</div>
-  <p>MLP 是 block 里那个子层的名字（也叫 FFN，前馈网络），套路是"线性层 → 非线性 → 线性层"。SwiGLU 是这个子层现在最常用的一种写法：</p>
+  <p>MLP（Multi-Layer Perceptron，多层感知机）是 block 里那个子层的名字，也叫 FFN（Feed-Forward Network，前馈网络：信号只往前走，没有回路），套路是"线性层 → 非线性 → 线性层"。SwiGLU 是这个子层现在最常用的一种写法：</p>
   <table>
     <tr><th>年代</th><th>模型</th><th>MLP 子层怎么写</th><th class="num">矩阵数</th><th class="num">中间宽度 H</th></tr>
     <tr><td>2017</td><td>原版 Transformer</td><td><span class="math">W<sub>2</sub> · <span class="up">ReLU</span>(W<sub>1</sub>x)</span></td><td class="num">2</td><td class="num">4D</td></tr>

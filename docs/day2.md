@@ -172,7 +172,7 @@ $$\text{RMSNorm}(x) = \frac{x}{\sqrt{\text{mean}(x^2) + \varepsilon}} \odot g$$
 
 ### 1.4 SwiGLU（4 分钟）
 
-**先说清楚 SwiGLU 和 MLP 的关系。** MLP 是 block 里那个子层的名字（也叫 FFN，前馈网络），套路是"线性层 → 非线性 → 线性层"。SwiGLU 是这个子层现在最常用的一种写法：
+**先说清楚 SwiGLU 和 MLP 的关系。** MLP（Multi-Layer Perceptron，多层感知机）是 block 里那个子层的名字，也叫 FFN（Feed-Forward Network，前馈网络：信号只往前走，没有回路），套路是"线性层 → 非线性 → 线性层"。SwiGLU 是这个子层现在最常用的一种写法：
 
 | 年代 | 模型 | MLP 子层怎么写 | 矩阵数 | 中间宽度 H |
 |---|---|---|---|---|
