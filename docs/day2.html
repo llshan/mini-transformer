@@ -206,6 +206,9 @@ svg .today{fill:var(--accent);font:600 12px -apple-system,BlinkMacSystemFont,"Pi
 svg .att{stroke:var(--c4);stroke-width:2;fill:none}
 svg .ahc{fill:var(--accent)} svg .aho{fill:var(--c4)}
 svg .vec{stroke:var(--accent);stroke-width:2.5;fill:none}
+h4{font-size:17px;margin:28px 0 8px}
+.ibar{display:inline-block;height:12px;border-radius:3px;background:var(--accent);vertical-align:middle;margin-right:8px}
+nav.toc a.sub2{padding-left:36px;font-size:12px}
 .lens{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:12px 0 4px}
 .lcard{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:10px 14px}
 .lh{font-weight:650}
@@ -224,6 +227,7 @@ svg .vec{stroke:var(--accent);stroke-width:2.5;fill:none}
   <a class="sub" href="#residual">1.2 残差流</a>
   <a class="sub" href="#rmsnorm">1.3 RMSNorm</a>
   <a class="sub" href="#swiglu">1.4 SwiGLU</a>
+  <a class="sub sub2" href="#gating">什么是门控</a>
   <a class="sub" href="#placement">1.5 归一化放在哪儿</a>
   <a class="sub" href="#quiz">1.6 快问快答</a>
   <a href="#code">二、写代码</a>
@@ -479,8 +483,20 @@ source .venv/bin/activate</code></pre>
   Day 1 讲过，fp16 能表示的最大数是 65,504。向量里只要有一个数是 300，它的平方 90,000 就已经溢出。所以先转成 float32 算完，再转回原来的类型。Llama 和 OLMo 2 的代码都是这么写的。
 </div>
 
-<h3 id="swiglu">1.4 SwiGLU <span class="time">3 分钟</span></h3>
+<h3 id="swiglu">1.4 SwiGLU <span class="time">4 分钟</span></h3>
 
+<div class="point">
+  <div class="h">先说清楚 SwiGLU 和 MLP 的关系</div>
+  <p>MLP 是 block 里那个子层的名字（也叫 FFN，前馈网络），套路是"线性层 → 非线性 → 线性层"。SwiGLU 是这个子层现在最常用的一种写法：</p>
+  <table>
+    <tr><th>年代</th><th>模型</th><th>MLP 子层怎么写</th><th class="num">矩阵数</th><th class="num">中间宽度 H</th></tr>
+    <tr><td>2017</td><td>原版 Transformer</td><td><span class="math">W<sub>2</sub> · <span class="up">ReLU</span>(W<sub>1</sub>x)</span></td><td class="num">2</td><td class="num">4D</td></tr>
+    <tr><td>2018–19</td><td>BERT、GPT-2</td><td><span class="math">W<sub>2</sub> · <span class="up">GELU</span>(W<sub>1</sub>x)</span></td><td class="num">2</td><td class="num">4D</td></tr>
+    <tr class="hl"><td>2022 起</td><td>PaLM、Llama、OLMo 2</td><td><span class="math"><span class="up">down</span>( <span class="up">SiLU</span>(<span class="up">gate</span>(x)) ⊙ <span class="up">up</span>(x) )</span></td><td class="num">3</td><td class="num">8D/3</td></tr>
+  </table>
+</div>
+
+<p>SwiGLU 的结构：</p>
 <figure class="fig"><svg viewBox="0 0 680 170" role="img" aria-label="SwiGLU 结构图：x 分两路，gate_proj 后接 SiLU，与 up_proj 的结果逐元素相乘，再经 down_proj 回到 D 维">
 <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bx" x="10" y="62" width="80" height="40" rx="6"/><text class="tx" x="50" y="87" text-anchor="middle">x</text>
@@ -522,14 +538,86 @@ source .venv/bin/activate</code></pre>
 </svg></figure>
 </div>
 
+<h4 id="gating">什么是门控</h4>
+
+<p><strong>像水龙头上的阀门。</strong>一路信号是"内容"（水），另一路信号是"门"（阀门），决定放多少内容过去：</p>
+<div class="eq"><span class="math"><span class="up">输出</span> = <span class="up">内容</span> ⊙ <span class="up">门</span></span></div>
+
+<p>最常见的门是 sigmoid，它把任何数压到 0 到 1 之间。内容 v = 3 时：</p>
+<table>
+  <tr><th class="num">门的输入 z</th><th class="num">σ(z)</th><th>阀门</th><th>输出 3 × σ(z)</th></tr>
+  <tr><td class="num">−5</td><td class="num">0.01</td><td>几乎关上</td><td><span class="ibar" style="width:1px"></span>0.02</td></tr>
+  <tr><td class="num">0</td><td class="num">0.50</td><td>半开</td><td><span class="ibar" style="width:60px"></span>1.50</td></tr>
+  <tr><td class="num">5</td><td class="num">0.99</td><td>几乎全开</td><td><span class="ibar" style="width:119px"></span>2.98</td></tr>
+</table>
+<p>关键在于：<strong>阀门开多大，是由输入本身算出来的。</strong>同一个通道，遇到这个输入就放行，遇到那个输入就挡住。</p>
+
 <div class="point">
-  <div class="h">门控（GLU 的 G）</div>
-  <p>gate 那一路决定"开多大"，up 那一路提供"内容"，两者逐元素相乘。</p>
-  <ol class="steps">
-    <li>gate = <code>[2, −2]</code>，up = <code>[3, 3]</code>。</li>
-    <li>SiLU(gate) = <code>[1.76, −0.24]</code>。</li>
-    <li>乘上 up，得到 <code>[5.28, −0.72]</code>：第一个通道几乎全开，第二个几乎关上。</li>
-  </ol>
+  <div class="h">激活函数其实也是一种门，只不过是"自己给自己开门"</div>
+  <table>
+    <tr><th>写法</th><th>公式</th><th>谁决定开多大</th><th>谁是内容</th></tr>
+    <tr><td>ReLU</td><td><span class="math">z × [z &gt; 0]</span></td><td>z 自己（只有开、关两档）</td><td>z</td></tr>
+    <tr><td>SiLU</td><td><span class="math">z × σ(z)</span></td><td>z 自己（可以半开）</td><td>z</td></tr>
+    <tr><td>GLU（2017）</td><td><span class="math"><span class="up">up</span>(x) ⊙ σ(<span class="up">gate</span>(x))</span></td><td>另一路投影 gate</td><td>另一路投影 up</td></tr>
+    <tr class="hl"><td>SwiGLU</td><td><span class="math"><span class="up">up</span>(x) ⊙ <span class="up">SiLU</span>(<span class="up">gate</span>(x))</span></td><td>另一路投影 gate</td><td>另一路投影 up</td></tr>
+  </table>
+  <ul>
+    <li>普通 MLP 里，同一个数既决定开不开，又是被放过去的内容。</li>
+    <li>GLU（Gated Linear Unit，门控线性单元）把这两件事拆给两路投影：gate 决定开多大，up 提供内容。</li>
+    <li>SwiGLU 的门用 SiLU（又叫 Swish，这就是 "Swi" 的来历）。它不像 sigmoid 那样限制在 0 到 1 之间：gate 为负时接近 0，相当于关上；gate 为正时不只是放行，还会按比例放大。</li>
+    <li>门控不是 Transformer 发明的。1997 年提出的 LSTM 就用门来决定记住什么、忘掉什么。</li>
+  </ul>
+  <p>小例子：gate = <code>[2, −2]</code>，up = <code>[3, 3]</code>。SiLU(gate) = <code>[1.76, −0.24]</code>，乘上 up 得到 <code>[5.28, −0.72]</code>。第一个通道几乎全开，第二个几乎关上。</p>
+</div>
+
+<h4 id="and">例子：门控能表达"并且"</h4>
+
+<p>3Blue1Brown 第 7 章用过这个例子："Michael Jordan plays the sport of ___"。</p>
+<ul>
+  <li>注意力已经把 "Michael" 的信息搬到了 "Jordan" 这个位置。</li>
+  <li>现在这个位置的 MLP 要做的是：<strong>名是 Michael，并且姓是 Jordan → 往残差流里写"篮球"</strong>。</li>
+  <li>Michael Phelps（游泳运动员）和单独一个 Jordan（约旦）都不该写。</li>
+</ul>
+<p>把这个位置的残差流简化成 3 维：x = [名是 Michael, 姓是 Jordan, 和篮球有关]。SwiGLU 中间层的一个通道这样设：</p>
+
+<figure class="fig"><svg viewBox="0 0 700 200" role="img" aria-label="Michael Jordan 例子：gate_proj 看名是不是 Michael，up_proj 看姓是不是 Jordan，相乘后由 down_proj 写入篮球方向">
+<defs><marker id="ahM" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="bx" x="6" y="78" width="104" height="44" rx="6"/><text class="tx" x="58" y="98" text-anchor="middle">x</text>
+<text class="tm" x="58" y="114" text-anchor="middle">[名,姓,篮球]</text>
+<rect class="bxa" x="160" y="18" width="130" height="44" rx="6"/><text class="tx" x="225" y="37" text-anchor="middle">gate_proj</text><text class="tm" x="225" y="53" text-anchor="middle">[4, 0, 0]</text>
+<text class="tcm" x="225" y="80" text-anchor="middle">门：名是 Michael？</text>
+<rect class="bx" x="320" y="22" width="64" height="36" rx="6"/><text class="tx" x="352" y="45" text-anchor="middle">SiLU</text>
+<rect class="bxa" x="160" y="138" width="130" height="44" rx="6"/><text class="tx" x="225" y="157" text-anchor="middle">up_proj</text><text class="tm" x="225" y="173" text-anchor="middle">[0, 1, 0]</text>
+<text class="tcm" x="225" y="132" text-anchor="middle">内容：姓是 Jordan？</text>
+<circle class="bx" cx="440" cy="100" r="17"/><text class="tx" x="440" y="105" text-anchor="middle" style="font-size:16px">×</text>
+<text class="tcm" x="416" y="105" text-anchor="end">都是才不为 0</text>
+<rect class="bxa" x="490" y="78" width="120" height="44" rx="6"/><text class="tx" x="550" y="97" text-anchor="middle">down_proj</text><text class="tm" x="550" y="113" text-anchor="middle">[0, 0, 1]ᵀ</text>
+<text class="tcm" x="550" y="140" text-anchor="middle">写：篮球方向</text>
+<text class="today" x="640" y="96">+ 加回</text><text class="today" x="640" y="112">残差流</text>
+<path class="ln" d="M110,100 H134 V40 H158" marker-end="url(#ahM)"/>
+<path class="ln" d="M134,100 V160 H158" marker-end="url(#ahM)"/>
+<path class="ln" d="M290,40 H318" marker-end="url(#ahM)"/>
+<path class="ln" d="M384,40 H440 V80" marker-end="url(#ahM)"/>
+<path class="ln" d="M290,160 H440 V120" marker-end="url(#ahM)"/>
+<path class="ln" d="M457,100 H488" marker-end="url(#ahM)"/>
+<path class="ln" d="M610,100 H636" marker-end="url(#ahM)"/>
+</svg></figure>
+
+<table>
+  <tr><th>输入</th><th>x</th><th>门 SiLU(gate)</th><th class="num">内容 up</th><th class="num">h = 门 × 内容</th><th>加回残差流以后</th></tr>
+  <tr class="hl"><td>Michael Jordan</td><td><code>[1, 1, 0]</code></td><td>SiLU(4) = 3.93</td><td class="num">1</td><td class="num">3.93</td><td><code>[1, 1, 3.93]</code> 多了"篮球"</td></tr>
+  <tr><td>Michael Phelps</td><td><code>[1, 0, 0]</code></td><td>3.93</td><td class="num">0</td><td class="num">0</td><td>不变</td></tr>
+  <tr><td>Jordan（约旦）</td><td><code>[0, 1, 0]</code></td><td>SiLU(0) = 0</td><td class="num">1</td><td class="num">0</td><td>不变</td></tr>
+</table>
+<p>两个条件各占一路，相乘以后只有都满足才不是 0，这就是"并且"。</p>
+<ul>
+  <li><strong>普通 MLP 做不到吗？</strong>只有一路时，比如 SiLU(4x<sub>1</sub> + 4x<sub>2</sub>)，三个输入分别得到 8.00、3.93、3.93，只满足一个条件也有一半的强度。GPT-2 的 MLP 带偏置，可以用偏置当门槛：ReLU(x<sub>1</sub> + x<sub>2</sub> − 1) 得到 1、0、0。Llama 和 OLMo 2 的线性层没有偏置，门控的乘法正好能做这件事。</li>
+  <li><strong>把门拿掉会怎样？</strong>把 up 那一路换成常数 1，h = SiLU(4x<sub>1</sub>)。Michael Phelps 也得到 3.93，所有叫 Michael 的人都会被写上"篮球"。这就退回了普通 MLP。</li>
+  <li>真模型里不会有这么干净的"Michael Jordan 通道"，一个事实通常分散在很多通道上。这里是为了能手算做的简化。</li>
+</ul>
+<div class="note">
+  <div class="h">一句话</div>
+  SwiGLU = 普通 MLP（gate 那一路）再乘上另一路内容（up）。
 </div>
 
 <div class="point">
@@ -547,7 +635,7 @@ source .venv/bin/activate</code></pre>
 </div>
 
 <div class="note">
-  <div class="h">为什么门控更好？</div>
+  <div class="h">门控为什么效果更好？</div>
   提出 SwiGLU 的论文（Shazeer, 2020）结尾写道：<em>"We offer no explanation as to why these architectures seem to work; we attribute their success, as all else, to divine benevolence."</em> 作者自己也说不清，只知道实验效果好。
 </div>
 
@@ -556,7 +644,7 @@ source .venv/bin/activate</code></pre>
   同一个 MLP 对每个位置各算一遍，位置之间不交流。所以今天的模型里，第 t 位仍然只看得到第 t 个字符。
 </div>
 
-<h3 id="placement">1.5 归一化放在哪儿 <span class="time">1 分钟，Day 6 再细比</span></h3>
+<h3 id="placement">1.5 归一化放在哪儿 <span class="time">选讲，时间不够就留到 Day 6</span></h3>
 
 <table>
   <tr><th>放法</th><th>一层怎么算</th><th>谁在用</th></tr>
@@ -578,6 +666,7 @@ source .venv/bin/activate</code></pre>
   <li>RMSNorm([10, 70]) 和 RMSNorm([1, 7]) 是什么关系？</li>
   <li><span class="math">x<sub>l+1</sub> = x<sub>l</sub> + F(x<sub>l</sub>)</span> 对 <span class="math">x<sub>l</sub></span> 求导是什么？去掉 "<span class="math">x<sub>l</sub> +</span>" 之后呢？</li>
   <li>D = 4096 时，SwiGLU 的 H 取多少？一层 MLP 有多少参数？</li>
+  <li>SwiGLU 和普通 MLP 差在哪里？把 up 那一路换成常数 1 会变成什么？</li>
 </ol>
 
 <details>
@@ -588,6 +677,7 @@ source .venv/bin/activate</code></pre>
     <li>一样（忽略 ε）。RMSNorm 只保留方向和比例，整体放大多少倍都会被除掉。</li>
     <li>有残差时是 <span class="math">I + ∂F/∂x<sub>l</sub></span>。去掉之后只剩 <span class="math">∂F/∂x<sub>l</sub></span>，8 层就是 8 个矩阵连乘，很容易整体变得极小或极大。</li>
     <li>8 × 4096 / 3 ≈ 10,923，取到 256 的倍数是 11,008。一层 MLP 有 3 × 4096 × 11,008 ≈ 1.35 亿个参数。</li>
+    <li>SwiGLU 多了一路门控：gate 决定开多大，up 提供内容，两者相乘，所以能表达"并且"。把 up 换成常数 1，就退回只有一路的普通 MLP：down(SiLU(gate(x)))。</li>
   </ol>
 </details>
 
