@@ -83,6 +83,15 @@ nav.toc a.sub2{padding-left:36px;font-size:12px}
 .lsub{font-size:13px;color:var(--muted);margin-top:8px}
 .bar.before{background:var(--faint)}
 @media (max-width:640px){.lens{grid-template-columns:1fr}}
+svg .k0{fill:var(--panel);stroke:var(--border);stroke-width:1.2}
+svg .k1{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6}
+svg .k2{fill:color-mix(in srgb,var(--c4) 18%,var(--panel));stroke:var(--c4);stroke-width:1.6}
+svg .num{fill:var(--fg);font:600 14px "SF Mono",Menlo,Consolas,monospace}
+svg .kt1{fill:var(--accent);font:600 13px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+svg .kt2{fill:var(--c4);font:600 13px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+svg .brk{stroke:var(--fg);stroke-width:1.5;fill:none}
+svg .op{fill:var(--muted);font:20px -apple-system,BlinkMacSystemFont,sans-serif}
+svg .bRow{fill:var(--accent)} svg .bUp{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1} svg .bCol{fill:var(--muted)}
 """
 
 SWIGLU = """<svg viewBox="0 0 680 170" role="img" aria-label="SwiGLU 结构图：x 分两路，gate_proj 后接 SiLU，与 up_proj 的结果逐元素相乘，再经 down_proj 回到 D 维">
@@ -238,6 +247,97 @@ MJ_SVG = f"""<svg viewBox="0 0 700 200" role="img" aria-label="Michael Jordan �
 <path class="ln" d="M610,100 H636" marker-end="url(#ahM)"/>
 </svg>"""
 
+
+# ---------------------------------------------------------------- 图：cat 走一遍普通 MLP，一个通道 = W₁ 的一行 + W₂ 的一列
+def cat_svg():
+    S, G = 34, 4
+    P = S + G
+    fmt = lambda v: str(v).replace("-", "−")
+    def cell(x, y, v, cls):
+        return (f'<rect class="{cls}" x="{x}" y="{y}" width="{S}" height="{S}" rx="5"/>'
+                f'<text class="num" x="{x + S / 2}" y="{y + S / 2 + 5}" text-anchor="middle">{fmt(v)}</text>')
+    def mat(x0, y0, M, cls):
+        w, h = len(M[0]) * P - G, len(M) * P - G
+        out = f'<path class="brk" d="M{x0 - 4},{y0 - 4} h-5 v{h + 8} h5 M{x0 + w + 4},{y0 - 4} h5 v{h + 8} h-5"/>'
+        return out + "".join(cell(x0 + j * P, y0 + i * P, v, cls(i, j)) for i, r in enumerate(M) for j, v in enumerate(r))
+    ch = lambda k: f"k{k + 1}"
+    W1, W2 = [[1, -1, 0, 0], [-1, 1, 0, 0]], [[0, 0], [0, 0], [1, 0], [0, 1]]
+    x, z, h, y, r = [1, 0, 0, 0], [1, -1], [1, 0], [0, 0, 1, 0], [1, 0, 1, 0]
+    dims = ["会喵喵叫", "会汪汪叫", "抓老鼠", "看家"]
+    col = lambda v: [[t] for t in v]
+    op = lambda x_, y_, t: f'<text class="op" x="{x_}" y="{y_ + 7}" text-anchor="middle">{t}</text>'
+    s = ""
+    # ① 读
+    s += '<text class="tcb" x="10" y="20">① 读：每个通道拿 W₁ 里自己的一行，和 x 点乘</text>'
+    y0 = 78
+    for j, nm in enumerate(["会喵", "会汪", "抓鼠", "看家"]):
+        s += f'<text class="tm" x="{170 + j * P + S / 2}" y="{y0 - 10}" text-anchor="middle">{nm}</text>'
+    s += mat(170, y0, W1, lambda i, j: ch(i))
+    s += f'<text class="kt1" x="156" y="{y0 + 22}" text-anchor="end">通道 1（像猫）</text>'
+    s += f'<text class="kt2" x="156" y="{y0 + P + 22}" text-anchor="end">通道 2（像狗）</text>'
+    s += f'<text class="tcm" x="{170 + (4 * P - G) / 2}" y="{y0 + 2 * P + 16}" text-anchor="middle">W₁（2 × 4）：一行 = 一个通道</text>'
+    cy = y0 + P - G / 2
+    s += op(338, cy, "·") + mat(358, cy - (4 * P - G) / 2, col(x), lambda i, j: "k0")
+    s += f'<text class="tcm" x="{358 + S / 2}" y="{cy + (4 * P - G) / 2 + 18}" text-anchor="middle">x = cat</text>'
+    s += op(415, cy, "=") + mat(435, y0, col(z), lambda i, j: ch(i))
+    s += f'<text class="tcm" x="{435 + S / 2}" y="{y0 + 2 * P + 16}" text-anchor="middle">z</text>'
+    s += f'<text class="tcm" x="{520}" y="{cy - 6}" text-anchor="middle">ReLU</text>'
+    s += f'<path class="ln" d="M482,{cy + 2} H556" marker-end="url(#ahC)"/>'
+    s += mat(566, y0, col(h), lambda i, j: ch(i))
+    s += f'<text class="tcm" x="{566 + S / 2}" y="{y0 + 2 * P + 16}" text-anchor="middle">h</text>'
+    s += f'<text class="kt1" x="616" y="{y0 + 22}">亮了</text><text class="kt2" x="616" y="{y0 + P + 22}">没反应</text>'
+    # ② 写
+    t0 = 250
+    s += f'<text class="tcb" x="10" y="{t0}">② 写：每个通道拿 W₂ 里自己的一列，乘上 h，加回残差流</text>'
+    y1 = t0 + 44
+    s += f'<text class="tcm" x="156" y="{y1 - 10}" text-anchor="end">通道</text>'
+    s += f'<text class="kt1" x="{170 + S / 2}" y="{y1 - 10}" text-anchor="middle">1</text>'
+    s += f'<text class="kt2" x="{170 + P + S / 2}" y="{y1 - 10}" text-anchor="middle">2</text>'
+    s += mat(170, y1, W2, lambda i, j: ch(j))
+    for i, nm in enumerate(dims):
+        s += f'<text class="tc" x="156" y="{y1 + i * P + 22}" text-anchor="end">{nm}</text>'
+    s += f'<text class="tcm" x="{170 + (2 * P - G) / 2}" y="{y1 + 4 * P + 16}" text-anchor="middle">W₂（4 × 2）：一列 = 一个通道</text>'
+    cy = y1 + 2 * P - G / 2
+    s += op(268, cy, "·") + mat(288, cy - P + G / 2, col(h), lambda i, j: ch(i))
+    s += f'<text class="tcm" x="{288 + S / 2}" y="{cy + P + 14}" text-anchor="middle">h</text>'
+    s += op(345, cy, "=") + mat(365, y1, col(y), lambda i, j: "k1" if i == 2 else "k0")
+    s += f'<text class="tcm" x="{365 + S / 2}" y="{y1 + 4 * P + 16}" text-anchor="middle">y</text>'
+    s += f'<text class="tcm" x="{455}" y="{cy - 6}" text-anchor="middle">x + y</text>'
+    s += f'<path class="ln" d="M414,{cy + 2} H496" marker-end="url(#ahC)"/>'
+    s += mat(506, y1, col(r), lambda i, j: "k1" if i == 2 else "k0")
+    s += f'<text class="tcm" x="{506 + S / 2}" y="{y1 + 4 * P + 16}" text-anchor="middle">加回以后</text>'
+    for i, nm in enumerate(dims):
+        cls = "kt1" if i == 2 else "tcm"
+        lab = "抓老鼠：通道 1 写进来的" if i == 2 else nm
+        s += f'<text class="{cls}" x="554" y="{y1 + i * P + 22}">{lab}</text>'
+    H = y1 + 4 * P + 30
+    return (f'<svg viewBox="0 0 700 {H}" role="img" aria-label="cat 走一遍普通 MLP：通道 1 用 W₁ 的第 1 行读出 1，通道 2 读出 −1、被 ReLU 变成 0；'
+            f'通道 1 用 W₂ 的第 1 列往抓老鼠那一维写 1，加回残差流以后 cat 多了抓老鼠"><defs>{marker("ahC", "ah")}</defs>{s}</svg>')
+
+
+# ---------------------------------------------------------------- 图：同样的参数预算，普通 MLP 和 SwiGLU 各放得下几个通道
+def budget_svg():
+    L, W, D, GAP = 150, 480, 3, 5
+    tw = lambda t: sum(13 if ord(c) > 0x2000 else 7.5 for c in t)
+    s = ""
+    x = L
+    for cls, nm in [("bRow", "读的一行（W₁、gate）"), ("bUp", "多出来的一行（up）"), ("bCol", "写的一列（W₂、down）")]:
+        s += f'<rect class="{cls}" x="{x}" y="6" width="14" height="14" rx="3"/><text class="tc" x="{x + 20}" y="18">{nm}</text>'
+        x += 20 + tw(nm) + 20
+    for r, (nm, sub, n, parts) in enumerate([("普通 MLP", "4D = 12 个通道 × 2D = 6", 12, ["bRow", "bCol"]),
+                                            ("SwiGLU", "8D/3 = 8 个通道 × 3D = 9", 8, ["bRow", "bUp", "bCol"])]):
+        y = 44 + r * 56
+        s += f'<text class="tcb" x="0" y="{y + 12}">{nm}</text><text class="tcm" x="0" y="{y + 30}">{sub}</text>'
+        cw = (W - (n - 1) * GAP) / n                  # 一个通道的宽度；通道之间留 GAP
+        pw = (cw - (len(parts) - 1)) / len(parts)     # 通道里一行或一列的宽度
+        for c in range(n):
+            x0 = L + c * (cw + GAP)
+            for k, cls in enumerate(parts):
+                s += f'<rect class="{cls}" x="{x0 + k * (pw + 1):.1f}" y="{y}" width="{pw:.1f}" height="30" rx="2"/>'
+        s += f'<text class="tm" x="{L + W + 6}" y="{y + 20}">共 72</text>'
+    return (f'<svg viewBox="0 0 680 160" role="img" aria-label="D = 3、预算 72 个参数：普通 MLP 每个通道一行一列 6 个数，放得下 12 个；'
+            f'SwiGLU 每个通道两行一列 9 个数，只放得下 8 个">{s}</svg>')
+
 out = open(out_txt, encoding="utf-8").read()
 esc = lambda s: html.escape(s, quote=False)
 floor_line = next(l for l in out.splitlines() if l.startswith("1. Bigram"))
@@ -251,7 +351,7 @@ w = lambda v: f"{(v - 2.4) / 0.7 * 100:.1f}"
 dots = lambda bad: "".join(f'<span class="dot{" x" if i in bad else ""}" title="种子 {i}{"：NaN" if i in bad else "：正常"}"></span>' for i in range(10))
 
 body = open(body_path, encoding="utf-8").read()
-rep = {"{{MJ_SVG}}": MJ_SVG, "{{ARCH_SVG}}": ARCH_SVG, "{{POS_SVG}}": POS_SVG, "{{VOL_SVG}}": VOL_SVG, "{{SWIGLU_SVG}}": SWIGLU, "{{SILU_SVG}}": SILU, "{{OUT_FLOOR}}": esc(floor_line), "{{OUT_MAIN}}": esc(main),
+rep = {"{{CAT_SVG}}": cat_svg(), "{{BUDGET_SVG}}": budget_svg(), "{{MJ_SVG}}": MJ_SVG, "{{ARCH_SVG}}": ARCH_SVG, "{{POS_SVG}}": POS_SVG, "{{VOL_SVG}}": VOL_SVG, "{{SWIGLU_SVG}}": SWIGLU, "{{SILU_SVG}}": SILU, "{{OUT_FLOOR}}": esc(floor_line), "{{OUT_MAIN}}": esc(main),
        "{{OUT_DEEP}}": esc(deep), "{{OUT_MJ}}": esc(mj), "{{W_D1}}": w(v_d1), "{{W_D2T}}": w(v_d2t), "{{W_D2U}}": w(v_d2u), "{{W_FLOOR}}": w(floor),
        "{{V_D1}}": f"{v_d1:.3f}", "{{V_D2T}}": f"{v_d2t:.3f}", "{{V_D2U}}": f"{v_d2u:.3f}", "{{V_FLOOR}}": f"{floor:.3f}",
        "{{SEEDS_STD}}": dots(set()), "{{SEEDS_NONORM}}": dots({1, 2, 4, 8})}

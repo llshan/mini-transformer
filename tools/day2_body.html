@@ -242,6 +242,16 @@ source .venv/bin/activate</code></pre>
   <li>H 为什么取 176，见本节末尾的"课后读"。</li>
 </ul>
 
+<p><strong>"一行""一列"是什么意思？</strong>先看普通 MLP（上表第一行：W₁、W₂ 两个矩阵，没有门）。用 cat 举例：残差流简化成 4 维 [会喵喵叫, 会汪汪叫, 抓老鼠, 看家]，cat = [1, 0, 0, 0]；中间层 2 个通道，一个"像猫"，一个"像狗"。</p>
+<figure class="fig">{{CAT_SVG}}</figure>
+<div class="cap" style="text-align:center">蓝色是通道 1 的参数和它算出来的数，橙色是通道 2。每个通道在 W₁ 里占一行，在 W₂ 里占一列。</div>
+<ul>
+  <li><strong>读：</strong>W₁ 是 H × D = 2 × 4。通道 1 的一行 [1, −1, 0, 0] 和 x 点乘得 1；通道 2 的一行 [−1, 1, 0, 0] 得 −1，ReLU 以后是 0。每一行 D 个数，决定这个通道对哪些特征有反应。</li>
+  <li><strong>写：</strong>W₂ 是 D × H = 4 × 2。矩阵乘向量可以按列看：y = h₁ × 第 1 列 + h₂ × 第 2 列 = 1 × [0, 0, 1, 0] + 0 × [0, 0, 0, 1]。每一列 D 个数，决定这个通道往残差流的哪个方向写。加回去以后，cat 的残差流多了"抓老鼠"。</li>
+  <li><strong>换成 dog = [0, 1, 0, 0]：</strong>z = [−1, 1]，h = [0, 1]，写进去的是"看家"。同一组参数，不同的输入触发不同的通道。</li>
+  <li><strong>一个通道 = 一行 + 一列</strong>，普通 MLP 每个通道 2D 个参数。SwiGLU 每个通道多一行：gate 一行决定开多大，up 一行读内容，down 一列写，一共 3D 个。代码里 <code>weight</code> 的形状是 [输出, 输入]，通道 h 就是 <code>gate_proj.weight[h, :]</code>、<code>up_proj.weight[h, :]</code>、<code>down_proj.weight[:, h]</code>。</li>
+</ul>
+
 <div class="twocol">
   <div>
     <p><strong>SiLU：</strong><span class="math"><span class="up">SiLU</span>(z) = z · σ(z)</span>，其中 <span class="math">σ</span> 是 sigmoid。</p>
@@ -326,7 +336,10 @@ source .venv/bin/activate</code></pre>
   <ul>
     <li>GPT-2 的 MLP 只有两个矩阵，H = 4D，参数量 2 × D × 4D = 8D²。</li>
     <li>SwiGLU 有三个矩阵，参数量 3 × D × H。令它也等于 8D²，得 H = 8D/3。</li>
+    <li>换个角度数：普通 MLP 每个通道 2D 个参数（一行一列），SwiGLU 每个通道 3D 个（两行一列）。预算都是 8D²，前者放得下 8D² ÷ 2D = 4D 个通道，后者只放得下 8D² ÷ 3D = 8D/3 个。</li>
   </ul>
+  <figure class="fig">{{BUDGET_SVG}}</figure>
+  <div class="cap" style="text-align:center">D = 3 时预算是 8D² = 72 个参数。每一格是一个通道，宽度是它占的参数。</div>
   <table>
     <tr><th class="num">D</th><th class="num">8D/3</th><th>取整</th><th class="num">H</th><th>例子</th></tr>
     <tr><td class="num">64</td><td class="num">170.7</td><td>向上取到 16 的倍数</td><td class="num"><strong>176</strong></td><td>今天的模型</td></tr>
