@@ -88,48 +88,63 @@ def split_svg():
             f'分给 3 个头；每个头拿到所有位置的同一段">{s}</svg>')
 
 
-# ---------- GQA：Day 3 的数据流图，加上今天的部件（D = 64，8 个 Q 头，2 个 KV 头） ----------
+# ---------- GQA：Day 3 的数据流图，把每个头画成一格（D = 64，8 个 Q 头，2 个 KV 头） ----------
 def gqa_flow():
     def b(x, y, w, t, cls):
         return (f'<rect class="{cls}" x="{x}" y="{y}" width="{w}" height="34" rx="6"/>'
                 f'<text class="tx" x="{x + w / 2}" y="{y + 22}" text-anchor="middle">{t}</text>')
 
-    def lab(x, y, t, cls="tm"):
-        return f'<text class="{cls}" x="{x}" y="{y}" text-anchor="middle">{t}</text>'
+    def stack(x, y, w, t):                    # 后面叠几层：每个头各算一份
+        out = "".join(f'<rect class="bx" x="{x + 3 * k}" y="{y - 3 * k}" width="{w}" height="34" rx="6"/>' for k in (3, 2, 1))
+        return out + b(x, y, w, t, "bx")
+
+    def heads(x0, y, labels):                 # 一个头一格；颜色 = 它属于哪个 KV 头那一组
+        return "".join(cell(x0 + 22 * i, y, 20, 34, f"h{g}", g if lab is None else lab)
+                       for i, (g, lab) in enumerate(labels))
+
+    def lab(x, y, t, cls="tm", anchor="middle"):
+        return f'<text class="{cls}" x="{x}" y="{y}" text-anchor="{anchor}">{t}</text>'
 
     arrow = lambda d: f'<path class="ln" d="{d}" marker-end="url(#ahG)"/>'
-    Q, K, V = 20, 98, 230                      # 三行方框的上沿；中线是 +17
+    Q, K, V = 40, 124, 262                     # 三行的上沿；中线是 +17
+    QH = [(i // 4, i) for i in range(8)]       # 8 个 Q 头，0–3 一组、4–7 一组
+    KV2 = [(0, None), (1, None)]               # 2 个 KV 头
+    KV8 = [(i // 4, None) for i in range(8)]   # repeat_kv 以后：0 0 0 0 1 1 1 1
     s = f'<defs>{marker("ahG", "ah")}</defs>'
-    s += b(8, K, 56, "x", "bx") + lab(36, K + 51, "[B,T,64]")
+    s += b(8, K, 44, "x", "bx") + lab(30, K + 51, "[B,T,64]")
     for y, name, cap, shape in [(Q, "q_proj", "我在找什么", "[B,T,64]"), (K, "k_proj", "我是什么", "[B,T,16]"),
                                 (V, "v_proj", "我能提供什么", "[B,T,16]")]:
-        s += arrow(f"M64,{K + 17} H78 V{y + 17} H90") if y != K else arrow(f"M64,{K + 17} H90")
-        s += b(92, y, 76, name, "bxa") + lab(130, y - 6, cap, "tcm") + lab(130, y + 48, shape)
+        s += arrow(f"M52,{K + 17} H64 V{y + 17} H72") if y != K else arrow(f"M52,{K + 17} H72")
+        s += b(74, y, 70, name, "bxa") + lab(109, y - 6, cap, "tcm") + lab(109, y + 48, shape)
     for y, name in [(Q, "q_norm"), (K, "k_norm")]:
-        s += arrow(f"M168,{y + 17} H190") + b(192, y, 70, name, "newbox") + arrow(f"M262,{y + 17} H284")
-    s += arrow(f"M168,{V + 17} H284")
-    for y, shape in [(Q, "[B,8,T,8]"), (K, "[B,2,T,8]"), (V, "[B,2,T,8]")]:
-        s += b(286, y, 100, "split_heads", "newbox") + lab(336, y + 48, shape)
-    for y in [K, V]:
-        s += arrow(f"M386,{y + 17} H408") + b(410, y, 90, "repeat_kv", "newbox") + lab(455, y + 48, "[B,8,T,8]")
-    s += lab(450, K - 6, "0 0 0 0 1 1 1 1")
-    s += lab(393, 186, "生成时缓存的是这里的 k、v：", "tcm") + lab(393, 203, "只有 2 个头，不是 8 个", "tcm")
-    # 打分 -> 挡住右上角 -> softmax，竖着往下走；v 从最下面一行进来
-    s += arrow(f"M386,{Q + 17} H512 V{Q + 42} H522") + arrow(f"M500,{K + 17} H512 V82 H522")
-    s += b(524, 55, 104, "q·kᵀ / √8", "bx") + f'<text class="tm" x="640" y="76">scores [B,8,T,T]</text>'
-    s += arrow("M576,89 V118") + b(524, 120, 104, "挡住右上角", "bx")
-    s += arrow("M576,154 V173") + b(524, 175, 104, "softmax", "bx") + f'<text class="tm" x="640" y="196">weights [B,8,T,T]</text>'
-    s += arrow("M576,209 V228")
-    s += f'<circle class="bx" cx="576" cy="{V + 17}" r="17"/><text class="tx" x="576" y="{V + 22}" text-anchor="middle">@</text>'
-    s += arrow(f"M500,{V + 17} H557")
-    s += arrow(f"M593,{V + 17} H610") + b(612, V, 104, "merge_heads", "newbox") + lab(664, V + 48, "[B,T,64]")
-    s += arrow(f"M716,{V + 17} H734") + b(736, V, 70, "o_proj", "bxa") + lab(771, V + 48, "[B,T,64]")
+        s += arrow(f"M144,{y + 17} H162") + b(164, y, 66, name, "newbox")
+    # 拆头：虚线左边是一整条 64 维（或 16 维）的向量，右边每格是一个头
+    s += '<line class="ln" x1="250" y1="24" x2="250" y2="306" stroke-dasharray="4 4"/>' + lab(250, 16, "split_heads")
+    s += arrow(f"M230,{Q + 17} H418") + heads(420, Q, QH) + lab(507, Q - 8, "q：8 个头", "tcm") + lab(507, Q + 48, "[B,8,T,8]")
+    for y, name in [(K, "k"), (V, "v")]:
+        s += arrow(f"M{230 if y == K else 144},{y + 17} H268") + heads(270, y, KV2) + lab(291, y - 8, f"{name}：2 个头", "tcm")
+        s += lab(291, y + 48, "[B,2,T,8]")
+        s += arrow(f"M312,{y + 17} H326") + b(328, y, 80, "repeat_kv", "newbox") + arrow(f"M408,{y + 17} H418")
+        s += heads(420, y, KV8) + lab(507, y - 8, "每个复制 4 份", "tcm") + lab(507, y + 48, "[B,8,T,8]")
+    s += lab(376, 206, "生成时缓存的是 k、v 这 2 个头，不是 8 个", "tcm")
+    # 和 Day 3 一样：打分 -> 挡住右上角 -> softmax -> 乘 v，只是每个头各做一份
+    s += arrow(f"M594,{Q + 17} H608 V88 H622") + arrow(f"M594,{K + 17} H608 V102 H622")
+    s += stack(624, 78, 100, "q·kᵀ / √8") + lab(748, 92, "8 个头", "tcm", "start") + lab(748, 108, "各一张", "tcm", "start")
+    s += stack(624, 138, 100, "挡住右上角") + stack(624, 198, 100, "softmax")
+    s += arrow("M674,112 V136") + arrow("M674,172 V196") + arrow(f"M674,232 V{V - 2}")
+    s += f'<circle class="bx" cx="674" cy="{V + 17}" r="17"/><text class="tx" x="674" y="{V + 22}" text-anchor="middle">@</text>'
+    s += arrow(f"M594,{V + 17} H655")
+    s += arrow(f"M674,{V + 34} V328") + b(624, 330, 100, "merge_heads", "newbox") + lab(674, 380, "[B,T,64]")
+    s += lab(612, 351, "8 个头拼回 64 维", "tcm", "end")
+    s += arrow("M724,347 H742") + b(744, 330, 64, "o_proj", "bxa") + lab(776, 380, "[B,T,64]")
     # 图例
-    s += f'<rect class="newbox" x="648" y="14" width="18" height="12" rx="3"/><text class="tcm" x="672" y="25">今天新加的</text>'
-    s += f'<rect class="bxa" x="648" y="34" width="18" height="12" rx="3"/><text class="tcm" x="672" y="45">Day 3 就有的</text>'
-    return (f'<svg viewBox="0 0 812 292" role="img" aria-label="GQA 的数据流，和 Day 3 的图一样：x 经 q_proj、k_proj、v_proj；'
-            f'q、k 先做 RMSNorm，再拆头，q 拆成 8 个头，k、v 只有 2 个头，用 repeat_kv 复制成 8 个；'
-            f'然后和 Day 3 一样打分、挡住右上角、softmax、乘 v；最后合头，经 o_proj 输出">{s}</svg>')
+    s += f'<rect class="newbox" x="652" y="10" width="18" height="12" rx="3"/>' + lab(676, 21, "今天新加的", "tcm", "start")
+    s += f'<rect class="bxa" x="652" y="30" width="18" height="12" rx="3"/>' + lab(676, 41, "Day 3 就有的", "tcm", "start")
+    s += cell(8, 334, 20, 22, "h0", "") + lab(36, 350, "Q 头 0–3，和它们共用的 KV 头 0", "tcm", "start")
+    s += cell(8, 362, 20, 22, "h1", "") + lab(36, 378, "Q 头 4–7，和它们共用的 KV 头 1", "tcm", "start")
+    return (f'<svg viewBox="0 0 812 392" role="img" aria-label="GQA 的数据流，和 Day 3 的图一样，每个头画成一格：'
+            f'q 拆成 8 个头；k、v 只拆成 2 个头，repeat_kv 把每个复制 4 份，排成 0 0 0 0 1 1 1 1，和 8 个 Q 头一一对上；'
+            f'然后每个头各做一次打分、挡住右上角、softmax、乘 v；最后拼回 64 维，经 o_proj 输出">{s}</svg>')
 
 
 GQA_SVG = gqa_flow()

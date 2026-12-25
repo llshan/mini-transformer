@@ -139,20 +139,20 @@ $$\text{KV 缓存} = 2 \times \text{层数} \times \text{KV 头数} \times \text
 
 Llama 3.1 8B 的权重本身约 15 GiB。上下文拉满时，光一条序列的 KV 缓存就和整个模型差不多大。要是每个 Q 头都配自己的 K、V，就是模型的 4 倍。
 
-**GQA（分组查询注意力）：** 让几个 Q 头共用一份 K、V。还是 Day 3 那张数据流图，换成 D = 64、8 个 Q 头、2 个 KV 头：
+**GQA（分组查询注意力）：** 让几个 Q 头共用一份 K、V。还是 Day 3 那张数据流图，换成 D = 64、8 个 Q 头、2 个 KV 头。拆头以后，每个头写成一个数字：q 有 8 个头 0–7；k、v 只有 2 个头 0、1，`repeat_kv` 把每个复制 4 份，正好和 8 个 Q 头一个对一个。
 
 ```
-x ─┬─ q_proj ─► q_norm ─► split_heads ──────────────► q ─┐
-   ├─ k_proj ─► k_norm ─► split_heads ─► repeat_kv ─► k ─┴─► scores = q @ kᵀ / √8      [B,8,T,T]
-   │                                                             │  挡住右上角（填 −∞）
-   │                                                             │  softmax
-   │                                                             ▼
-   │                                                         weights                   [B,8,T,T]
-   └─ v_proj ───────────► split_heads ─► repeat_kv ─► v ───────► weights @ v           [B,8,T,8]
-                                                                 │  merge_heads
-                                                                 │  o_proj
-                                                                 ▼
-                                                                输出                   [B,T,64]
+x ─┬─ q_proj ─► q_norm ─► split_heads ─────────────────────► 0 1 2 3 4 5 6 7 ─┐
+   ├─ k_proj ─► k_norm ─► split_heads ─► 0 1 ─► repeat_kv ─► 0 0 0 0 1 1 1 1 ─┴─► scores = q @ kᵀ / √8
+   │                                                                                  │  挡住右上角（填 −∞）
+   │                                                                                  │  softmax
+   │                                                                                  ▼
+   │                                                                              weights
+   └─ v_proj ───────────► split_heads ─► 0 1 ─► repeat_kv ─► 0 0 0 0 1 1 1 1 ───────► weights @ v
+                                                                                      │  merge_heads
+                                                                                      │  o_proj
+                                                                                      ▼
+                                                                                     输出
 ```
 
 - 和 Day 3 比，打分、挡住右上角、softmax、乘 v 都没变。多出来的是拆头与合头（1.2 节）、QK-Norm 的 `q_norm`、`k_norm`（1.4 节），还有 GQA 的 `repeat_kv`。
