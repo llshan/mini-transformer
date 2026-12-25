@@ -139,26 +139,39 @@ ROT_SVG = (f'<svg viewBox="0 0 720 290" role="img" aria-label="每个位置转 3
 
 # ---------- "to you"：q 比 k 少转一格，只和紧挨着的 'o' 对齐 ----------
 def prev_svg():
-    cx, cy = 180, 175
-    s = frame(cx, cy, "没有位置：q = (4, 0)")
+    """1.3 节：① 没有位置 ② RoPE、q 不变 ③ RoPE、q 少拨一格。"""
+    cy, W = 180, 340
+    s = ""
+    # ① 没有位置
+    cx = W // 2
+    s += frame(cx, cy, "① 没有位置：q = (4, 0)")
     s += arrow(cx, cy, 0, "q") + label(cx, cy, 0, "q", "'u' 的 q", r=100)
     s += arrow(cx, cy, 0, "k", r=55)
     s += f'<text class="tk" x="{cx + 28}" y="{cy + 22}" text-anchor="middle">两个 \'o\' 的 k 重合</text>'
     s += f'<text class="tcm" x="{cx}" y="{cy + 50}" text-anchor="middle">夹角都是 0°，打分都是 4</text>'
-    cx = 540
-    q_deg = -TH + 5 * TH
-    s += frame(cx, cy, "RoPE：q = (3.46, −2)，每个位置转 30°")
-    s += arrow(cx, cy, q_deg, "q") + label(cx, cy, q_deg, "q", "'u' 的 q（位置 5）")
-    s += arrow(cx, cy, 4 * TH, "k", r=58)
-    x, y = pt(cx, cy, 40, 4 * TH)
-    s += f'<text class="tk" x="{x - 14:.1f}" y="{y + 16:.1f}" text-anchor="end">\'o\' 的 k（位置 4）</text>'
-    s += arrow(cx, cy, 1 * TH, "k", r=58) + label(cx, cy, 1 * TH, "k", "\'o\' 的 k（位置 1）", r=66)
-    s += arc(cx, cy, 1 * TH, q_deg, "90°", r=30)
-    return (f'<svg viewBox="0 0 720 290" role="img" aria-label="左：没有位置时，q 和两个 o 的 k 都指向 0°，打分一样。'
-            f'右：加上 RoPE，u 的 q 转到 120°，和位置 4 的 o 的 k 同向，和位置 1 的 o 的 k 差 90°">'
+    # ② 和 ③：RoPE
+    for k_, (title, q0, note1, note2) in enumerate([
+            ("② RoPE，q 不变：(4, 0)", 0, "q 转完 150°：对准的是自己", "差 30° 得 3.46，差 120° 得 −2"),
+            ("③ RoPE，q 少拨一格：(3.46, −2)", -TH, "q 转完 120°：和位置 4 重合", "重合得 4，差 90° 得 0")], 1):
+        cx = W * k_ + W // 2
+        q_deg = q0 + 5 * TH
+        s += frame(cx, cy, title)
+        s += arrow(cx, cy, 4 * TH, "k", r=60)
+        x, y = pt(cx, cy, 60, 4 * TH)
+        s += f'<text class="tk" x="{x + 10:.1f}" y="{y - 10:.1f}" text-anchor="start">k（位置 4）</text>'
+        s += arrow(cx, cy, 1 * TH, "k", r=60) + label(cx, cy, 1 * TH, "k", "k（位置 1）", r=70)
+        s += arrow(cx, cy, q_deg, "q") + label(cx, cy, q_deg, "q", "'u' 的 q", r=104)
+        if q0 == 0:
+            s += arc(cx, cy, 4 * TH, q_deg, "30°", r=34)
+        else:
+            s += arc(cx, cy, 1 * TH, q_deg, "90°", r=30)
+        s += (f'<text class="tcm" x="{cx}" y="{cy + 50}" text-anchor="middle">{note1}</text>'
+              f'<text class="tcm" x="{cx}" y="{cy + 68}" text-anchor="middle">{note2}</text>')
+    s += "".join(f'<line class="axis" x1="{W * i}" y1="10" x2="{W * i}" y2="270"/>' for i in (1, 2))
+    return (f'<svg viewBox="0 0 {3 * W} 270" role="img" aria-label="三格：没有位置时两个 o 的 k 重合；加上 RoPE、q 不变，'
+            f'q 转到 150°，对准自己；q 少拨一格，转到 120°，和位置 4 的 o 的 k 重合，和位置 1 的差 90°">'
             f'<defs>{marker("aq2", "aq")}{marker("ak2", "ak")}</defs>'
-            + s.replace("url(#aq)", "url(#aq2)").replace("url(#ak)", "url(#ak2)")
-            + '<line class="axis" x1="360" y1="10" x2="360" y2="280"/></svg>')
+            + s.replace("url(#aq)", "url(#aq2)").replace("url(#ak)", "url(#ak2)") + "</svg>")
 
 
 # ---------- 一排钟面：位置 n 的指针拨 n 格 ----------

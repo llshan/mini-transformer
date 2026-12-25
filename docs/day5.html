@@ -523,28 +523,50 @@ x = embed(idx) + self.pos[:T]                        # 第 t 个字加上 P 的�
 
 <h3 id="prev">1.3 用旋转找上一个字 <span class="time">4 分钟</span></h3>
 
-<p>回到 1.1 的 "to you"，加上 RoPE，每个位置转 30°。'o' 的 k 还是 [2, 0, 0, 0]，只改一处：'u' 的 q 换成 [3.46, −2, 0, 0]。第二对还是 0，下面只看第一对：(3.46, −2) 的长度还是 4，方向是 −30°，<strong>比 'o' 的 k 少转一格</strong>。下表里，打分 = q 的长度 × k 的长度 × cos(夹角) / 2 = 4 × 2 × cos(夹角) / 2 = 4 × cos(夹角)。</p>
-<table>
-  <tr><th></th><th class="num">起点</th><th class="num">位置</th><th class="num">转了</th><th class="num">转完</th><th class="num">和 q 差</th><th>打分</th></tr>
-  <tr><td>'u' 的 q</td><td class="num">−30°</td><td class="num">5</td><td class="num">5 × 30° = 150°</td><td class="num">120°</td><td></td><td></td></tr>
-  <tr class="hl"><td>'o' 的 k（"you" 里那个）</td><td class="num">0°</td><td class="num">4</td><td class="num">4 × 30° = 120°</td><td class="num">120°</td><td class="num">0°</td><td>4 × cos 0° = <strong>4</strong></td></tr>
-  <tr><td>'o' 的 k（"to" 里那个）</td><td class="num">0°</td><td class="num">1</td><td class="num">1 × 30° = 30°</td><td class="num">30°</td><td class="num">90°</td><td>4 × cos 90° = 0</td></tr>
-</table>
-<figure class="fig"><svg width="720" viewBox="0 0 720 290" role="img" aria-label="左：没有位置时，q 和两个 o 的 k 都指向 0°，打分一样。右：加上 RoPE，u 的 q 转到 120°，和位置 4 的 o 的 k 同向，和位置 1 的 o 的 k 差 90°"><defs><marker id="aq2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="aq" d="M0,0 L10,5 L0,10 z"/></marker><marker id="ak2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ak" d="M0,0 L10,5 L0,10 z"/></marker></defs><text class="tcb" x="180" y="22" text-anchor="middle">没有位置：q = (4, 0)</text><line class="axis" x1="70" y1="175" x2="290" y2="175"/><line class="axis" x1="180" y1="205" x2="180" y2="65"/><circle cx="180" cy="175" r="95" fill="none" class="grid"/><line class="vq" x1="180" y1="175" x2="275.0" y2="175.0" marker-end="url(#aq2)"/><text class="tq" x="280.0" y="179.0" text-anchor="start">'u' 的 q</text><line class="vk" x1="180" y1="175" x2="235.0" y2="175.0" marker-end="url(#ak2)"/><text class="tk" x="208" y="197" text-anchor="middle">两个 'o' 的 k 重合</text><text class="tcm" x="180" y="225" text-anchor="middle">夹角都是 0°，打分都是 4</text><text class="tcb" x="540" y="22" text-anchor="middle">RoPE：q = (3.46, −2)，每个位置转 30°</text><line class="axis" x1="430" y1="175" x2="650" y2="175"/><line class="axis" x1="540" y1="205" x2="540" y2="65"/><circle cx="540" cy="175" r="95" fill="none" class="grid"/><line class="vq" x1="540" y1="175" x2="492.5" y2="92.7" marker-end="url(#aq2)"/><text class="tq" x="485.0" y="83.7" text-anchor="end">'u' 的 q（位置 5）</text><line class="vk" x1="540" y1="175" x2="511.0" y2="124.8" marker-end="url(#ak2)"/><text class="tk" x="506.0" y="156.4" text-anchor="end">'o' 的 k（位置 4）</text><line class="vk" x1="540" y1="175" x2="590.2" y2="146.0" marker-end="url(#ak2)"/><text class="tk" x="597.2" y="146.0" text-anchor="start">'o' 的 k（位置 1）</text><path class="arc" d="M566.0,160.0 A30,30 0 0 0 525.0,149.0"/><text class="tarc" x="552.4" y="132.6" text-anchor="middle">90°</text><line class="axis" x1="360" y1="10" x2="360" y2="280"/></svg></figure>
-<div class="cap" style="text-align:center">右图：'u' 的 q 和位置 4 的 'o' 指向同一个方向，打分 4；和位置 1 的 'o' 差 90°，打分 0。</div>
-<table>
-  <tr><th>位置</th><th class="num">0</th><th class="num">1</th><th class="num">2</th><th class="num">3</th><th class="num">4</th><th class="num">5</th></tr>
-  <tr><td>字</td><td class="num">t</td><td class="num">o</td><td class="num">空格</td><td class="num">y</td><td class="num"><strong>o</strong></td><td class="num">u</td></tr>
-  <tr><td>没有位置：打分</td><td class="num">0</td><td class="num">4</td><td class="num">0</td><td class="num">0</td><td class="num">4</td><td class="num">0</td></tr>
-  <tr><td>没有位置：权重</td><td class="num">0.009</td><td class="num">0.482</td><td class="num">0.009</td><td class="num">0.009</td><td class="num">0.482</td><td class="num">0.009</td></tr>
-  <tr><td>RoPE：打分</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num"><strong>4</strong></td><td class="num">0</td></tr>
-  <tr class="hl"><td>RoPE：权重</td><td class="num">0.017</td><td class="num">0.017</td><td class="num">0.017</td><td class="num">0.017</td><td class="num"><strong>0.916</strong></td><td class="num">0.017</td></tr>
-</table>
-<p>RoPE 的权重：总和 = 54.6 + 1 × 5 = 59.6，紧挨着的 'o' 分到 54.6 / 59.6 = 0.916。</p>
+<p><strong>目标。</strong>回到 1.1 节的 "to you"：'u' 在位置 5，想找紧挨着的 'o'（位置 4），不要 "to" 里的 'o'（位置 1）。1.1 节分不开，是因为两个 'o' 的 k 一模一样。现在加上 RoPE，每个位置转 30°。这一节只看第一对（第二对都是 0），分三步：先看两个 'o' 的 k 转到了哪儿，再试 q 不变会怎样，最后让 q 少拨一格。</p>
+<p>打分照旧是 q·k / 2。q 长 4、k 长 2，所以打分 = 4 × 2 × cos(夹角) / 2 = <strong>4 × cos(夹角)</strong>：夹角 0° 得 4，30° 得 3.46，90° 得 0，120° 得 −2。</p>
+<p><strong>第 1 步：两个 'o' 的 k 转到了哪儿。</strong>k 都是 (2, 0)，起点 0°，指向 3 点钟。</p>
 <ul>
-  <li><strong>q 比 k 少转一格，意思就是"找上一个字"。</strong>'u' 在位置 5，转完指向 120°；只有位置 4 上的 k 也转到了 120°。'u' 换到第 50 位也一样：q 比上一个位置的 k 多转一格（30°），可一开始就少了一格，正好对齐。</li>
+  <li>位置 1 的 'o'：转 1 × 30° = 30°，指向 2 点钟，k 变成 (1.73, 1)。</li>
+  <li>位置 4 的 'o'：转 4 × 30° = 120°，指向 11 点钟，k 变成 (−1, 1.73)。</li>
+  <li>两个 k 不一样了。现在只要让 'u' 的 q 转完正好指向 120°，就对准了位置 4 那个。</li>
+</ul>
+<p><strong>第 2 步：先试 q 不变，还是 (4, 0)。</strong>'u' 在位置 5，q 转 5 × 30° = 150°，指向 10 点钟。</p>
+<ul>
+  <li>和位置 4 的 'o' 差 150° − 120° = 30°：打分 4 × cos 30° = 3.46。</li>
+  <li>和位置 1 的 'o' 差 150° − 30° = 120°：打分 4 × cos 120° = −2。</li>
+  <li>好一些了，近的那个高。可 q 转完指向 150°，正对着的是"位置 5 转完的方向"，也就是它自己（隔 0 个字），不是上一个字。</li>
+</ul>
+<p><strong>第 3 步：让 q 一开始少拨一格。</strong>q 要转完指向 120°，可它在位置 5 一定会转 150°，所以起点得是 120° − 150° = −30°。长度还是 4：q = (4 × cos(−30°), 4 × sin(−30°)) = (3.46, −2)，写全了是 [3.46, −2, 0, 0]。'o' 的 k 起点是 0°，q 的起点是 −30°：<strong>q 比 k 少拨一格</strong>。</p>
+<table>
+  <tr><th></th><th>起点</th><th>在位置几</th><th>转了</th><th>转完</th><th>和 q 的夹角</th><th>打分 = 4 × cos(夹角)</th></tr>
+  <tr><td>'u' 的 q</td><td>−30°</td><td>5</td><td>5 × 30° = 150°</td><td>120°</td><td></td><td></td></tr>
+  <tr class="hl"><td>'o' 的 k（"you" 里那个）</td><td>0°</td><td>4</td><td>4 × 30° = 120°</td><td>120°</td><td>0°</td><td><strong>4</strong></td></tr>
+  <tr><td>'o' 的 k（"to" 里那个）</td><td>0°</td><td>1</td><td>1 × 30° = 30°</td><td>30°</td><td>90°</td><td>0</td></tr>
+</table>
+<figure class="fig"><svg width="1020" viewBox="0 0 1020 270" role="img" aria-label="三格：没有位置时两个 o 的 k 重合；加上 RoPE、q 不变，q 转到 150°，对准自己；q 少拨一格，转到 120°，和位置 4 的 o 的 k 重合，和位置 1 的差 90°"><defs><marker id="aq2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="aq" d="M0,0 L10,5 L0,10 z"/></marker><marker id="ak2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ak" d="M0,0 L10,5 L0,10 z"/></marker></defs><text class="tcb" x="170" y="22" text-anchor="middle">① 没有位置：q = (4, 0)</text><line class="axis" x1="60" y1="180" x2="280" y2="180"/><line class="axis" x1="170" y1="210" x2="170" y2="70"/><circle cx="170" cy="180" r="95" fill="none" class="grid"/><line class="vq" x1="170" y1="180" x2="265.0" y2="180.0" marker-end="url(#aq2)"/><text class="tq" x="270.0" y="184.0" text-anchor="start">'u' 的 q</text><line class="vk" x1="170" y1="180" x2="225.0" y2="180.0" marker-end="url(#ak2)"/><text class="tk" x="198" y="202" text-anchor="middle">两个 'o' 的 k 重合</text><text class="tcm" x="170" y="230" text-anchor="middle">夹角都是 0°，打分都是 4</text><text class="tcb" x="510" y="22" text-anchor="middle">② RoPE，q 不变：(4, 0)</text><line class="axis" x1="400" y1="180" x2="620" y2="180"/><line class="axis" x1="510" y1="210" x2="510" y2="70"/><circle cx="510" cy="180" r="95" fill="none" class="grid"/><line class="vk" x1="510" y1="180" x2="480.0" y2="128.0" marker-end="url(#ak2)"/><text class="tk" x="490.0" y="118.0" text-anchor="start">k（位置 4）</text><line class="vk" x1="510" y1="180" x2="562.0" y2="150.0" marker-end="url(#ak2)"/><text class="tk" x="570.6" y="149.0" text-anchor="start">k（位置 1）</text><line class="vq" x1="510" y1="180" x2="427.7" y2="132.5" marker-end="url(#aq2)"/><text class="tq" x="419.9" y="132.0" text-anchor="end">'u' 的 q</text><path class="arc" d="M493.0,150.6 A34,34 0 0 0 480.6,163.0"/><text class="tarc" x="473.2" y="147.2" text-anchor="middle">30°</text><text class="tcm" x="510" y="230" text-anchor="middle">q 转完 150°：对准的是自己</text><text class="tcm" x="510" y="248" text-anchor="middle">差 30° 得 3.46，差 120° 得 −2</text><text class="tcb" x="850" y="22" text-anchor="middle">③ RoPE，q 少拨一格：(3.46, −2)</text><line class="axis" x1="740" y1="180" x2="960" y2="180"/><line class="axis" x1="850" y1="210" x2="850" y2="70"/><circle cx="850" cy="180" r="95" fill="none" class="grid"/><line class="vk" x1="850" y1="180" x2="820.0" y2="128.0" marker-end="url(#ak2)"/><text class="tk" x="830.0" y="118.0" text-anchor="start">k（位置 4）</text><line class="vk" x1="850" y1="180" x2="902.0" y2="150.0" marker-end="url(#ak2)"/><text class="tk" x="910.6" y="149.0" text-anchor="start">k（位置 1）</text><line class="vq" x1="850" y1="180" x2="802.5" y2="97.7" marker-end="url(#aq2)"/><text class="tq" x="798.0" y="93.9" text-anchor="end">'u' 的 q</text><path class="arc" d="M876.0,165.0 A30,30 0 0 0 835.0,154.0"/><text class="tarc" x="862.4" y="137.6" text-anchor="middle">90°</text><text class="tcm" x="850" y="230" text-anchor="middle">q 转完 120°：和位置 4 重合</text><text class="tcm" x="850" y="248" text-anchor="middle">重合得 4，差 90° 得 0</text><line class="axis" x1="340" y1="10" x2="340" y2="270"/><line class="axis" x1="680" y1="10" x2="680" y2="270"/></svg></figure>
+<div class="cap" style="text-align:center">① 1.1 节：两个 'o' 的 k 重合，分不开。② 第 2 步：q 不变，转完对准的是自己的位置。③ 第 3 步：q 少拨一格，转完和位置 4 的 'o' 重合。</div>
+<p>整行 6 个位置的打分和权重，和 1.1 节对比：</p>
+<table>
+  <tr><th>位置</th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr>
+  <tr><td>字</td><td>t</td><td>o</td><td>空格</td><td>y</td><td><strong>o</strong></td><td>u</td></tr>
+  <tr><td>没有位置：打分</td><td>0</td><td>4</td><td>0</td><td>0</td><td>4</td><td>0</td></tr>
+  <tr><td>没有位置：权重</td><td>0.009</td><td>0.482</td><td>0.009</td><td>0.009</td><td>0.482</td><td>0.009</td></tr>
+  <tr><td>RoPE：打分</td><td>0</td><td>0</td><td>0</td><td>0</td><td><strong>4</strong></td><td>0</td></tr>
+  <tr class="hl"><td>RoPE：权重</td><td>0.017</td><td>0.017</td><td>0.017</td><td>0.017</td><td><strong>0.916</strong></td><td>0.017</td></tr>
+</table>
+<p>RoPE 的权重：总和 = 54.6 + 1 × 5 = 59.6，紧挨着的 'o' 分到 54.6 / 59.6 = 0.916。别的字的 k 是 0，打分都是 0。</p>
+<p><strong>为什么说这是"找上一个字"：换个位置也成立。</strong>q 的起点 −30° 是 W_q 定下来的，'u' 在哪儿都一样。'u' 在位置 m，q 转完是 −30° + m × 30° = (m − 1) × 30°；上一个位置 m − 1 的 k 转完也是 (m − 1) × 30°。两个永远重合：</p>
+<table>
+  <tr><th>'u' 在位置</th><th>q 转完</th><th>上一个位置的 k 转完</th><th>夹角</th></tr>
+  <tr><td>5</td><td>−30° + 150° = 120°</td><td>位置 4：120°</td><td>0°</td></tr>
+  <tr><td>6</td><td>−30° + 180° = 150°</td><td>位置 5：150°</td><td>0°</td></tr>
+  <tr><td>55</td><td>−30° + 1650° = 1620°，即 4 圈 + 180°</td><td>位置 54：1620°，即 4 圈 + 180°</td><td>0°</td></tr>
+</table>
+<ul>
+  <li><strong>q 比 k 少拨一格 = 找上一个字。</strong>不用记"第几个"，在哪个位置都是同一条规则。1.1 节的位置向量就做不到这一点，它得为每个位置分别学一遍。</li>
   <li><strong>远处那个 'o' 的打分变成了 0，和别的字一样。</strong>它的 k 只转了 30°，和 q 差 90°。</li>
-  <li><strong>q 一开始指向哪儿，是 W_q 学出来的。</strong>少转两格（−60°），就是"找上上个字"。第四部分实验 2 里，头 6 专看上一个字，头 4 主要看上上个字，就是这么学出来的。</li>
+  <li><strong>q 一开始指向哪儿，是 W_q 学出来的。</strong>少拨两格（起点 −60°），就是"找上上个字"。第四部分实验 2 里，头 6 专看上一个字，头 4 主要看上上个字，就是这么学出来的。</li>
   <li>Day 4 做不到这一点：没有位置时，q 只能说"我找 'o'"，说不出"我找紧挨着的 'o'"。</li>
 </ul>
 
@@ -733,7 +755,7 @@ def apply_rope(x, cos, sin):     <span class="c"># cos、sin：[T, hd]，第 t �
   <li>为什么 v 不转？</li>
   <li>head_dim = 8，第 1 对每个位置转多少？转一圈要几个位置？</li>
   <li>转完以后 q 的长度变了吗？</li>
-  <li>1.3 节里，如果 'u' 的 q 还是 Day 4 的 (4, 0)，加上 RoPE（每个位置 30°）以后，两个 'o' 的打分各是多少？</li>
+  <li>1.3 节里，想让 'u'（位置 5）的 q 对准上上个字（位置 3）的 k，q 的起点应该是多少？（k 的起点都是 0°。）</li>
   <li>每个位置 30°，q 在位置 5、k 在位置 3。中间那个矩阵 R(−150°) R(90°) 等于哪个旋转矩阵？和 q 在 2、k 在 0 比呢？</li>
 </ol>
 
@@ -745,7 +767,7 @@ def apply_rope(x, cos, sin):     <span class="c"># cos、sin：[T, hd]，第 t �
     <li>位置只影响看谁（打分），v 是取回来的内容。</li>
     <li>0.1 弧度，约 63 个位置。</li>
     <li>没变。旋转只改方向，不改长度。</li>
-    <li>q 转 150°。位置 4 的 'o' 转了 120°，差 30°，打分 4 × cos 30° = 3.46；位置 1 的 'o' 转了 30°，差 120°，打分 4 × cos 120° = −2。还是近的那个高，可 q 正对着的是位置 5 自己（隔 0 个字），不是上一个字。少转一格，才正好对准上一个字。</li>
+    <li>起点 −60°，比 k 少拨两格。q 转完 −60° + 5 × 30° = 90°；k 起点 0°，在位置 3 转 3 × 30° = 90°，正好重合。'u' 换到哪个位置都一样：q 转完总比它自己的位置少两格，正好是上上个字。</li>
     <li>R(−60°)：往回转 60°，隔 2 个字。q 在 2、k 在 0 是 R(−60°) R(0°) = R(−60°)，一样，所以打分一样。</li>
   </ol>
 </details>
