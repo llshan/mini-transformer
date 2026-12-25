@@ -12,6 +12,7 @@
 | `build_day3_codelab.py`、`build_day3_html.py`、`day3_body.html`、`day3_train_output.txt` | Day 3 的同一套，用法和 Day 2 一样 |
 | `build_day4_codelab.py`、`build_day4_html.py`、`day4_body.html`、`day4_train_output.txt` | Day 4 的同一套，用法和 Day 2 一样 |
 | `build_day5_codelab.py`、`build_day5_html.py`、`day5_body.html`、`day5_train_output.txt` | Day 5 的同一套，用法和 Day 2 一样 |
+| `build_day6_codelab.py`、`build_day6_html.py`、`day6_body.html`、`day6_train_output.txt` | Day 6 的同一套，用法和 Day 2 一样。`train_day6.py` 有 GPU 或 MPS 时自动用上，输出里的数字在不同设备上第三位小数会略有不同 |
 | `build_codelab_solutions.py` | 生成完成版 `dayN_codelab_solution.ipynb`：填好参考答案，从头运行一遍，检查没有报错、❌、⏳，去掉输出里的本机路径。`python tools/build_codelab_solutions.py 2` 只做 Day 2，不加数字就做全部 |
 
 ## 改 Day 2 的步骤（其他天把文件名里的 2 换成对应的数字）

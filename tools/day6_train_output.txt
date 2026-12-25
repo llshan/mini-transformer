@@ -1,0 +1,92 @@
+0. 手算的例子
+   交叉熵：logits = [2, 1, 0]，softmax = [0.665, 0.245, 0.090]
+     正确答案是第 0 个：−ln 0.665 = 0.408
+     正确答案是第 2 个：−ln 0.090 = 2.408
+     对 logits 的梯度 = softmax − [1, 0, 0] = [-0.335, 0.245, 0.090]：正确答案那格往上推，别的往下压
+     logits = [1000, 0, 0]：直接算 exp(1000) = inf；减掉最大值以后，loss = 0.000
+     65 个字一样可能：loss = 4.174 = ln 65
+   loss 换算成正确答案的概率 e^(−loss)：4.17 -> 0.02，2.5 -> 0.08，1.8 -> 0.17，1.5 -> 0.22
+
+   学习率表：max_lr = 1e-3，warmup = 100，total = 1000，min_lr = 1e-4
+     step            0       49       99      100      325      550      775      999     1000
+     lr       1.00e-05 5.00e-04 1.00e-03 1.00e-03 8.68e-04 5.50e-04 2.32e-04 1.00e-04 1.00e-04
+
+   梯度裁剪：两个参数的梯度 [3, 4] 和 [12]，长度 √(9 + 16 + 144) = 13
+     裁到 1：都乘 1/13 -> [0.231, 0.308] 和 [0.923]，长度 1.000
+
+1. 先背下一个 batch（设备：mps）：4 段、每段 64 个字，同一个 batch 反复训练，学习率 3e-3
+   step        loss    梯度长度
+   0         4.1665        4.83
+   25        1.9978        1.60
+   50        0.3089        3.76
+   75        0.0971        3.98
+   100       0.0046        0.02
+   125       0.0022        0.01
+   150       0.0016        0.00
+   给它这段的前 8 个字 't, for h'，让它接着写 56 个字：
+     原文：'t, for his purpose in the coronation.\nI have not sounded him, no'
+     接着写：'t, for his purpose in the coronation.\nI have not sounded him, no'
+     一模一样：True
+   可它在验证集上的 loss 是 7.76，比瞎猜（ln 65 = 4.17）还差：只背下了这 4 段
+
+2. 叠 8 层（d_model = 64，和 Day 5 一样宽），三种归一化放法。学习率 1e-2（Day 3–5 是 3e-3），不预热
+   最后一列是对照：Post-Norm 用原来的学习率 3e-3
+   验证集 loss（训练了多少步之后）
+   step      Pre-Norm   Post-Norm      OLMo 2  Post，3e-3
+   0            4.191       4.187       4.185       4.187
+   100          2.653       3.349       2.642       2.319
+   200          2.332       3.341       2.277       2.097
+   300          2.200       3.343       2.124       1.983
+   400          2.104       3.341       2.023       1.901
+   500          2.039       3.341       1.948       1.855
+   只按字频猜、完全不看前文，loss 是 3.35
+
+   每一层出口的残差流多大（RMS，平均每个数的大小）：
+                   Pre-Norm   Post-Norm      OLMo 2
+   Embedding           0.18        0.07        0.18
+   第 1 层            44.33        0.97        1.86
+   第 2 层            46.11        1.01        2.26
+   第 3 层            48.65        1.07        2.67
+   第 4 层            59.46        0.95        3.23
+   第 5 层            64.54        0.90        3.74
+   第 6 层            75.50        0.95        4.33
+   第 7 层            77.44        0.99        4.71
+   第 8 层            86.80        0.54        5.33
+
+3. 正式训练：6 层，d_model = 128，8 个 Q 头、2 个 KV 头，Pre-Norm，参数 1,067,712
+   每步 32 段 × 128 个字 = 4,096 个字；2000 步，学习率预热 100 步到 0.003，再按余弦降到 0.0003；梯度裁到 1.0
+   一共看 8.2M 个字，训练集只有 1.0M 个字：每个字平均看 8.2 遍
+   step      学习率   训练 loss   验证 loss  梯度长度    用时
+   0       3.00e-05           —       4.184         —      1s
+   250     2.96e-03       2.184       1.870      0.78     14s
+   500     2.72e-03       1.558       1.689      0.48     27s
+   750     2.29e-03       1.437       1.633      0.42     39s
+   1000    1.76e-03       1.363       1.586      0.39     52s
+   1250    1.21e-03       1.307       1.561      0.38     65s
+   1500    7.36e-04       1.257       1.538      0.38     77s
+   1750    4.14e-04       1.217       1.530      0.40     90s
+   2000    3.00e-04       1.183       1.535      0.41    103s
+
+   梯度长度超过 1、被裁剪的有 36 步，其中 36 步在前 250 步
+   验证集 loss：每段 64 个字（和前几天比）1.548；每段 128 个字 1.535
+   模型存到了 checkpoints/day6.pt，Day 7 接着用
+
+   生成 400 个字（开头给 "ROMEO:\n"，温度 0.8，每次只看最近 128 个字）：
+
+   ROMEO:
+   Well, share you perform.
+   
+   ISABELLA:
+   We are the worst in this execution
+   of fortune on mine own fair come to be with
+   your counsel three against your company.
+   
+   First Lord:
+   Joints that I think yest thou liest this fair;
+   Such scareless to the holy captain and for me
+   Her true late to criminal as pitched before?
+   But stop thy state, we will have a king'd
+   To too summer tongue on our tribunes;
+   But came I ri
+
+总用时 227 秒

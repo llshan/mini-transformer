@@ -1,0 +1,3822 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Mini-Transformer Day 6 逐行代码精讲（带具体举例）</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --surface-2: #f1f5f9;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #475569;
+    --subtle: #64748b;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+    --accent-border: #bfdbfe;
+    --warn-bg: #fffbeb;
+    --warn-border: #fcd34d;
+    --warn-text: #92400e;
+    --good-bg: #ecfdf5;
+    --good-border: #6ee7b7;
+    --good-text: #065f46;
+    --ex-bg: #f0f9ff;
+    --ex-border: #38bdf8;
+    --ex-label: #0369a1;
+    --code-bg: #0f172a;
+    --code-text: #e2e8f0;
+    --code-ln: #64748b;
+    --kw: #c084fc;
+    --fn: #60a5fa;
+    --str: #86efac;
+    --num: #fbbf24;
+    --cmt: #64748b;
+    --cls: #38bdf8;
+    --dec: #f472b6;
+    --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 4px 14px rgba(15, 23, 42, 0.04);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.65;
+  }
+
+  body.hide-ex .ex { display: none; }
+
+  .container {
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 28px 20px 64px;
+  }
+
+  header {
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+    color: #fff;
+    border-radius: 16px;
+    padding: 28px 32px;
+    margin-bottom: 24px;
+    box-shadow: var(--shadow);
+  }
+
+  header h1 {
+    margin: 0 0 8px;
+    font-size: 26px;
+    letter-spacing: -0.01em;
+  }
+
+  header p {
+    margin: 0;
+    color: #cbd5e1;
+    font-size: 15px;
+  }
+
+  .pipeline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+  }
+
+  .pipe-node {
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 10px;
+    padding: 7px 12px;
+    font-size: 13px;
+  }
+
+  .pipe-node strong {
+    display: block;
+    color: #fff;
+    font-size: 13px;
+  }
+
+  .pipe-node span {
+    color: #93c5fd;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+  }
+
+  .pipe-arrow {
+    color: #93c5fd;
+    font-weight: 700;
+    font-size: 16px;
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 18px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 4px 12px;
+  }
+
+  .pill code {
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 20px;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: rgba(248, 250, 252, 0.94);
+    backdrop-filter: blur(8px);
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tab-btn {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    padding: 9px 15px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .tab-btn:hover {
+    border-color: var(--accent-border);
+    color: var(--accent);
+  }
+
+  .tab-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.28);
+  }
+
+  .toggle-ex-btn {
+    margin-left: auto;
+    border: 1px solid var(--ex-border);
+    background: var(--ex-bg);
+    color: var(--ex-label);
+    padding: 8px 13px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .toggle-ex-btn:hover {
+    background: #e0f2fe;
+  }
+
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  .section-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    margin-bottom: 22px;
+    overflow: hidden;
+    box-shadow: var(--shadow);
+  }
+
+  .section-head {
+    padding: 16px 22px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-2);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .section-head h2 {
+    margin: 0;
+    font-size: 17px;
+    color: var(--text);
+  }
+
+  .section-head .range {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    color: var(--accent);
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    padding: 2px 9px;
+    border-radius: 999px;
+  }
+
+  .section-summary {
+    padding: 12px 22px;
+    font-size: 14px;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+    background: #fcfdff;
+  }
+
+  .line-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .line-row {
+    border-bottom: 1px solid var(--border);
+    transition: background 0.12s ease;
+  }
+
+  .line-row:last-child { border-bottom: none; }
+
+  .line-row.blank-row td.code-cell {
+    padding-top: 3px;
+    padding-bottom: 3px;
+  }
+
+  .line-row.blank-row td.note-cell {
+    padding-top: 3px;
+    padding-bottom: 3px;
+    color: #cbd5e1;
+    font-size: 12px;
+  }
+
+  .line-row:not(.blank-row):hover td.note-cell { background: #f8fbff; }
+  .line-row:not(.blank-row):hover td.code-cell { background: #172554; }
+  .line-row.selected td.note-cell { background: #dbeafe; }
+  .line-row.selected td.code-cell { background: #1e3a8a; }
+
+  td.code-cell {
+    width: 47%;
+    background: var(--code-bg);
+    color: var(--code-text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    font-size: 13px;
+    line-height: 1.55;
+    padding: 8px 14px 8px 0;
+    vertical-align: top;
+    white-space: pre;
+    overflow-x: auto;
+    border-right: 1px solid #1e293b;
+  }
+
+  .code-inner {
+    display: flex;
+    align-items: flex-start;
+  }
+
+  .ln {
+    display: inline-block;
+    width: 44px;
+    flex-shrink: 0;
+    text-align: right;
+    padding-right: 12px;
+    color: var(--code-ln);
+    user-select: none;
+  }
+
+  .src {
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  td.note-cell {
+    width: 53%;
+    padding: 9px 18px;
+    vertical-align: top;
+    font-size: 14px;
+    color: var(--text);
+  }
+
+  .note-cell code, .callout code, .lab-card code, .section-summary code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12.5px;
+    background: #eef2ff;
+    color: #1e40af;
+    padding: 1px 5px;
+    border-radius: 5px;
+  }
+
+  .ex {
+    margin-top: 7px;
+    padding: 7px 11px;
+    background: var(--ex-bg);
+    border-left: 3px solid var(--ex-border);
+    border-radius: 0 8px 8px 0;
+    font-size: 13px;
+    color: #1e293b;
+    line-height: 1.55;
+  }
+
+  .ex-tag {
+    display: inline-block;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--ex-label);
+    background: #e0f2fe;
+    padding: 0 6px;
+    border-radius: 4px;
+    margin-right: 6px;
+  }
+
+  .ex pre {
+    margin: 5px 0 0;
+    padding: 6px 9px;
+    background: #ffffff;
+    border: 1px solid #bae6fd;
+    border-radius: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.45;
+    overflow-x: auto;
+    color: #0f172a;
+  }
+
+  .shape-tag {
+    display: inline-block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11.5px;
+    font-weight: 600;
+    background: var(--good-bg);
+    color: var(--good-text);
+    border: 1px solid var(--good-border);
+    padding: 0 6px;
+    border-radius: 6px;
+    margin-left: 4px;
+  }
+
+  .callout {
+    margin: 0;
+    padding: 13px 22px;
+    font-size: 13.5px;
+    border-top: 1px solid var(--border);
+  }
+
+  .callout.warn {
+    background: var(--warn-bg);
+    color: var(--warn-text);
+    border-top-color: var(--warn-border);
+  }
+
+  .callout.info {
+    background: var(--accent-soft);
+    color: #1e3a8a;
+    border-top-color: var(--accent-border);
+  }
+
+  /* Syntax colors */
+  .tok-kw { color: var(--kw); font-weight: 600; }
+  .tok-fn { color: var(--fn); }
+  .tok-cls { color: var(--cls); font-weight: 600; }
+  .tok-str { color: var(--str); }
+  .tok-num { color: var(--num); }
+  .tok-cmt { color: var(--cmt); font-style: italic; }
+  .tok-dec { color: var(--dec); }
+
+  /* Interactive Labs */
+  .lab-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+    gap: 20px;
+  }
+
+  .lab-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px 22px;
+    box-shadow: var(--shadow);
+  }
+
+  .lab-card h3 { margin: 0 0 8px; font-size: 17px; }
+  .lab-card p.desc { margin: 0 0 16px; font-size: 13.5px; color: var(--muted); }
+
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  .slider-row input[type="range"] { flex: 1; accent-color: var(--accent); }
+
+  .temp-badge {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-weight: 700;
+    font-size: 15px;
+    color: var(--accent);
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    padding: 3px 10px;
+    border-radius: 8px;
+    min-width: 78px;
+    text-align: center;
+  }
+
+  .bar-list { display: flex; flex-direction: column; gap: 9px; margin-bottom: 14px; }
+
+  .bar-item {
+    display: grid;
+    grid-template-columns: 44px 1fr 56px;
+    align-items: center;
+    gap: 10px;
+    font-size: 13.5px;
+  }
+
+  .char-box {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-weight: 700;
+    text-align: center;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 3px 0;
+  }
+
+  .bar-track { height: 22px; background: var(--surface-2); border-radius: 6px; overflow: hidden; }
+  .bar-fill { height: 100%; background: linear-gradient(90deg, #3b82f6, #2563eb); border-radius: 6px; transition: width 0.12s ease; }
+  .bar-pct { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; text-align: right; color: var(--muted); font-size: 13px; }
+
+  .stat-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 12px;
+    background: var(--surface-2);
+    border-radius: 10px;
+    font-size: 13.5px;
+  }
+
+  .shift-demo { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow-x: auto; }
+  .char-strip { display: flex; gap: 4px; margin: 8px 0; flex-wrap: wrap; }
+
+  .ch-cell {
+    width: 30px;
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.12s ease;
+  }
+
+  .ch-cell.in-x { background: #dbeafe; border-color: #60a5fa; color: #1e40af; }
+  .ch-cell.in-y { background: #dcfce7; border-color: #4ade80; color: #166534; }
+  .ch-cell.active-pair { transform: translateY(-2px); box-shadow: 0 2px 6px rgba(37, 99, 235, 0.3); border-width: 2px; }
+
+  .btn-group { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+  .mini-btn { border: 1px solid var(--border); background: var(--surface); padding: 4px 10px; border-radius: 7px; font-size: 12.5px; cursor: pointer; }
+  .mini-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  footer { margin-top: 28px; text-align: center; font-size: 13px; color: var(--subtle); }
+
+  @media (max-width: 860px) {
+    .line-table, .line-table tbody, .line-row, td.code-cell, td.note-cell { display: block; width: 100%; }
+    td.code-cell { border-right: none; border-bottom: 1px dashed #334155; }
+    td.note-cell { padding: 8px 14px 12px; }
+    .line-row.blank-row { display: none; }
+    .toggle-ex-btn { margin-left: 0; }
+  }
+
+  /* Day 2 additions */
+  .line-table { table-layout: fixed; }
+  .mini-table { border-collapse: collapse; margin: 8px 0 6px; font-size: 13px; background: #fff; color: var(--text); }
+  .mini-table th, .mini-table td { border: 1px solid var(--border); padding: 4px 10px; text-align: left; vertical-align: top; }
+  .mini-table th { background: var(--surface-2); font-weight: 600; }
+  .mini-table td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; white-space: nowrap; }
+  .mini-table tr.hit td { background: #dbeafe; }
+  .lab-card .mini-table { width: 100%; }
+
+  .calc-grid {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 6px 14px;
+    align-items: baseline;
+    padding: 12px 14px;
+    background: var(--surface-2);
+    border-radius: 10px;
+    font-size: 13.5px;
+    margin-bottom: 12px;
+  }
+  .calc-grid .k { color: var(--muted); }
+  .calc-grid .v { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+
+  .lab-note { padding: 9px 12px; border-radius: 10px; font-size: 13px; border: 1px solid; }
+  .lab-note.warn { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn-text); }
+  .lab-note.good { background: var(--good-bg); border-color: var(--good-border); color: var(--good-text); }
+  .lab-note code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; }
+
+  .mini-btn.on, .mini-btn.on:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  /* Day 3 additions */
+  .lab-card.lab-wide { grid-column: 1 / -1; }
+  .grp-label { font-size: 12.5px; color: var(--muted); font-weight: 600; align-self: center; margin-right: 2px; }
+
+  .mask-wrap { overflow-x: auto; }
+  .mask-table { border-collapse: separate; border-spacing: 3px; margin: 2px 0 12px; font-size: 12.5px; }
+  .mask-table th { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-weight: 600; color: var(--muted); padding: 0 4px; }
+  .mask-table th.row-head { text-align: right; white-space: nowrap; cursor: pointer; }
+  .mask-table th.row-sel, .mask-table th.col-sel { color: var(--accent); }
+  .mcell { width: 30px; height: 28px; text-align: center; border-radius: 6px; border: 1px solid var(--border); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-weight: 700; cursor: pointer; transition: all 0.12s ease; }
+  .mcell.on { background: #dbeafe; border-color: #93c5fd; color: #1e40af; }
+  .mcell.off { background: var(--surface-2); color: #94a3b8; }
+  .mcell.in-row { box-shadow: inset 0 0 0 1px var(--accent); }
+  .mcell.picked { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  .att-io { overflow-x: auto; margin-bottom: 10px; }
+  .att-in td, .att-in th { text-align: center; }
+  .att-in td { padding: 3px 4px; }
+  .num-in { width: 48px; padding: 3px 4px; border: 1px solid var(--border); border-radius: 6px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; text-align: right; }
+  .num-in:focus { outline: 2px solid var(--accent-border); border-color: var(--accent); }
+  .mat-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+  .mat-box { background: var(--surface-2); border-radius: 10px; padding: 8px 10px; }
+  .mat-title { font-size: 12.5px; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+  .mat { border-collapse: collapse; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; }
+  .mat td { padding: 3px 7px; text-align: right; border: 1px solid var(--border); background: #fff; min-width: 48px; }
+  .mat th { padding: 2px 6px; color: var(--muted); font-weight: 600; font-size: 11.5px; text-align: right; }
+  .mat td.ninf { color: #94a3b8; }
+  .mat td.leak { box-shadow: inset 0 0 0 2px #f59e0b; }
+  .mat td.sum { background: transparent; border: none; color: var(--muted); }
+
+  .spark { display: flex; align-items: flex-end; gap: 1px; height: 90px; padding: 4px; background: var(--surface-2); border-radius: 8px; }
+  .spark-bar { flex: 1; min-height: 1px; background: linear-gradient(180deg, #3b82f6, #2563eb); border-radius: 2px 2px 0 0; }
+  .spark-cap { font-size: 12px; color: var(--subtle); margin: 4px 0 12px; }
+
+  .cc-cols { display: flex; gap: 3px; flex-wrap: wrap; margin: 4px 0 12px; }
+  .cc-col { width: 24px; display: flex; flex-direction: column; align-items: center; }
+  .cc-track { width: 100%; height: 60px; background: var(--surface-2); border-radius: 6px; display: flex; align-items: flex-end; overflow: hidden; }
+  .cc-fill { width: 100%; background: linear-gradient(180deg, #f59e0b, #d97706); }
+  .cc-val { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 10px; color: var(--muted); margin-top: 2px; white-space: nowrap; }
+  .ch-cell.changed { background: #fef3c7; border-color: #f59e0b; color: #92400e; }
+  #cc-base, #cc-mod { gap: 3px; }
+  #cc-base .ch-cell, #cc-mod .ch-cell { width: 24px; }
+
+  /* Day 4 additions */
+  .nc { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 26px; padding: 0 3px; border-radius: 5px; border: 1px solid var(--border); background: var(--surface-2); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; font-weight: 600; }
+  .nc.p0 { background: #dbeafe; border-color: #93c5fd; color: #1e40af; }
+  .nc.p1 { background: #dcfce7; border-color: #86efac; color: #166534; }
+  .nc.p2 { background: #fef3c7; border-color: #fcd34d; color: #92400e; }
+  .nc.p3 { background: #ede9fe; border-color: #c4b5fd; color: #5b21b6; }
+  .nc.bad { box-shadow: inset 0 0 0 2px #f97316; }
+  .nc.future { box-shadow: inset 0 0 0 2px #dc2626; }
+  .sm-wrap { overflow-x: auto; margin-bottom: 10px; }
+  .sm-block { background: var(--surface-2); border-radius: 10px; padding: 8px 10px; margin-bottom: 10px; display: inline-block; min-width: 100%; }
+  .sm-title { font-size: 12.5px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+  .sm-row { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
+  .sm-lab { width: 46px; flex: none; font-size: 12px; color: var(--muted); text-align: right; white-space: nowrap; }
+  .sm-grp { display: inline-flex; gap: 2px; padding: 2px; border-radius: 6px; }
+  .sm-grp.g-on { background: #fff; box-shadow: inset 0 0 0 1px var(--border); }
+  .sm-gl { display: inline-flex; justify-content: center; font-size: 11px; color: var(--subtle); }
+  .sm-heads { display: flex; flex-wrap: wrap; gap: 10px; }
+  .sm-head { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; }
+  .sm-legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; color: var(--muted); margin: 2px 0 10px; align-items: center; }
+  .sm-legend .nc { min-width: 22px; height: 20px; }
+
+  .kv-rows { overflow-x: auto; margin-bottom: 10px; }
+  .kv-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+  .kv-lab { width: 150px; flex: none; font-size: 12.5px; color: var(--muted); }
+  .kv-cells { display: flex; flex-wrap: wrap; gap: 3px; }
+  .kvc { width: 30px; height: 34px; border-radius: 6px; border: 1px solid rgba(15, 23, 42, 0.12); display: inline-flex; flex-direction: column; align-items: center; justify-content: center; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; cursor: pointer; line-height: 1.1; }
+  .kvc small { font-size: 9px; opacity: 0.75; }
+  .kvc b { font-size: 12px; }
+  .kvc.sel { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .kvc.dim { opacity: 0.35; }
+
+  .kvcalc-in { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 14px; margin-bottom: 12px; font-size: 13px; }
+  .kvcalc-in label { display: flex; flex-direction: column; gap: 3px; color: var(--muted); }
+  .kvcalc-in .num-in { width: 100%; }
+  .big-num { font-size: 20px; font-weight: 700; color: var(--accent); }
+
+  .qk-table td, .qk-table th { text-align: center; vertical-align: middle; }
+  .qk-table .bar-track { width: 110px; height: 14px; display: inline-block; vertical-align: middle; }
+  .qk-table .bar-fill { display: block; }
+  .qk-table td.lbl { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-weight: 700; }
+
+  /* Day 5 additions */
+  .ra-wrap { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+  .ra-svg { width: 260px; height: 260px; flex: none; background: var(--surface-2); border-radius: 10px; }
+  .ra-side { flex: 1; min-width: 260px; }
+  .svg-lab { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; fill: var(--text); }
+  .svg-lab.muted { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; font-size: 11.5px; font-weight: 600; fill: var(--muted); }
+  .svg-lab.tick { font-size: 11px; font-weight: 400; fill: var(--subtle); }
+  .svg-lab { paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; }
+
+  .clock-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .clock { background: var(--surface-2); border-radius: 10px; padding: 6px 8px; text-align: center; font-size: 11.5px; line-height: 1.45; color: var(--muted); min-width: 104px; }
+  .clock.small { min-width: 0; width: 50px; padding: 3px 2px; font-size: 10px; line-height: 1.3; }
+  .clock b { color: var(--text); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .clock svg { display: block; margin: 0 auto 3px; }
+  .clock.slow { box-shadow: inset 0 0 0 1.5px var(--accent-border); }
+  .num-in.wide { width: 96px; }
+
+  .chart-wrap { width: 100%; overflow-x: auto; margin-bottom: 8px; }
+  .chart-svg { width: 100%; min-width: 560px; height: auto; display: block; background: #fff; border: 1px solid var(--border); border-radius: 10px; }
+
+  .rc-rows { overflow-x: auto; margin-bottom: 10px; }
+  .rc-row { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+  .rc-lab { width: 150px; flex: none; font-size: 12.5px; color: var(--muted); text-align: right; white-space: nowrap; }
+  .rc-cells { display: flex; gap: 3px; }
+  .nc.rc { min-width: 62px; height: 36px; flex-direction: column; line-height: 1.15; font-weight: 400; }
+  .nc.rc b { font-size: 12px; }
+  .nc.rc small { font-size: 9.5px; opacity: 0.8; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; }
+
+  /* Day 6 additions */
+  .ce-lab { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); margin-right: 6px; }
+  .ce-lab .num-in { width: 84px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Mini-Transformer Day 6 逐行代码精讲（带具体举例）</h1>
+    <p>左代码、右精讲 + 蓝色“举例”块，完整覆盖 <code>solutions/day6_solution.py</code>，并对照 <code>day6_skeleton.py</code> 的 4 个 TODO。页面上的计算结果都是用 PyTorch 实际跑出来的；“常见坑”里每一条都是把参考答案改坏一处、再跑 <code>test_day6.py</code> 的实测结果；loss 等训练结果引自 <code>train_day6.py</code> 用参考答案在一台 Mac（Apple 芯片，MPS）上跑出的实际输出（换一台机器，第三位小数可能不一样）。点击任意行可锁定高亮。</p>
+    <div class="pipeline">
+      <div class="pipe-node"><strong>lr_at(step) → param_groups</strong><span>第 250 步 2.96e-3</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>x、y</strong><span>[32, 128]</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>model(x)：6 × Block → norm_f → x @ w.T</strong><span>[32, 128, 65]</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>cross_entropy：摊平 → lse − picked → 平均</strong><span>[4096, 65] → [4096] → []</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>zero_grad → backward</strong><span>68 个梯度张量</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>clip_grad_norm</strong><span>总长度 → 系数 ≤ 1</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>opt.step()</strong><span>AdamW</span></div>
+    </div>
+  </header>
+
+  <div class="legend">
+    <span class="pill"><code>B</code> batch：一次喂几段文字（32）</span>
+    <span class="pill"><code>T</code> 每段几个字（正式训练 128）</span>
+    <span class="pill"><code>V</code> 字表大小（65）</span>
+    <span class="pill"><code>N</code> = B × T：摊平以后的行数（4,096）</span>
+    <span class="pill"><code>D</code> 残差流宽度 <code>d_model</code>（正式训练 128，实验 2 是 64）</span>
+    <span class="pill"><code>L</code> 层数（正式训练 6，实验 2 是 8）</span>
+    <span class="pill"><code>norm_pos</code> "pre" / "post" / "olmo2"</span>
+    <span class="pill"><code>max_lr</code>、<code>warmup</code>、<code>total</code>、<code>min_lr</code> 学习率表（正式训练 3e-3、100、2000、3e-4）</span>
+    <span class="pill"><code>max_norm</code> 梯度长度的上限（1.0）</span>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab-btn active" data-tab="sol">1. solutions/day6_solution.py（102 行）</button>
+    <button class="tab-btn" data-tab="todo">2. day6_skeleton.py 的 4 个 TODO</button>
+    <button class="tab-btn" data-tab="pit">3. 常见坑（错误写法实测）</button>
+    <button class="tab-btn" data-tab="shape">4. 形状、手算、参数量</button>
+    <button class="tab-btn" data-tab="lab">5. 互动图解（交叉熵 / 放法 / 学习率 / 裁剪）</button>
+    <button class="toggle-ex-btn" id="toggle-ex" type="button">隐藏举例</button>
+  </div>
+
+  <div id="tab-sol" class="tab-panel active"></div>
+  <div id="tab-todo" class="tab-panel"></div>
+  <div id="tab-pit" class="tab-panel"></div>
+  <div id="tab-shape" class="tab-panel"></div>
+
+  <div id="tab-lab" class="tab-panel">
+    <div class="lab-grid">
+      <div class="lab-card lab-wide">
+        <h3>实验 A：交叉熵计算器</h3>
+        <p class="desc">只看 3 个字 [空格, o, y]。改 3 个 logits、选正确答案，按 <code>cross_entropy</code> 的写法一步一步算：每个数减掉最大值 m，lse = m + ln Σ e<sup>z − m</sup>，loss = lse − z<sub>答案</sub>。梯度是 softmax − one-hot（这里 N = 1，不用再除）。这一步一步是用 JavaScript 的 64 位浮点算的；下面还用两种“坑 1”的写法在 float32（PyTorch 默认的精度）里各算一遍：e 的次方超过 3.4 × 10<sup>38</sup> 就成了 inf，小于 10<sup>−45</sup> 左右就成了 0。</p>
+        <div class="btn-group">
+          <span class="grp-label">例子</span>
+          <button class="mini-btn ce-preset" data-z="2,1,0" data-a="0">[2, 1, 0]，答案空格（白板）</button>
+          <button class="mini-btn ce-preset" data-z="1,0,0" data-a="2">[1, 0, 0]，答案 y（看到 "to "）</button>
+          <button class="mini-btn ce-preset" data-z="0,0,0" data-a="0">[0, 0, 0]（一样可能）</button>
+          <button class="mini-btn ce-preset" data-z="0,30,0" data-a="1">[0, 30, 0]（几乎确定）</button>
+          <button class="mini-btn ce-preset" data-z="1000,0,0" data-a="0">[1000, 0, 0]（溢出）</button>
+          <button class="mini-btn ce-preset" data-z="0,1000,-1000" data-a="2">[0, 1000, −1000]，答案 y（测试的第二行）</button>
+        </div>
+        <div class="btn-group">
+          <span class="grp-label">logits z</span>
+          <label class="ce-lab" for="ce-z0">空格 <input class="num-in wide" id="ce-z0" type="number" step="0.5" value="2" /></label>
+          <label class="ce-lab" for="ce-z1">o <input class="num-in wide" id="ce-z1" type="number" step="0.5" value="1" /></label>
+          <label class="ce-lab" for="ce-z2">y <input class="num-in wide" id="ce-z2" type="number" step="0.5" value="0" /></label>
+        </div>
+        <div class="btn-group">
+          <span class="grp-label">正确答案</span>
+          <button class="mini-btn ce-ans" data-a="0">空格（第 0 个）</button>
+          <button class="mini-btn ce-ans" data-a="1">o（第 1 个）</button>
+          <button class="mini-btn ce-ans" data-a="2">y（第 2 个）</button>
+        </div>
+        <div class="chart-wrap"><svg class="chart-svg" id="ce-svg" viewBox="0 0 760 210" role="img" aria-label="softmax 概率和梯度的柱状图"></svg></div>
+        <div class="att-io"><table class="mini-table" id="ce-table"></table></div>
+        <div class="calc-grid" id="ce-calc"></div>
+        <div class="lab-note good" id="ce-note"></div>
+      </div>
+
+      <div class="lab-card lab-wide">
+        <h3>实验 B：三种放法：x 还剩多少，残差流多大</h3>
+        <p class="desc">白板 1.2 节的简化算法。F 把 RMS 为 1 的输入变成 RMS 为 r 的输出，方向和 x 不相关。每层两半（注意力、MLP），L 层一共 2L 个半层。<strong>Post-Norm：</strong>x + F(x) 的 RMS 是 √(1 + r²)，Norm 把它除回 1，原来的 x 只剩 1/√(1 + r²)。<strong>Pre-Norm：</strong>每一半往残差流里加 RMS 为 r 的东西，没人管。<strong>OLMo 2：</strong>每一半加的是 Norm(F(x))，RMS 是 1（Norm 的权重，开始是 1），和 r 无关。Embedding 很小，当成 0。</p>
+        <div class="btn-group">
+          <span class="grp-label">例子</span>
+          <button class="mini-btn nb-preset" data-r="0.5" data-l="8">r = 0.5，8 层</button>
+          <button class="mini-btn nb-preset" data-r="1" data-l="8">r = 1，8 层</button>
+          <button class="mini-btn nb-preset" data-r="3" data-l="8">r = 3，8 层</button>
+          <button class="mini-btn nb-preset" data-r="0.01" data-l="8">r = 0.01（刚初始化），8 层</button>
+          <button class="mini-btn nb-preset" data-r="1" data-l="6">r = 1，6 层（正式训练）</button>
+        </div>
+        <div class="slider-row">
+          <label for="nb-r"><strong>r</strong></label>
+          <input id="nb-r" type="range" min="0" max="500" step="1" value="100" />
+          <span class="temp-badge" id="nb-r-val">r = 1.00</span>
+          <label for="nb-l"><strong>层数 L</strong></label>
+          <input id="nb-l" type="range" min="1" max="32" step="1" value="8" />
+          <span class="temp-badge" id="nb-l-val">L = 8</span>
+        </div>
+        <div class="chart-wrap"><svg class="chart-svg" id="nb-svg" viewBox="0 0 760 260" role="img" aria-label="Post-Norm 下 x 剩下的比例，和三种放法的残差流大小"></svg></div>
+        <div class="calc-grid" id="nb-calc"></div>
+        <div class="lab-note good" id="nb-note"></div>
+        <p class="desc" style="margin:12px 0 4px;">对照：实验 2 实测（8 层、D = 64、学习率 1e-2、训练 500 步）每一层出口的残差流 RMS。Pre-Norm 的 r 被大学习率推得很大，所以第 1 层出口就是 44.33。</p>
+        <div class="att-io"><table class="mini-table" id="nb-table"></table></div>
+      </div>
+
+      <div class="lab-card lab-wide">
+        <h3>实验 C：学习率表 lr_at</h3>
+        <p class="desc">和 <code>lr_at</code> 一样的三段：前 warmup 步线性升到 max_lr，之后沿半个余弦波降到 min_lr，从第 total 步起一直是 min_lr。拖 4 个参数看曲线，拖 step 读数。“写法”换成坑 8、坑 9 里的错误写法，橙色虚线画出它和参考答案差在哪儿。</p>
+        <div class="btn-group">
+          <span class="grp-label">例子</span>
+          <button class="mini-btn lr-preset" data-p="board">白板（1e-3、100、1000、1e-4）</button>
+          <button class="mini-btn lr-preset" data-p="big">正式训练（3e-3、100、2000、3e-4）</button>
+          <button class="mini-btn lr-preset" data-p="test">test_train_step（3e-3、10、150、0）</button>
+          <button class="mini-btn lr-preset" data-p="flat">Day 1–5：一直 3e-3</button>
+        </div>
+        <div class="slider-row">
+          <label for="lr-max"><strong>max_lr</strong></label>
+          <input id="lr-max" type="range" min="0" max="8" step="1" value="4" />
+          <span class="temp-badge" id="lr-max-val">1e-3</span>
+          <label for="lr-min"><strong>min_lr</strong></label>
+          <input id="lr-min" type="range" min="0" max="100" step="5" value="10" />
+          <span class="temp-badge" id="lr-min-val">1e-4</span>
+        </div>
+        <div class="slider-row">
+          <label for="lr-warm"><strong>warmup</strong></label>
+          <input id="lr-warm" type="range" min="0" max="1000" step="10" value="100" />
+          <span class="temp-badge" id="lr-warm-val">100</span>
+          <label for="lr-total"><strong>total</strong></label>
+          <input id="lr-total" type="range" min="100" max="5000" step="50" value="1000" />
+          <span class="temp-badge" id="lr-total-val">1000</span>
+        </div>
+        <div class="btn-group">
+          <span class="grp-label">写法</span>
+          <button class="mini-btn lr-mode" data-mode="ref">参考答案</button>
+          <button class="mini-btn lr-mode" data-mode="noplus1">坑 8：没加 1</button>
+          <button class="mini-btn lr-mode" data-mode="le">坑 8：step &lt;= warmup</button>
+          <button class="mini-btn lr-mode" data-mode="progress">坑 9：progress 没减 warmup</button>
+          <button class="mini-btn lr-mode" data-mode="nomin">坑 9：忘了 min_lr</button>
+        </div>
+        <div class="chart-wrap"><svg class="chart-svg" id="lr-svg" viewBox="0 0 760 250" role="img" aria-label="学习率随 step 变化的曲线"></svg></div>
+        <div class="slider-row">
+          <label for="lr-step"><strong>step</strong></label>
+          <input id="lr-step" type="range" min="0" max="1100" step="1" value="550" />
+          <span class="temp-badge" id="lr-step-val">550</span>
+        </div>
+        <div class="calc-grid" id="lr-calc"></div>
+        <div class="lab-note good" id="lr-note"></div>
+      </div>
+
+      <div class="lab-card lab-wide">
+        <h3>实验 D：梯度裁剪 clip_grad_norm</h3>
+        <p class="desc">参数 a 有两个数，梯度 g = [g<sub>1</sub>, g<sub>2</sub>]，画成平面上的箭头。虚线圆的半径是 max_norm。箭头伸出圆外，就整体缩短到圆上，方向不变；在圆里面，不动。打开“加上参数 b”，就是白板 1.4 节的例子：所有参数的梯度拼成一个长向量算长度，b 的梯度 [12] 不在图上。</p>
+        <div class="btn-group">
+          <span class="grp-label">例子</span>
+          <button class="mini-btn gc-preset" data-g1="3" data-g2="4" data-m="1" data-b="1">[3, 4] 和 [12]，裁到 1（白板）</button>
+          <button class="mini-btn gc-preset" data-g1="3" data-g2="4" data-m="1" data-b="0">[3, 4]，裁到 1</button>
+          <button class="mini-btn gc-preset" data-g1="6" data-g2="8" data-m="5" data-b="0">[6, 8]，裁到 5</button>
+          <button class="mini-btn gc-preset" data-g1="6" data-g2="8" data-m="20" data-b="0">[6, 8]，裁到 20</button>
+          <button class="mini-btn gc-preset" data-g1="0.3" data-g2="0.4" data-m="1" data-b="0">[0.3, 0.4]，裁到 1（测试）</button>
+        </div>
+        <div class="slider-row">
+          <label for="gc-g1"><strong>g<sub>1</sub></strong></label>
+          <input id="gc-g1" type="range" min="-150" max="150" step="1" value="30" />
+          <span class="temp-badge" id="gc-g1-val">3.0</span>
+          <label for="gc-g2"><strong>g<sub>2</sub></strong></label>
+          <input id="gc-g2" type="range" min="-150" max="150" step="1" value="40" />
+          <span class="temp-badge" id="gc-g2-val">4.0</span>
+        </div>
+        <div class="slider-row">
+          <label for="gc-max"><strong>max_norm</strong></label>
+          <input id="gc-max" type="range" min="1" max="40" step="1" value="2" />
+          <span class="temp-badge" id="gc-max-val">1.0</span>
+          <button class="mini-btn" id="gc-b" type="button">加上参数 b，梯度 [12]</button>
+        </div>
+        <div class="ra-wrap">
+          <svg class="ra-svg" id="gc-svg" viewBox="0 0 260 260" role="img" aria-label="裁剪前后的梯度箭头"></svg>
+          <div class="ra-side">
+            <div class="calc-grid" id="gc-calc"></div>
+            <div class="lab-note good" id="gc-note"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-card" style="margin-top:20px;">
+      <div class="section-head">
+        <h2>Day 6：一页纸</h2>
+        <span class="range">核心直觉</span>
+      </div>
+      <div style="padding:16px 22px;font-size:14px;color:var(--text);">
+        <p style="margin-top:0;"><strong>交叉熵：</strong>每个位置 −ln p(正确答案)，再求平均。不用真的算 softmax：</p>
+        <p style="font-family:ui-monospace,Menlo,monospace;background:var(--surface-2);padding:10px 14px;border-radius:8px;margin:10px 0;">
+          m = 每一行的最大值，　lse = m + ln Σ e<sup>z − m</sup>，　loss = 平均(lse − z<sub>答案</sub>)，　梯度 = (softmax − one-hot) / N
+        </p>
+        <p>先减最大值，e 的次方最大是 1，不会溢出（float32 的 e<sup>89</sup> 就是 inf）。反过来读：e<sup>−loss</sup> 是平均给正确答案的概率，4.17 → 0.02（瞎猜），1.548 → 0.21。</p>
+        <p><strong>归一化放在哪儿：</strong>Pre-Norm x + F(Norm(x))；Post-Norm Norm(x + F(x))；OLMo 2 x + Norm(F(x))。Post-Norm 每过一个 Norm，x 只剩 1/√(1 + r²)，学习率一大（8 层、1e-2）就卡在 3.34，和只按字频猜一样；Pre-Norm 训得动，可残差流从 44.33 长到 86.80，没人管；OLMo 2 两头都顾上，1.948 最好，残差流只慢慢长到 5.33（简化估算是 √16 = 4）。Post-Norm 每层出口已经归一化，<code>norm_f</code> 换成 <code>nn.Identity()</code>。</p>
+        <p style="font-family:ui-monospace,Menlo,monospace;background:var(--surface-2);padding:10px 14px;border-radius:8px;margin:10px 0;">
+          lr(s) = max_lr · (s + 1)/warmup（s &lt; warmup）；min_lr + ½(max_lr − min_lr)(1 + cos(π · (s − warmup)/(total − warmup)))；min_lr（s ≥ total）<br>
+          coef = min(1, max_norm / (总长度 + 1e-6))，　每个梯度原地乘 coef，　返回裁剪前的总长度
+        </p>
+        <p><strong>一步训练的顺序：</strong>设学习率 → 前向算 loss → <code>zero_grad</code> → <code>backward</code> → 裁剪 → <code>step</code> → 返回 <code>loss.item()</code>、<code>gnorm.item()</code>。裁剪要在 backward 之后、step 之前。</p>
+        <p style="margin-bottom:0;"><strong>训练结果（MPS）：</strong>先背一个 batch：100 步 loss 降到 0.0046，一字不差地接出原文，可验证集 7.76，比瞎猜还差。正式训练 6 层、1,067,712 个参数、2000 步：验证集 loss <strong>1.548</strong>（每段 64 个字，Day 5 是 1.82），训练集 1.183；超过 1 被裁剪的 36 步全在前 250 步。生成的文本有了人名、台词的格式和像样的句子。</p>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    Mini-Transformer Day 6 逐行精讲（带具体举例）· 源码路径：<code>solutions/day6_solution.py</code> &amp; <code>day6_skeleton.py</code> · 教程：<code>docs/day6.md</code> · 测试：<code>test_day6.py</code> · 训练：<code>train_day6.py</code>
+  </footer>
+</div>
+
+<script>
+// Tuple format: [lineNumber, sourceCode, explanationHtml, optionalExampleHtml]
+
+const SOL_SECTIONS = [
+ {
+  "title": "1. 模块说明与导入",
+  "range": "L1 – L15",
+  "summary": "Day 1–5 的部件全部从参考答案导入。今天新写的是 4 个函数（<code>cross_entropy<\/code>、<code>lr_at<\/code>、<code>clip_grad_norm<\/code>、<code>train_step<\/code>）和 <code>Block.forward<\/code> 的三种放法；<code>MultiHeadAttention<\/code>、<code>MinimalLM<\/code> 继承 Day 5，各只多几行。",
+  "lines": [
+   [
+    1,
+    "\"\"\"Day 6 参考答案。先自己写，写完或卡住再看。\"\"\"",
+    "模块 docstring。和前几天一样：先自己写，写完或卡住再看。"
+   ],
+   [
+    2,
+    "import math",
+    "导入 math。只在 <code>lr_at<\/code> 里用：<code>math.cos<\/code>、<code>math.pi<\/code>。学习率是一个普通的 Python 数，不用张量。",
+    "第 550 步 progress = 0.5，<code>math.cos(math.pi * 0.5)<\/code> 实测是 6.1e-17，不是正好 0（π 存不精确），学习率还是 5.5e-4。"
+   ],
+   [
+    3,
+    "",
+    ""
+   ],
+   [
+    4,
+    "import torch",
+    "导入 PyTorch。这个文件里用到 <code>torch.log<\/code>、<code>torch.exp<\/code>、<code>torch.arange<\/code>、<code>torch.sqrt<\/code>、<code>torch.clamp<\/code>。"
+   ],
+   [
+    5,
+    "import torch.nn as nn",
+    "导入 <code>nn<\/code>。<code>Block<\/code> 继承 <code>nn.Module<\/code>；<code>MinimalLM<\/code> 用 <code>nn.ModuleList<\/code> 装 block，Post-Norm 时用 <code>nn.Identity<\/code> 换掉 <code>norm_f<\/code>。"
+   ],
+   [
+    6,
+    "",
+    ""
+   ],
+   [
+    7,
+    "from solutions.day1_solution import CharTokenizer, ManualEmbedding, stable_softmax  # noqa: F401",
+    "从 Day 1 导入三个部件。这个文件里一个都没直接用，是给训练脚本用的：它写的是 <code>m.CharTokenizer<\/code>；第 0 部分用 <code>m.stable_softmax<\/code> 算 softmax，第 3 部分生成文本也用它。<code># noqa: F401<\/code> 告诉代码检查工具“导入了没用到”是故意的。"
+   ],
+   [
+    8,
+    "from solutions.day2_solution import ManualLinear, RMSNorm, SwiGLU, swiglu_hidden_dim  # noqa: F401",
+    "从 Day 2 导入。<code>RMSNorm<\/code>、<code>SwiGLU<\/code> 在 Block 里用（L45–L48），<code>swiglu_hidden_dim<\/code> 在 L69 用。<code>ManualLinear<\/code> 没直接用：投影由 Day 4 的 <code>__init__<\/code> 建。"
+   ],
+   [
+    9,
+    "from solutions.day3_solution import attention, causal_mask  # noqa: F401",
+    "Day 3 的 <code>attention<\/code>，L35 调用，一行没改。<code>causal_mask<\/code> 没用到。"
+   ],
+   [
+    10,
+    "from solutions.day4_solution import split_heads, merge_heads, repeat_kv  # noqa: F401",
+    "Day 4 的拆头、合头、复制 KV 头，L27–L29、L35–L36 用。"
+   ],
+   [
+    11,
+    "from solutions.day5_solution import rotate_half, rope_cos_sin, apply_rope  # noqa: F401",
+    "Day 5 的 RoPE。<code>rope_cos_sin<\/code>、<code>apply_rope<\/code> 在 L31、L33 用；<code>rotate_half<\/code> 在 <code>apply_rope<\/code> 里面用。"
+   ],
+   [
+    12,
+    "from solutions.day5_solution import MultiHeadAttention as Day5MHA",
+    "Day 5 的多头注意力改名成 <code>Day5MHA<\/code> 导入。L25 继承它，<code>__init__<\/code> 不用重写，只重写 <code>forward<\/code>。"
+   ],
+   [
+    13,
+    "from solutions.day5_solution import MinimalLM as Day5LM",
+    "Day 5 的模型改名成 <code>Day5LM<\/code> 导入。L61 继承它：换掉 <code>blocks<\/code>，Post-Norm 时再换掉 <code>norm_f<\/code>。"
+   ],
+   [
+    14,
+    "",
+    ""
+   ],
+   [
+    15,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "2. cross_entropy：从 logits 到一个数",
+  "range": "L16 – L24 · TODO 1",
+  "summary": "loss = 每个位置 −ln p(正确答案) 的平均。不用真的算 softmax：−ln p = lse − z<sub>答案<\/sub>，lse = ln Σ e<sup>z<\/sup>。先减掉每一行的最大值，exp 才不会溢出。前向和梯度都和 <code>F.cross_entropy<\/code> 一样。下面的举例用白板 1.1 节的“to y”：只看 3 个字 [空格, o, y]，3 个位置。",
+  "callout": [
+   {
+    "type": "info",
+    "html": "<strong>“to y” 一步一步（白板 1.1 节的 3 × 3 例子，实测）：<\/strong><table class='mini-table'><tr><th>看到<\/th><th>logits z（空格, o, y）<\/th><th>m<\/th><th>Σ e<sup>z − m<\/sup><\/th><th>lse<\/th><th>答案<\/th><th>picked<\/th><th>lse − picked<\/th><\/tr><tr><td>\"t\"<\/td><td class='mono'>[0, 2, 1]<\/td><td class='mono'>2<\/td><td class='mono'>1.503<\/td><td class='mono'>2.408<\/td><td class='mono'>o（第 1 个）<\/td><td class='mono'>2<\/td><td class='mono'>0.408<\/td><\/tr><tr><td>\"to\"<\/td><td class='mono'>[2, 1, 0]<\/td><td class='mono'>2<\/td><td class='mono'>1.503<\/td><td class='mono'>2.408<\/td><td class='mono'>空格（第 0 个）<\/td><td class='mono'>2<\/td><td class='mono'>0.408<\/td><\/tr><tr><td>\"to \"<\/td><td class='mono'>[1, 0, 0]<\/td><td class='mono'>1<\/td><td class='mono'>1.736<\/td><td class='mono'>1.551<\/td><td class='mono'>y（第 2 个）<\/td><td class='mono'>0<\/td><td class='mono'>1.551<\/td><\/tr><tr class='hit'><td>平均<\/td><td class='mono'><\/td><td class='mono'><\/td><td class='mono'><\/td><td class='mono'><\/td><td class='mono'><\/td><td class='mono'><\/td><td class='mono'><strong>0.789<\/strong><\/td><\/tr><\/table>第 3 行 loss 大：看到 \"to \" 时，softmax 是 [0.576, 0.212, 0.212]，模型觉得空格最可能，正确答案 y 只给了 0.212，−ln 0.212 = 1.551。平均 0.789，和 <code>F.cross_entropy<\/code> 实测一样（都是 0.78889）。标签页 4 第 2 节逐行跑了这个例子。"
+   },
+   {
+    "type": "info",
+    "html": "<strong>梯度：softmax − one-hot，再除以 N。<\/strong>L17–L22 只写了前向，<code>loss.backward()<\/code> 时 autograd 自动求出来的梯度正好是这个：<table class='mini-table'><tr><th>看到<\/th><th>softmax p<\/th><th>减去 one-hot<\/th><th>p − one-hot<\/th><th>除以 N = 3（autograd 实测）<\/th><\/tr><tr><td>\"t\"<\/td><td class='mono'>[0.090, 0.665, 0.245]<\/td><td class='mono'>[0, 1, 0]<\/td><td class='mono'>[0.090, −0.335, 0.245]<\/td><td class='mono'>[0.030, −0.112, 0.082]<\/td><\/tr><tr><td>\"to\"<\/td><td class='mono'>[0.665, 0.245, 0.090]<\/td><td class='mono'>[1, 0, 0]<\/td><td class='mono'>[−0.335, 0.245, 0.090]<\/td><td class='mono'>[−0.112, 0.082, 0.030]<\/td><\/tr><tr><td>\"to \"<\/td><td class='mono'>[0.576, 0.212, 0.212]<\/td><td class='mono'>[0, 0, 1]<\/td><td class='mono'>[0.576, 0.212, −0.788]<\/td><td class='mono'>[0.192, 0.071, −0.263]<\/td><\/tr><\/table>梯度下降是减去梯度：答案那一格（负数）往上推，别的格往下压，压多少和它的概率成正比。每一行加起来是 0（实测 −7.5e-09、5.6e-09、0，只是浮点舍入）：softmax 加起来是 1，one-hot 也是 1。p 越接近 one-hot，梯度越小，猜对了就不怎么改了。“互动图解”实验 A 可以改 logits 看。"
+   },
+   {
+    "type": "warn",
+    "html": "<strong>常见错误（实测见“常见坑”第 1–5 条）：<\/strong>① 不减最大值，或者先算 softmax 再取 −ln：平时没事，logits 一大就是 inf，只挂 <code>test_cross_entropy_is_stable<\/code> 1 个。② 求和不求平均、正负号反了：各挂 3 个。③ 忘了摊平：<code>[B, T, V]<\/code> 时报 <code>IndexError<\/code>。④ <code>lse<\/code> 留成 <code>[N, 1]<\/code>：10 个测试全过，可中间多出一个 N × N 的表。"
+   }
+  ],
+  "lines": [
+   [
+    16,
+    "def cross_entropy(logits: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:",
+    "logits：<span class='shape-tag'>[..., V]<\/span>；targets：<span class='shape-tag'>[...]<\/span>，每个位置正确答案的编号（0 到 V − 1 的整数）。返回一个数（0 维张量）。",
+    "训练时 logits <code>[32, 128, 65]<\/code>、targets <code>[32, 128]<\/code>。白板的例子：logits <code>[1, 3, 3]<\/code>，targets <code>[[1, 0, 2]]<\/code>。"
+   ],
+   [
+    17,
+    "    logits = logits.reshape(-1, logits.shape[-1])",
+    "摊平成 N 行：<code>reshape(-1, V)<\/code>，-1 让 PyTorch 自己算 N = B × T。每一行是一个位置的 V 个 logits。<code>logits.shape[-1]<\/code> 就是 V。",
+    "<code>[32, 128, 65]<\/code> → <code>[4096, 65]<\/code>。白板例子 <code>[1, 3, 3]<\/code> → <code>[3, 3]<\/code>：第 0 行 [0, 2, 1]（看到 \"t\"），第 1 行 [2, 1, 0]（\"to\"），第 2 行 [1, 0, 0]（\"to \"）。<br>本来就是 <code>[N, V]<\/code> 的，摊平了不变，所以测试直接传 <code>[[2, 1, 0]]<\/code> 也能用。"
+   ],
+   [
+    18,
+    "    targets = targets.reshape(-1)",
+    "答案也摊平成 <span class='shape-tag'>[N]<\/span>，和 logits 的行一一对应。",
+    "<code>[[1, 0, 2]]<\/code> → <code>[1, 0, 2]<\/code>：第 0 行的答案是 o，第 1 行是空格，第 2 行是 y。训练时 <code>[32, 128]<\/code> → <code>[4096]<\/code>。"
+   ],
+   [
+    19,
+    "    m = logits.max(dim=-1, keepdim=True).values",
+    "每一行的最大值 m。<code>max(dim=-1)<\/code> 返回 values 和 indices 两样，取 <code>.values<\/code>。<code>keepdim=True<\/code> 让形状是 <span class='shape-tag'>[N, 1]<\/span>，L20 的 <code>logits - m<\/code> 才是“每一行减自己的最大值”。",
+    "m = [[2], [2], [1]]，形状 <code>[3, 1]<\/code>。<br>不写 keepdim，m 是 <code>[N]<\/code>：<code>[4096, 65] - [4096]<\/code> 实测报 <code>The size of tensor a (65) must match the size of tensor b (4096) at non-singleton dimension 1<\/code>。N 碰巧等于 V 时更糟：不报错，按列减。3 × 3 的例子实测得 [[−2, 0, 0], [0, −1, −1], [−1, −2, −1]]，不是每一行减自己的最大值。"
+   ],
+   [
+    20,
+    "    lse = m.squeeze(-1) + torch.log(torch.exp(logits - m).sum(dim=-1))",
+    "lse = m + ln Σ e<sup>z − m<\/sup>：就是 ln Σ e<sup>z<\/sup>，先把最大值减掉，算完再加回来。<code>m.squeeze(-1)<\/code> 把 <span class='shape-tag'>[N, 1]<\/span> 变回 <span class='shape-tag'>[N]<\/span>，和 <code>sum(dim=-1)<\/code> 的结果一样形状。",
+    "z − m = [[−2, 0, −1], [0, −1, −2], [0, −1, −1]]；e 的这些次方每行加起来 1.503、1.503、1.736；取 ln 得 0.408、0.408、0.551；加回 m：<strong>lse = [2.408, 2.408, 1.551]<\/strong>。<br>为什么要减：float32 最大约 3.4 × 10<sup>38<\/sup>，ln 一下是 88.72。<code>torch.exp(torch.tensor([88., 89., 1000.]))<\/code> 实测是 [1.65e38, inf, inf]。logits = [1000, 0, 0] 时，不减直接算得 lse = inf；减了以后 e 的次方是 [1, 0, 0]，lse = 1000 + ln 1 = 1000，loss = 0。和 Day 1 的 <code>stable_softmax<\/code> 是同一个办法。"
+   ],
+   [
+    21,
+    "    picked = logits[torch.arange(len(targets), device=logits.device), targets]",
+    "每一行挑出正确答案那一格：第 i 行挑第 targets[i] 列。两个下标张量一起用，是一一配对，不是交叉组合。<code>device=logits.device<\/code>：下标直接建在 logits 所在的设备上。",
+    "<code>Z[torch.arange(3), [1, 0, 2]]<\/code> = [Z[0, 1], Z[1, 0], Z[2, 2]] = <strong>[2, 2, 0]<\/strong>。写成 <code>Z[:, targets]<\/code> 是另一回事：每一行都挑这 3 列，得 <code>[3, 3]<\/code>。<br>不写 <code>device=<\/code>：在这台 Mac 的 MPS 上实测不报错，10 个测试全过。PyTorch 允许下标留在 CPU 上（它的报错信息原文是 “indices should be either on cpu or on the same device as the indexed tensor”），只是每次多一次从 CPU 往 GPU 拷。见“常见坑”第 5 条。"
+   ],
+   [
+    22,
+    "    return (lse - picked).mean()",
+    "lse − picked 就是每一行的 −ln p(正确答案)，<span class='shape-tag'>[N]<\/span>；<code>.mean()<\/code> 求平均，得一个数。",
+    "[0.408, 0.408, 1.551] 平均 <strong>0.789<\/strong>。e<sup>−0.408<\/sup> = 0.665，就是 softmax 给空格的概率。<br>反过来读 loss：刚初始化约 4.17 = ln 65（65 个字一样可能，e<sup>−4.17<\/sup> = 0.02）；正式训练完验证集 1.548，平均给正确答案的概率 e<sup>−1.548<\/sup> = 0.21。<br>求平均，不求和：batch 大小、T 变了，loss 的大小不变，打印出来才能和前几天比。测试里的 <code>[4, 16, 65]<\/code>：平均 8.022，求和实测 513.4。"
+   ],
+   [
+    23,
+    "",
+    ""
+   ],
+   [
+    24,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "3. MultiHeadAttention：表搬到 x 所在的设备上（现成的）",
+  "range": "L25 – L38",
+  "summary": "继承 Day 5 的 <code>MultiHeadAttention<\/code>，<code>forward<\/code> 和 Day 5 一模一样，只多 L32 一行：<code>rope_cos_sin<\/code> 在 CPU 上建 cos、sin 表，x 在 GPU、MPS 上时要搬过去。骨架里这一段已经写好。下面的举例按正式训练：B = 32、T = 128、D = 128、8 个 Q 头、2 个 KV 头、head_dim = 16。",
+  "lines": [
+   [
+    25,
+    "class MultiHeadAttention(Day5MHA):",
+    "继承 Day 5 的多头注意力。<code>__init__<\/code> 直接用：4 个投影、QK-Norm、<code>rope<\/code>、<code>rope_base<\/code>。"
+   ],
+   [
+    26,
+    "    def forward(self, x: torch.Tensor) -> torch.Tensor:",
+    "<span class='shape-tag'>[B, T, D]<\/span> → <span class='shape-tag'>[B, T, D]<\/span>。"
+   ],
+   [
+    27,
+    "        q = split_heads(self.q_norm(self.q_proj(x)), self.n_heads)",
+    "= Day 5 L43：投影，对整个 D 维做 q_norm，拆成 8 个头。",
+    "<code>[32, 128, 128]<\/code> → <code>[32, 8, 128, 16]<\/code>。"
+   ],
+   [
+    28,
+    "        k = split_heads(self.k_norm(self.k_proj(x)), self.n_kv_heads)",
+    "= Day 5 L44：k 拆成 2 个 KV 头。",
+    "<code>[32, 128, 32]<\/code> → <code>[32, 2, 128, 16]<\/code>。"
+   ],
+   [
+    29,
+    "        v = split_heads(self.v_proj(x), self.n_kv_heads)",
+    "= Day 5 L45：v 只投影、拆头。",
+    "<code>[32, 2, 128, 16]<\/code>。"
+   ],
+   [
+    30,
+    "        if self.rope:",
+    "= Day 5 L46。<code>rope=False<\/code> 时跳过下面三行。"
+   ],
+   [
+    31,
+    "            cos, sin = rope_cos_sin(x.shape[1], self.head_dim, self.rope_base)",
+    "= Day 5 L47：这段文字的 cos、sin 表。",
+    "<code>rope_cos_sin(128, 16, 10000.0)<\/code>：两个都是 <code>[128, 16]<\/code>。表是用 <code>torch.arange<\/code> 现建的，没写 device，所以在 CPU 上。"
+   ],
+   [
+    32,
+    "            cos, sin = cos.to(x.device), sin.to(x.device)",
+    "今天唯一的新行：把两张表搬到 x 所在的设备上。已经在同一个设备上时，<code>.to<\/code> 直接返回原来那个张量，不复制。",
+    "x 在 CPU 上：<code>cos.to(\"cpu\") is cos<\/code> 实测是 True。<br>Day 5 的注意力放到 MPS 上跑，实测报 <code>RuntimeError: Expected all tensors to be on the same device, but found at least two devices, mps:0 and cpu!<\/code>：L33 的 <code>x * cos<\/code> 一个在 MPS、一个在 CPU。<code>test_runs_on_accelerator<\/code> 查的就是这个，同一个模型、同一个 batch，实测 MPS 和 CPU 上的 loss 都是 4.21737。"
+   ],
+   [
+    33,
+    "            q, k = apply_rope(q, cos, sin), apply_rope(k, cos, sin)",
+    "= Day 5 L48：q、k 各转一次，v 不转。"
+   ],
+   [
+    34,
+    "        n_rep = self.n_heads // self.n_kv_heads",
+    "= Day 5 L49：每个 KV 头复制几份。",
+    "8 // 2 = 4。"
+   ],
+   [
+    35,
+    "        out, _ = attention(q, repeat_kv(k, n_rep), repeat_kv(v, n_rep))",
+    "= Day 5 L50。Day 3 的 <code>attention<\/code> 一行没改。",
+    "打分 <code>[32, 8, 128, 128]<\/code>，输出 <code>[32, 8, 128, 16]<\/code>。"
+   ],
+   [
+    36,
+    "        return self.o_proj(merge_heads(out))",
+    "= Day 5 L51：合头，再过 <code>o_proj<\/code>。",
+    "<code>[32, 8, 128, 16]<\/code> → <code>[32, 128, 128]<\/code>。"
+   ],
+   [
+    37,
+    "",
+    ""
+   ],
+   [
+    38,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "4. Block.__init__：多一个 norm_pos（现成的）",
+  "range": "L39 – L49",
+  "summary": "部件和 Day 5 一模一样：两个 RMSNorm、注意力、SwiGLU。多一个参数 <code>norm_pos<\/code>，决定 forward 里 Norm 放在哪儿。三种放法的参数一样多：<code>Block(64, 176, 8, 2)<\/code> 实测都是 44,240 个。骨架里这一段已经写好。",
+  "lines": [
+   [
+    39,
+    "class Block(nn.Module):",
+    "一层 Transformer。没有继承 Day 5 的 Block：要多存一个 <code>norm_pos<\/code>，<code>forward<\/code> 也整个重写。"
+   ],
+   [
+    40,
+    "    def __init__(self, d_model: int, hidden_dim: int, n_heads: int, n_kv_heads: int | None = None,",
+    "前四个参数和 Day 5 一样：D、SwiGLU 的中间层宽度、Q 头数、KV 头数。"
+   ],
+   [
+    41,
+    "                 qk_norm: bool = True, rope: bool = True, rope_base: float = 10000.0, norm_pos: str = \"pre\"):",
+    "后面和 Day 5 一样，多了 <code>norm_pos<\/code>，默认 <code>\"pre\"<\/code>：不传就是 Day 2–5 一直用的放法。"
+   ],
+   [
+    42,
+    "        super().__init__()",
+    "初始化 <code>nn.Module<\/code>。"
+   ],
+   [
+    43,
+    "        assert norm_pos in (\"pre\", \"post\", \"olmo2\")",
+    "只认三个字符串。拼错了，建模型时就报错。",
+    "<code>Block(64, 176, 8, 2, norm_pos=\"Pre\")<\/code> 实测报 <code>AssertionError<\/code>。没有这一行，\"Pre\" 既不等于 \"pre\" 也不等于 \"post\"，forward 会落到最后两行，悄悄当成 OLMo 2 算。"
+   ],
+   [
+    44,
+    "        self.norm_pos = norm_pos",
+    "存起来，forward 里看。"
+   ],
+   [
+    45,
+    "        self.attn_norm = RMSNorm(d_model)",
+    "注意力那一半用的 RMSNorm。用在哪儿看 norm_pos：Pre-Norm 归一化 F 的输入，Post-Norm 归一化 x + F(x)，OLMo 2 归一化 F 的输出。",
+    "D = 64 时 64 个参数，权重一开始全是 1。"
+   ],
+   [
+    46,
+    "        self.attn = MultiHeadAttention(d_model, n_heads, n_kv_heads, qk_norm, rope, rope_base)",
+    "L25 的注意力。"
+   ],
+   [
+    47,
+    "        self.mlp_norm = RMSNorm(d_model)",
+    "MLP 那一半用的 RMSNorm。和 <code>attn_norm<\/code> 各学各的权重。"
+   ],
+   [
+    48,
+    "        self.mlp = SwiGLU(d_model, hidden_dim)",
+    "Day 2 的 SwiGLU。",
+    "<code>hidden_dim<\/code>：D = 64 时 176，D = 128 时 352（<code>swiglu_hidden_dim<\/code> 算的）。"
+   ],
+   [
+    49,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "5. Block.forward：三种放法",
+  "range": "L50 – L60 · TODO 2",
+  "summary": "F 是注意力或 MLP，两半的写法一样，区别只在 Norm 包住了什么：Pre-Norm 包住 F 的输入，Post-Norm 包住 x + F(x) 整个，OLMo 2 包住 F 的输出。下面的举例是 <code>test_block_post_and_olmo2<\/code> 的输入：x = <code>torch.randn(2, 10, 64) * 3<\/code>（RMS 3.085），刚初始化的 Block（两个 Norm 的权重都是 1）。",
+  "callout": [
+   {
+    "type": "info",
+    "html": "<strong>三种放法：<\/strong><table class='mini-table'><tr><th>放法<\/th><th>一半怎么算<\/th><th>Norm 包住了什么<\/th><th>谁在用<\/th><th>出口要不要 norm_f<\/th><\/tr><tr><td>Pre-Norm（<code>\"pre\"<\/code>）<\/td><td>x ← x + F(Norm(x))<\/td><td>F 的输入<\/td><td>GPT-2、Llama、Qwen；Day 2–5<\/td><td>要<\/td><\/tr><tr><td>Post-Norm（<code>\"post\"<\/code>）<\/td><td>x ← Norm(x + F(x))<\/td><td>x + F(x) 整个<\/td><td>2017 年的原版 Transformer、BERT<\/td><td>不要（换成 <code>nn.Identity<\/code>）<\/td><\/tr><tr><td>OLMo 2（<code>\"olmo2\"<\/code>）<\/td><td>x ← x + Norm(F(x))<\/td><td>F 的输出<\/td><td>OLMo 2<\/td><td>要<\/td><\/tr><\/table><pre style='margin:8px 0 0;font-size:12px;line-height:1.45;background:#fff;border:1px solid var(--border);border-radius:6px;padding:6px 9px;overflow-x:auto;'>Pre-Norm                      Post-Norm                      OLMo 2\nx ──┬───────────────► + ──►   x ──┬──────────► + ─► Norm ──►  x ──┬───────────────► + ──►\n    └─► Norm ─► F ────┘           └─► F ───────┘                   └─► F ─► Norm ────┘<\/pre>Pre-Norm 和 OLMo 2 里，x 原封不动地往上传，每一半只往上“加”一点东西；反向传播时，梯度也沿这条路原封不动地传回第 1 层。Post-Norm 把这条路打断了：每一半都把整个 x 过一次 Norm。"
+   },
+   {
+    "type": "info",
+    "html": "<strong>用数算一下 Post-Norm 打断了什么（白板 1.2 节）：<\/strong>设 x 的 RMS 是 1，F(x) 的 RMS 是 r，两者方向不相关，x + F(x) 的 RMS 就是 √(1 + r²)。Norm 把它除回 1，x 在输出里只剩 1/√(1 + r²)：<table class='mini-table'><tr><th>F(x) 的大小 r<\/th><th>过一次 Norm，x 剩下 1/√(1 + r²)<\/th><th>8 层 = 16 次 Norm 以后<\/th><\/tr><tr><td class='mono'>0.5<\/td><td class='mono'>0.89<\/td><td class='mono'>0.89<sup>16<\/sup> = 0.17<\/td><\/tr><tr><td class='mono'>1<\/td><td class='mono'>0.71<\/td><td class='mono'>0.71<sup>16<\/sup> = 0.004<\/td><\/tr><tr><td class='mono'>3<\/td><td class='mono'>0.32<\/td><td class='mono'>0.32<sup>16<\/sup> = 0.00000001<\/td><\/tr><\/table>刚初始化时 r 很小：D = 64 的 Block，输入 RMS 为 1 时，注意力输出的 RMS 实测 0.011，MLP 0.0035，所以一开始 Post-Norm 也训得动。学习率一大，权重很快变大，r 跟着变大，下面几层的信号传不上来、梯度传不回去。“互动图解”实验 B 可以拖 r 和层数。"
+   },
+   {
+    "type": "info",
+    "html": "<strong>实验 2（训练脚本第 2 部分）：8 层、D = 64、学习率 1e-2、不预热，验证集 loss：<\/strong><table class='mini-table'><tr><th>step<\/th><th>Pre-Norm<\/th><th>Post-Norm<\/th><th>OLMo 2<\/th><th>Post，3e-3<\/th><\/tr><tr><td>0<\/td><td class='mono'>4.191<\/td><td class='mono'>4.187<\/td><td class='mono'>4.185<\/td><td class='mono'>4.187<\/td><\/tr><tr><td>100<\/td><td class='mono'>2.653<\/td><td class='mono'>3.349<\/td><td class='mono'>2.642<\/td><td class='mono'>2.319<\/td><\/tr><tr><td>300<\/td><td class='mono'>2.200<\/td><td class='mono'>3.343<\/td><td class='mono'>2.124<\/td><td class='mono'>1.983<\/td><\/tr><tr><td>500<\/td><td class='mono'>2.039<\/td><td class='mono'>3.341<\/td><td class='mono'><strong>1.948<\/strong><\/td><td class='mono'>1.855<\/td><\/tr><\/table>Post-Norm 从第 100 步起卡在 3.34，和只按字频猜（3.35）一样；同样的 Post-Norm 用学习率 3e-3（最后一列）训到 1.855。所以代码没写错，是学习率一大它就训不动了。<br><strong>每一层出口的残差流多大（RMS）：<\/strong><table class='mini-table'><tr><th>每一层出口<\/th><th>Pre-Norm<\/th><th>Post-Norm<\/th><th>OLMo 2<\/th><\/tr><tr><td>Embedding<\/td><td class='mono'>0.18<\/td><td class='mono'>0.07<\/td><td class='mono'>0.18<\/td><\/tr><tr><td>第 1 层<\/td><td class='mono'>44.33<\/td><td class='mono'>0.97<\/td><td class='mono'>1.86<\/td><\/tr><tr><td>第 2 层<\/td><td class='mono'>46.11<\/td><td class='mono'>1.01<\/td><td class='mono'>2.26<\/td><\/tr><tr><td>第 4 层<\/td><td class='mono'>59.46<\/td><td class='mono'>0.95<\/td><td class='mono'>3.23<\/td><\/tr><tr><td>第 6 层<\/td><td class='mono'>75.50<\/td><td class='mono'>0.95<\/td><td class='mono'>4.33<\/td><\/tr><tr><td>第 8 层<\/td><td class='mono'>86.80<\/td><td class='mono'>0.54<\/td><td class='mono'>5.33<\/td><\/tr><\/table>Pre-Norm 越叠越大，没人管；Post-Norm 每层出口都是 1 左右（最后一层 0.54：后面没有 norm_f，这个 Norm 的权重直接决定 logits 多大，模型把它学小了）；OLMo 2 慢慢长，16 个半层 √16 = 4，实测 5.33。"
+   },
+   {
+    "type": "warn",
+    "html": "<strong>常见错误（实测见“常见坑”第 6、7 条）：<\/strong>① Post-Norm 和 OLMo 2 写反：两个都是“Norm 在 F 后面”，区别是 Norm 包住了 x + F(x)，还是只包住 F(x)。测试会认出写成了哪一种。② Pre-Norm 写成先 <code>x = Norm(x)<\/code> 再加 F：x 本身被换掉了，和 Day 5 对不上。③ MLP 那一半也用 <code>attn_norm<\/code>：两个 Norm 刚建好时权重都是 1，算出来一模一样；所以两个 block 测试先把两个 Norm 的权重换成不一样的随机数，用错了就对不上。"
+   }
+  ],
+  "lines": [
+   [
+    50,
+    "    def forward(self, x: torch.Tensor) -> torch.Tensor:",
+    "<span class='shape-tag'>[B, T, D]<\/span> → <span class='shape-tag'>[B, T, D]<\/span>。每个分支两行：注意力那一半、MLP 那一半。"
+   ],
+   [
+    51,
+    "        if self.norm_pos == \"pre\":",
+    "Pre-Norm：GPT-2、Llama、Qwen；Day 2–5 一直这样写。"
+   ],
+   [
+    52,
+    "            x = x + self.attn(self.attn_norm(x))",
+    "Norm 只作用在 F 的输入上；x 本身原封不动地加上去。",
+    "注意力这一半加进去的东西 RMS 只有 0.017（刚初始化），加完 x 的 RMS 还是 3.085。<code>test_block_pre_matches_day5<\/code> 先把 Day 5 Block 两个 Norm 的权重换成随机数，再把参数装进来比，输出要一模一样。"
+   ],
+   [
+    53,
+    "            return x + self.mlp(self.mlp_norm(x))",
+    "MLP 那一半同样。出口没有归一化：x 多大，传给下一层就多大。",
+    "出口 RMS 3.085。实验 2（学习率 1e-2）里，残差流第 1 层出口 44.33，第 8 层 86.80。所以 Pre-Norm 出口前要补一个 <code>norm_f<\/code>（Day 2）。"
+   ],
+   [
+    54,
+    "        if self.norm_pos == \"post\":",
+    "Post-Norm：2017 年的原版 Transformer、BERT。"
+   ],
+   [
+    55,
+    "            x = self.attn_norm(x + self.attn(x))",
+    "先加，再把整个和归一化。x 自己也被 Norm 改了：直通的路断了。",
+    "<code>attn(x)<\/code> 的 RMS 0.053，<code>x + attn(x)<\/code> 是 3.086，过了 <code>attn_norm<\/code> 变成 1。"
+   ],
+   [
+    56,
+    "            return self.mlp_norm(x + self.mlp(x))",
+    "MLP 那一半同样。每层出口就是 Norm 的输出：每个位置的 RMS 都是 1（乘上 <code>mlp_norm<\/code> 的权重，开始全是 1）。",
+    "出口每个位置的 RMS 实测 0.9999993–0.9999996。<code>test_block_post_and_olmo2<\/code> 查的就是这个（容差 1e-3）。实验 2 训练以后，每层出口 0.90–1.07，最后一层 0.54。"
+   ],
+   [
+    57,
+    "        x = x + self.attn_norm(self.attn(x))",
+    "OLMo 2：Norm 放在 F 的输出上，再加回 x。直通的路还在；每一半加进去的东西，大小被 Norm 管住（RMS 等于 Norm 的权重，开始是 1）。没有 if，前两个分支都 return 了，走到这里就是 <code>\"olmo2\"<\/code>。",
+    "<code>attn(x)<\/code> 的 RMS 0.053，<code>attn_norm(attn(x))<\/code> 是 0.9997，加完 x 的 RMS 从 3.085 变成 3.246。"
+   ],
+   [
+    58,
+    "        return x + self.mlp_norm(self.mlp(x))",
+    "MLP 那一半同样。加 k 个 RMS 为 1、方向不相关的东西，RMS 大约是 √(原来的平方 + k)。",
+    "出口实测 3.408；估算 √(3.085² + 2) = 3.39，差不多。8 层是 16 个半层：从很小的 Embedding 开始，约 √16 = 4。实验 2（学习率 1e-2）里，第 1 层出口 1.86，第 8 层 5.33。"
+   ],
+   [
+    59,
+    "",
+    ""
+   ],
+   [
+    60,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "6. MinimalLM：叠 n_layers 层，Post-Norm 不要 norm_f（现成的）",
+  "range": "L61 – L75",
+  "summary": "继承 Day 5 的模型，blocks 换成今天的 Block，多传一个 <code>norm_pos<\/code>。<code>forward<\/code>、<code>generate<\/code> 一行没写：forward 来自 Day 2（Embedding → 每个 block → <code>norm_f<\/code> → <code>x @ w.T<\/code>），generate 来自 Day 1。骨架里这一段已经写好。",
+  "callout": [
+   {
+    "type": "info",
+    "html": "<strong>正式训练的模型（训练脚本第 3 部分）：<\/strong>6 层，D = 128，8 个 Q 头（head_dim = 16）、2 个 KV 头，SwiGLU 中间层 352，Pre-Norm。参数实测：<table class='mini-table'><tr><th>部件<\/th><th>参数<\/th><\/tr><tr><td>Embedding（和 LM Head 共享）：65 × 128<\/td><td class='mono'>8,320<\/td><\/tr><tr><td>每层注意力：W<sub>q<\/sub> 128 × 128、W<sub>k<\/sub> 和 W<sub>v<\/sub> 各 128 × 32、W<sub>o<\/sub> 128 × 128，QK-Norm 128 + 32<\/td><td class='mono'>41,120<\/td><\/tr><tr><td>每层 SwiGLU：3 个 128 × 352<\/td><td class='mono'>135,168<\/td><\/tr><tr><td>每层两个 RMSNorm<\/td><td class='mono'>256<\/td><\/tr><tr><td>6 层合计（每层 176,544）<\/td><td class='mono'>1,059,264<\/td><\/tr><tr><td>norm_f<\/td><td class='mono'>128<\/td><\/tr><tr class='hit'><td><strong>一共<\/strong><\/td><td class='mono'><strong>1,067,712<\/strong><\/td><\/tr><\/table>同样的结构换成 Post-Norm 是 1,067,584 个，少 norm_f 的 128 个。完整的模型：Embedding → 6 × [RMSNorm → 注意力（GQA、QK-Norm、RoPE）→ RMSNorm → SwiGLU] → RMSNorm → LM Head。和 Llama、OLMo 2 的结构一样，只是小。"
+   },
+   {
+    "type": "info",
+    "html": "<strong>正式训练的结果（MPS 上的实际输出）：<\/strong>每步 32 段 × 128 个字，2000 步，学习率预热 100 步到 3e-3、余弦降到 3e-4，梯度裁到 1.0。<table class='mini-table'><tr><th>step<\/th><th>学习率<\/th><th>训练 loss<\/th><th>验证 loss<\/th><th>梯度长度<\/th><\/tr><tr><td>0<\/td><td class='mono'>3.00e-05<\/td><td class='mono'>—<\/td><td class='mono'>4.184<\/td><td class='mono'>—<\/td><\/tr><tr><td>250<\/td><td class='mono'>2.96e-03<\/td><td class='mono'>2.184<\/td><td class='mono'>1.870<\/td><td class='mono'>0.78<\/td><\/tr><tr><td>500<\/td><td class='mono'>2.72e-03<\/td><td class='mono'>1.558<\/td><td class='mono'>1.689<\/td><td class='mono'>0.48<\/td><\/tr><tr><td>1000<\/td><td class='mono'>1.76e-03<\/td><td class='mono'>1.363<\/td><td class='mono'>1.586<\/td><td class='mono'>0.39<\/td><\/tr><tr><td>1500<\/td><td class='mono'>7.36e-04<\/td><td class='mono'>1.257<\/td><td class='mono'>1.538<\/td><td class='mono'>0.38<\/td><\/tr><tr><td>1750<\/td><td class='mono'>4.14e-04<\/td><td class='mono'>1.217<\/td><td class='mono'><strong>1.530<\/strong><\/td><td class='mono'>0.40<\/td><\/tr><tr><td>2000<\/td><td class='mono'>3.00e-04<\/td><td class='mono'>1.183<\/td><td class='mono'>1.535<\/td><td class='mono'>0.41<\/td><\/tr><\/table>验证集 loss：每段 64 个字（和前几天比）<strong>1.548<\/strong>，Day 5 的 1 层模型是 1.82。训练 loss 一直降，验证 loss 在第 1750 步最低（1.530），之后不降了：2000 步一共看 820 万个字，训练集只有 100 万个字，每个字平均看 8 遍，模型开始背书了。"
+   }
+  ],
+  "lines": [
+   [
+    61,
+    "class MinimalLM(Day5LM):",
+    "继承 Day 5 的模型。方法查找顺序实测：Day 6 → Day 5 → Day 4 → Day 3 → Day 2 → Day 1 的 <code>MinimalLM<\/code> → <code>nn.Module<\/code>。",
+    "<code>forward<\/code> 实测来自 <code>solutions.day2_solution<\/code>，<code>generate<\/code> 来自 <code>solutions.day1_solution<\/code>。"
+   ],
+   [
+    62,
+    "    def __init__(self, vocab_size: int, d_model: int, n_layers: int = 1, n_heads: int = 8,",
+    "默认 1 层、8 个头。"
+   ],
+   [
+    63,
+    "                 n_kv_heads: int | None = None, qk_norm: bool = True, rope: bool = True,",
+    "默认普通多头（<code>n_kv_heads=None<\/code>）、带 QK-Norm、带 RoPE。"
+   ],
+   [
+    64,
+    "                 rope_base: float = 10000.0, hidden_dim: int | None = None, tie_weights: bool = True,",
+    "<code>rope_base<\/code>、<code>hidden_dim<\/code>、<code>tie_weights<\/code> 和 Day 5 一样。"
+   ],
+   [
+    65,
+    "                 norm_pos: str = \"pre\"):",
+    "新参数 <code>norm_pos<\/code>，默认 <code>\"pre\"<\/code>，传给每一层。"
+   ],
+   [
+    66,
+    "        super().__init__(vocab_size, d_model, n_layers=0, n_heads=n_heads, n_kv_heads=n_kv_heads,",
+    "先跑 Day 5 的构造函数，传 <code>n_layers=0<\/code>：Embedding、<code>norm_f<\/code> 照建，block 一个也不建，下面马上换掉。"
+   ],
+   [
+    67,
+    "                         qk_norm=qk_norm, rope=rope, rope_base=rope_base, hidden_dim=hidden_dim,",
+    "其余参数原样传过去。"
+   ],
+   [
+    68,
+    "                         tie_weights=tie_weights)",
+    "<code>tie_weights<\/code>：Embedding 和 LM Head 共用一个矩阵（Day 1）。"
+   ],
+   [
+    69,
+    "        hidden_dim = hidden_dim or swiglu_hidden_dim(d_model)",
+    "不传 <code>hidden_dim<\/code> 就用 <code>swiglu_hidden_dim(d_model)<\/code>。",
+    "D = 64 时 176，D = 128 时 352。"
+   ],
+   [
+    70,
+    "        self.blocks = nn.ModuleList([Block(d_model, hidden_dim, n_heads, n_kv_heads, qk_norm, rope, rope_base, norm_pos)",
+    "建 <code>n_layers<\/code> 个今天的 Block，每个都传 <code>norm_pos<\/code>，换掉空列表。",
+    "正式训练：6 层、Pre-Norm，1,067,712 个参数。实验 2：8 层、D = 64，Pre-Norm 和 OLMo 2 都是 358,144 个，Post-Norm 358,080 个。"
+   ],
+   [
+    71,
+    "                                     for _ in range(n_layers)])",
+    "<code>for _ in range(n_layers)<\/code>：每层各建一个，参数不共享。"
+   ],
+   [
+    72,
+    "        if norm_pos == \"post\":",
+    "只有 Post-Norm 要改出口。"
+   ],
+   [
+    73,
+    "            self.norm_f = nn.Identity()  # 每一层的出口已经归一化过了",
+    "Post-Norm 每一层的出口已经是 Norm 的输出，RMS 是 1，再补一个 norm_f 是多余的。换成 <code>nn.Identity()<\/code>：什么都不做，原样返回，0 个参数。Day 2 的 forward 照样调用 <code>self.norm_f(x)<\/code>，不用改。",
+    "<code>MinimalLM(65, 64, n_layers=4)<\/code>：pre、olmo2 实测都是 205,952 个参数，post 205,888 个，少 64 个（norm_f 的权重）。<code>test_model_stacks_layers<\/code> 查的就是这个。<br>直接赋值 <code>self.norm_f = ...<\/code> 就把 Day 2 建的 RMSNorm 换掉了：<code>named_children()<\/code> 实测还是 embed、blocks、norm_f 三个，norm_f 是 <code>Identity()<\/code>。"
+   ],
+   [
+    74,
+    "",
+    ""
+   ],
+   [
+    75,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "7. lr_at：先预热，再沿余弦降",
+  "range": "L76 – L84 · TODO 3",
+  "summary": "第 step 步（从 0 数）的学习率，分三段：前 warmup 步从小线性升到 max_lr；之后沿半个余弦波降到 min_lr；从第 total 步起一直是 min_lr。返回一个普通的 Python 数，L96 写进优化器。",
+  "callout": [
+   {
+    "type": "info",
+    "html": "<strong>白板的例子：max_lr = 1e-3，warmup = 100，total = 1000，min_lr = 1e-4（实测）：<\/strong><table class='mini-table'><tr><th>第几步 s<\/th><th>0<\/th><th>49<\/th><th>99<\/th><th>100<\/th><th>325<\/th><th>550<\/th><th>775<\/th><th>999<\/th><th>1000<\/th><\/tr><tr><td>学习率<\/td><td class='mono'>1e-5<\/td><td class='mono'>5e-4<\/td><td class='mono'><strong>1e-3<\/strong><\/td><td class='mono'>1e-3<\/td><td class='mono'>8.68e-4<\/td><td class='mono'><strong>5.5e-4<\/strong><\/td><td class='mono'>2.32e-4<\/td><td class='mono'>1.00003e-4<\/td><td class='mono'>1e-4<\/td><\/tr><tr><td>在哪一段<\/td><td class='mono'>预热<\/td><td class='mono'>预热<\/td><td class='mono'>预热<\/td><td class='mono'>余弦<\/td><td class='mono'>余弦<\/td><td class='mono'>余弦<\/td><td class='mono'>余弦<\/td><td class='mono'>余弦<\/td><td class='mono'>结束<\/td><\/tr><\/table>正式训练用 max_lr = 3e-3（和 Day 1–5 一样）、warmup = 100、total = 2000、min_lr = 3e-4：第 0、250、500、1000、1500、2000 步实测 3.00e-05、2.96e-03、2.72e-03、1.76e-03、7.36e-04、3.00e-04，和训练输出的“学习率”一列一样。“互动图解”实验 C 可以拖 4 个参数画曲线。"
+   },
+   {
+    "type": "info",
+    "html": "<strong>为什么要预热：<\/strong>刚开始权重是随机的，梯度又大又乱（实验 1 第 0 步的梯度长度是 4.83，后来不到 0.5）。AdamW 要估计“每个参数的梯度一般多大”，开头只有几步可以参考，估不准。先迈小步，等它估准了再加速。<br><strong>为什么要衰减：<\/strong>快到谷底时，大步子会在谷底两边来回跳；步子越来越小，才能落进去。教程里另外试过（8 层、1500 步）：学习率固定 3e-3，三种放法是 1.69–1.74；换成预热 + 余弦衰减，都好了 0.06–0.09（1.62–1.66）。"
+   }
+  ],
+  "lines": [
+   [
+    76,
+    "def lr_at(step: int, max_lr: float, warmup: int, total: int, min_lr: float = 0.0) -> float:",
+    "四个参数决定一条曲线。<code>min_lr<\/code> 默认 0。",
+    "训练脚本第 3 部分每一步调用 <code>m.lr_at(step, 3e-3, 100, 2000, 3e-4)<\/code>。"
+   ],
+   [
+    77,
+    "    if step < warmup:",
+    "前 warmup 步是预热。"
+   ],
+   [
+    78,
+    "        return max_lr * (step + 1) / warmup",
+    "线性升：第 0 步是 max_lr / warmup，第 warmup − 1 步正好是 max_lr。加 1 是为了第 0 步不是 0。",
+    "第 0 步 1e-3 × 1/100 = 1e-5；第 9 步 1e-4（白板快问快答第 6 题）；第 49 步 5e-4；第 99 步 1e-3。正式训练第 0 步 3e-3/100 = 3e-5，训练输出第一行就是 3.00e-05。<br>warmup = 0 时这一段整个跳过，第 0 步就是 max_lr：<code>lr_at(0, 1.0, 0, 10)<\/code> 实测 1.0，<code>test_lr_at<\/code> 最后查的就是它。"
+   ],
+   [
+    79,
+    "    if step >= total:",
+    "从第 total 步起不再降。"
+   ],
+   [
+    80,
+    "        return min_lr",
+    "一直是 min_lr。",
+    "第 1000 步、第 5000 步都是 1e-4。正式训练只训到第 1999 步；第 2000 步只评估，打印的 3.00e-04 就是这一行。"
+   ],
+   [
+    81,
+    "    progress = (step - warmup) / (total - warmup)",
+    "预热之后走了多远：从 0 走到 1。",
+    "第 100 步 0；第 325 步 0.25；第 550 步 0.5；第 775 步 0.75；第 999 步 899/900 = 0.9989。"
+   ],
+   [
+    82,
+    "    return min_lr + 0.5 * (max_lr - min_lr) * (1 + math.cos(math.pi * progress))",
+    "cos(π × progress) 从 1 走到 −1，(1 + cos)/2 从 1 走到 0，学习率从 max_lr 走到 min_lr。",
+    "第 325 步：cos(π/4) = 0.707，1e-4 + 0.5 × 9e-4 × 1.707 = <strong>8.68e-4<\/strong>。第 550 步：cos(π/2) = 0，正好是中间值 5.5e-4。第 775 步 2.32e-4。第 999 步实测 1.00003e-4，差一点到 1e-4；第 1000 步交给 L80。"
+   ],
+   [
+    83,
+    "",
+    ""
+   ],
+   [
+    84,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "8. clip_grad_norm：太长就整体缩短",
+  "range": "L85 – L93 · TODO 4",
+  "summary": "把所有参数的梯度看成一个长向量，算它的长度。超过 max_norm，就都乘同一个系数，缩到 max_norm；方向不变。没超过的不动，不放大。返回裁剪之前的长度。和 <code>torch.nn.utils.clip_grad_norm_<\/code> 的默认行为一样。",
+  "callout": [
+   {
+    "type": "info",
+    "html": "<strong>白板 1.4 节的例子（实测）：<\/strong><table class='mini-table'><tr><th><\/th><th>参数 a 的梯度<\/th><th>参数 b 的梯度<\/th><th>总长度<\/th><\/tr><tr><td>裁剪前<\/td><td class='mono'>[3, 4]<\/td><td class='mono'>[12]<\/td><td class='mono'>√(9 + 16 + 144) = <strong>13<\/strong><\/td><\/tr><tr><td>都乘 1/13<\/td><td class='mono'>[0.231, 0.308]<\/td><td class='mono'>[0.923]<\/td><td class='mono'>1.000<\/td><\/tr><\/table><strong>为什么要裁：<\/strong>偶尔碰上一个 batch，梯度特别大，一步迈出去，前面学的就毁了。裁剪只管这种时候：正式训练 2000 步里，梯度长度超过 1、被裁的只有 36 步，全在前 250 步。“互动图解”实验 D 可以拖着箭头看。"
+   }
+  ],
+  "lines": [
+   [
+    85,
+    "def clip_grad_norm(params, max_norm: float) -> torch.Tensor:",
+    "params 可以是列表，也可以是 <code>model.parameters()<\/code> 这样的生成器：生成器只能遍历一遍，所以 L86 先收进列表。"
+   ],
+   [
+    86,
+    "    grads = [p.grad for p in params if p.grad is not None]",
+    "收集所有梯度，后面要用两遍：算长度、乘系数。没有梯度的参数（<code>p.grad<\/code> 是 None）跳过。",
+    "正式训练的模型有 68 个参数张量：Embedding 1 个，每层 11 个（4 个投影、q_norm、k_norm、SwiGLU 的 3 个矩阵、两个 RMSNorm），norm_f 1 个，一共 1,067,712 个数。<br>测试里的第 3 个参数 c 没有梯度：不跳过的话，L87 的 <code>None * None<\/code> 实测报 <code>TypeError: unsupported operand type(s) for *: 'NoneType' and 'NoneType'<\/code>。"
+   ],
+   [
+    87,
+    "    total = torch.sqrt(sum((g * g).sum() for g in grads))",
+    "每个梯度各自平方、加起来，再把所有参数的加起来，最后开根号。Python 的 <code>sum<\/code> 从整数 0 开始加，0 + 张量还是张量，结果是 0 维张量。",
+    "[3, 4] 和 [12]：9 + 16 = 25，144，加起来 169，√169 = <strong>13<\/strong>。正式训练刚初始化、真实数据的一个 batch：长度实测 3.87；单个参数里最大的是 Embedding 的梯度，长度 2.37。"
+   ],
+   [
+    88,
+    "    coef = torch.clamp(max_norm / (total + 1e-6), max=1.0)",
+    "系数 = max_norm / 总长度，最大取 1。+1e-6 是怕总长度是 0。用 <code>torch.clamp<\/code>，不用 if：系数留在 GPU 上，不用等 GPU 算完再比较。",
+    "长度 13：1 / (13 + 1e-6) = 0.0769。长度 0.5（测试里的 [0.3, 0.4] 和 [0]）：1 / 0.5 = 2，取 1，不放大。刚初始化的正式模型：1 / 3.87 = 0.258。"
+   ],
+   [
+    89,
+    "    for g in grads:",
+    "每个梯度都乘同一个系数，所以方向不变。"
+   ],
+   [
+    90,
+    "        g.mul_(coef)",
+    "原地乘：g 就是 p.grad 那个张量，乘完 p.grad 就变了。写成 <code>g = g * coef<\/code> 只是让变量 g 指向一个新张量，p.grad 不变。",
+    "[3, 4] → [0.231, 0.308]，[12] → [0.923]，新的总长度实测 1.000。"
+   ],
+   [
+    91,
+    "    return total",
+    "返回裁剪之前的长度，训练时打印出来看梯度多大。是 0 维张量，L102 再 <code>.item()<\/code>。",
+    "返回 13，不是 1。正式训练（MPS）：梯度长度第 250 步附近平均 0.78，之后 0.4 左右。"
+   ],
+   [
+    92,
+    "",
+    ""
+   ],
+   [
+    93,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "9. train_step：一步训练",
+  "range": "L94 – L102 · TODO 4",
+  "summary": "设学习率 → 前向算 loss → 清空旧梯度 → 反向 → 裁剪 → 更新。返回 (loss, 裁剪前的梯度长度)，两个普通的 Python 数。训练脚本的三个实验都调用它。",
+  "callout": [
+   {
+    "type": "info",
+    "html": "<strong>先背下一个 batch（训练脚本第 1 部分，MPS 上的实际输出）：<\/strong>4 段 × 64 个字，同一个 batch 反复训练，学习率 3e-3。<table class='mini-table'><tr><th>step<\/th><th>loss<\/th><th>梯度长度<\/th><\/tr><tr><td>0<\/td><td class='mono'>4.1665<\/td><td class='mono'>4.83<\/td><\/tr><tr><td>25<\/td><td class='mono'>1.9978<\/td><td class='mono'>1.60<\/td><\/tr><tr><td>50<\/td><td class='mono'>0.3089<\/td><td class='mono'>3.76<\/td><\/tr><tr><td>75<\/td><td class='mono'>0.0971<\/td><td class='mono'>3.98<\/td><\/tr><tr><td>100<\/td><td class='mono'><strong>0.0046<\/strong><\/td><td class='mono'>0.02<\/td><\/tr><tr><td>150<\/td><td class='mono'>0.0016<\/td><td class='mono'>0.00<\/td><\/tr><\/table>100 步就背下来了：给它开头 8 个字 \"t, for h\"，它一字不差地接出后面 56 个字。说明交叉熵、反向传播、优化器这一整套是通的。可它在验证集上的 loss 是 7.76，比瞎猜（ln 65 = 4.17）还差：只记住了这 4 段，对别的文本信心满满地猜错。这就是过拟合。"
+   },
+   {
+    "type": "warn",
+    "html": "<strong>常见错误（实测见“常见坑”第 13、14 条）：<\/strong>① 忘了 <code>zero_grad<\/code>：梯度一步一步累加，测试认得出“第二步的梯度长度翻倍了”。② <code>zero_grad<\/code> 放在 <code>backward<\/code> 之后：刚算好的梯度被清掉。③ 裁剪放在 <code>step<\/code> 之后：更新用的是没裁剪的梯度，裁剪白做了；loss 照样降，测试是在 <code>opt.step()<\/code> 那一刻量梯度长度认出来的。"
+   }
+  ],
+  "lines": [
+   [
+    94,
+    "def train_step(model, opt, x, y, lr: float, max_norm: float = 1.0) -> tuple[float, float]:",
+    "opt 是建好的 AdamW；lr 每一步由外面用 <code>lr_at<\/code> 算好传进来；max_norm 默认 1.0。",
+    "正式训练：<code>m.train_step(model, opt, x, y, lr=m.lr_at(step, MAX_LR, WARMUP, STEPS, MAX_LR / 10))<\/code>。"
+   ],
+   [
+    95,
+    "    for group in opt.param_groups:",
+    "优化器把参数分成几组，每组有自己的 lr。<code>AdamW(model.parameters())<\/code> 只有 1 组。",
+    "那一组实测有 lr、betas (0.9, 0.999)、eps 1e-08、weight_decay 0.01 等设置。"
+   ],
+   [
+    96,
+    "        group[\"lr\"] = lr",
+    "每一步改一次学习率。<code>torch.optim.lr_scheduler<\/code> 做的也是这件事。",
+    "<code>test_train_step<\/code> 建优化器时故意写 <code>lr=123.0<\/code>，再传 lr = 0：没写进去的话，参数会大变。"
+   ],
+   [
+    97,
+    "    loss = cross_entropy(model(x), y)",
+    "前向：<code>model(x)<\/code> 得 <code>[B, T, 65]<\/code>，再用 TODO 1 的交叉熵得一个数。",
+    "<code>test_train_step<\/code> 的 batch（4 段 × 32 个字，第一段是 \"Second Citizen:\\nWould you procee\"）：刚初始化 loss 实测 4.190，接近 ln 65 = 4.174。"
+   ],
+   [
+    98,
+    "    opt.zero_grad(set_to_none=True)",
+    "清空上一步的梯度。<code>backward<\/code> 是把梯度加到 <code>p.grad<\/code> 上，不清就会累加。<code>set_to_none=True<\/code> 把 p.grad 设成 None，不是填 0：省一次写内存，下一次 backward 直接建新的。",
+    "调用以后 <code>p.grad<\/code> 实测是 None。"
+   ],
+   [
+    99,
+    "    loss.backward()",
+    "反向：算出每个参数的梯度。必须在 <code>zero_grad<\/code> 之后：反过来，刚算好的梯度就被清掉了。"
+   ],
+   [
+    100,
+    "    gnorm = clip_grad_norm(model.parameters(), max_norm)",
+    "裁剪：在 backward 之后（这时才有梯度）、step 之前（step 用的就是裁剪后的梯度）。",
+    "<code>test_train_step<\/code> 的 batch，梯度长度实测 2.018（测试传 max_norm = 1e9，不裁）。传 max_norm = 1e-3 时，<code>opt.step()<\/code> 那一刻实测 0.001。"
+   ],
+   [
+    101,
+    "    opt.step()",
+    "AdamW 用裁剪后的梯度更新所有参数，学习率是 L96 设的。"
+   ],
+   [
+    102,
+    "    return loss.item(), gnorm.item()",
+    "<code>.item()<\/code> 把 0 维张量变成 Python 的 float。在 GPU 上，这一步要等前面都算完才能取回来。",
+    "返回 (4.1899, 2.0175)，两个都是 float。测试接着用 lr = 0、max_norm = 1e-3 再走一步，然后同一个 batch 训练 150 步（预热 10 步到 3e-3，余弦降到 0）：loss 第 25 步 1.190，第 50 步 0.080，第 149 步 0.016（CPU 实测），测试要求 < 0.05。"
+   ]
+  ]
+ }
+];
+
+const TODO_SECTIONS = [
+ {
+  "title": "0. 文件头：规则与导入",
+  "range": "骨架 L1 – L23",
+  "summary": "先看规则：今天要自己写的三样（交叉熵、梯度裁剪、学习率表），现成的版本都不能用。导入和答案一模一样。",
+  "lines": [
+   [
+    1,
+    "\"\"\"Day 6：组装与训练。手写交叉熵；Block 的三种归一化放法；学习率预热和衰减；梯度裁剪和一步完整的训练。",
+    "今天的四件事：手写交叉熵；Block 的三种放法；学习率预热和衰减；梯度裁剪和一步完整的训练。"
+   ],
+   [
+    2,
+    "",
+    ""
+   ],
+   [
+    3,
+    "规则：禁用 F.cross_entropy / nn.CrossEntropyLoss / F.log_softmax / torch.logsumexp / F.nll_loss、",
+    "禁用清单的前一半：交叉熵的现成版本全都不能用，<code>F.log_softmax<\/code>、<code>torch.logsumexp<\/code> 也不行（它们已经把“减最大值”做好了）。"
+   ],
+   [
+    4,
+    "torch.nn.utils.clip_grad_norm_、torch.optim.lr_scheduler，以及前几天禁用的 F.scaled_dot_product_attention、",
+    "梯度裁剪、学习率表的现成版本也不能用；前几天禁用的照旧。<code>test_no_forbidden_apis<\/code> 会读源码检查。"
+   ],
+   [
+    5,
+    "现成的 softmax、nn.Linear。优化器用现成的 torch.optim.AdamW。",
+    "优化器用现成的 <code>torch.optim.AdamW<\/code>：今天不写优化器。"
+   ],
+   [
+    6,
+    "把 4 个 TODO 填完（记得删掉 raise）。",
+    "4 个 TODO，每写完一个，删掉那一行 <code>raise NotImplementedError<\/code>。"
+   ],
+   [
+    7,
+    "验收：pytest -v test_day6.py，然后 python train_day6.py",
+    "验收：先 <code>pytest -v test_day6.py<\/code>，再 <code>python train_day6.py<\/code>。想用参考答案跑测试：<code>IMPL=solutions.day6_solution pytest -v test_day6.py<\/code>，在这台 Mac 上实测 10 个全过（没有 GPU、MPS 时 9 个过、1 个跳过）。"
+   ],
+   [
+    8,
+    "\"\"\"",
+    "docstring 结束。"
+   ],
+   [
+    9,
+    "import math",
+    "= 答案 L2。"
+   ],
+   [
+    10,
+    "",
+    ""
+   ],
+   [
+    11,
+    "import torch",
+    "= 答案 L4。"
+   ],
+   [
+    12,
+    "import torch.nn as nn",
+    "= 答案 L5。"
+   ],
+   [
+    13,
+    "",
+    ""
+   ],
+   [
+    14,
+    "# Day 1–5 的部件直接用参考答案，保证今天的结果不受前几天代码的影响。",
+    "Day 1–5 的部件直接用参考答案，今天的结果不受你前几天代码的影响。"
+   ],
+   [
+    15,
+    "from solutions.day1_solution import CharTokenizer, ManualEmbedding, stable_softmax  # noqa: F401",
+    "= 答案 L7。"
+   ],
+   [
+    16,
+    "from solutions.day2_solution import ManualLinear, RMSNorm, SwiGLU, swiglu_hidden_dim  # noqa: F401",
+    "= 答案 L8。"
+   ],
+   [
+    17,
+    "from solutions.day3_solution import attention, causal_mask  # noqa: F401",
+    "= 答案 L9。"
+   ],
+   [
+    18,
+    "from solutions.day4_solution import split_heads, merge_heads, repeat_kv  # noqa: F401",
+    "= 答案 L10。"
+   ],
+   [
+    19,
+    "from solutions.day5_solution import rotate_half, rope_cos_sin, apply_rope  # noqa: F401",
+    "= 答案 L11。"
+   ],
+   [
+    20,
+    "from solutions.day5_solution import MultiHeadAttention as Day5MHA",
+    "= 答案 L12。"
+   ],
+   [
+    21,
+    "from solutions.day5_solution import MinimalLM as Day5LM",
+    "= 答案 L13。"
+   ],
+   [
+    22,
+    "",
+    ""
+   ],
+   [
+    23,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "TODO 1：cross_entropy",
+  "range": "骨架 L24 – L37 → 答案 L16 – L22",
+  "summary": "四步、六行。对应测试 <code>test_cross_entropy_matches_pytorch<\/code>（手算的 0.408、2.408；前向、梯度和 <code>F.cross_entropy<\/code> 一致）和 <code>test_cross_entropy_is_stable<\/code>（logits 有 1000 时不溢出）。",
+  "lines": [
+   [
+    24,
+    "def cross_entropy(logits: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:",
+    "= 答案 L16。"
+   ],
+   [
+    25,
+    "    \"\"\"logits: [..., V]，targets: [...]（每个位置正确答案的编号）。返回所有位置 −ln p(正确答案) 的平均，一个数。",
+    "形状约定：logits 最后一维是 V，targets 少这一维；返回所有位置的平均，一个数。"
+   ],
+   [
+    26,
+    "",
+    ""
+   ],
+   [
+    27,
+    "    例子：logits = [2, 1, 0]，正确答案是第 0 个：p = softmax = [0.665, 0.245, 0.090]，loss = −ln 0.665 = 0.408。",
+    "白板 1.1 节的手算。",
+    "e<sup>z<\/sup> = [7.389, 2.718, 1]，加起来 11.107；p = [0.665, 0.245, 0.090]；−ln 0.665 = 0.408。<code>test_cross_entropy_matches_pytorch<\/code> 的第一个检查就是它。"
+   ],
+   [
+    28,
+    "    \"\"\"",
+    "docstring 结束。"
+   ],
+   [
+    29,
+    "    # TODO 1: 四步（白板 1.1 节）：",
+    "四步，对应白板 1.1 节“写成矩阵”。"
+   ],
+   [
+    30,
+    "    # 1) 摊平：logits.reshape(-1, V)、targets.reshape(-1)，变成 N 行，N = B × T",
+    "→ 答案 L17–L18。",
+    "<code>[4, 16, 65]<\/code> → <code>[64, 65]<\/code>，targets <code>[4, 16]<\/code> → <code>[64]<\/code>。漏了这一步：测试的 <code>[B, T, V]<\/code> 那一段实测报 <code>IndexError: shape mismatch: indexing tensors could not be broadcast together with shapes [4], [4, 16]<\/code>。见“常见坑”第 3 条。"
+   ],
+   [
+    31,
+    "    # 2) m = 每一行的最大值（keepdim=True）",
+    "→ 答案 L19。<code>keepdim=True<\/code> 别漏。"
+   ],
+   [
+    32,
+    "    # 3) lse = m + ln Σ exp(logits − m)：就是 ln Σ exp(logits)，先减掉最大值，exp 才不会溢出",
+    "→ 答案 L20：为什么要先减。",
+    "不减：<code>test_cross_entropy_is_stable<\/code> 实测报“logits 有 1000 时得到了 inf 或 nan：exp 之前要先减掉每一行的最大值”，只挂这 1 个。见“常见坑”第 1 条。"
+   ],
+   [
+    33,
+    "    # 4) picked = 每一行正确答案那一格：logits[torch.arange(N), targets]",
+    "→ 答案 L21。"
+   ],
+   [
+    34,
+    "    #    loss = (lse − picked) 的平均。注意 m 是 [N, 1]，lse 要是 [N]",
+    "→ 答案 L20、L22。提示里的“m 是 [N, 1]，lse 要是 [N]”说的就是 L20 的 <code>m.squeeze(-1)<\/code>。",
+    "lse 留成 <code>[N, 1]<\/code>，再减 <code>[N]<\/code> 的 picked，会广播成 N × N。平均下来碰巧还是对的，10 个测试全过；可 N = 4,096 时中间多出 16,777,216 个数。见“常见坑”第 4 条。"
+   ],
+   [
+    35,
+    "    raise NotImplementedError",
+    "换成答案 L17–L22 六行。"
+   ],
+   [
+    36,
+    "",
+    ""
+   ],
+   [
+    37,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "MultiHeadAttention（现成的）",
+  "range": "骨架 L38 – L53 → 答案 L25 – L36",
+  "summary": "Day 5 的多头注意力，只多一行 <code>.to(x.device)<\/code>。骨架里已经写好，不用改。",
+  "lines": [
+   [
+    38,
+    "class MultiHeadAttention(Day5MHA):",
+    "= 答案 L25。"
+   ],
+   [
+    39,
+    "    \"\"\"Day 5 的多头注意力。只多一处：cos、sin 表搬到 x 所在的设备上，模型才能放到 GPU、MPS 上训练。（现成的）\"\"\"",
+    "说明：为什么多了一行。"
+   ],
+   [
+    40,
+    "",
+    ""
+   ],
+   [
+    41,
+    "    def forward(self, x: torch.Tensor) -> torch.Tensor:",
+    "= 答案 L26。"
+   ],
+   [
+    42,
+    "        q = split_heads(self.q_norm(self.q_proj(x)), self.n_heads)",
+    "= 答案 L27。"
+   ],
+   [
+    43,
+    "        k = split_heads(self.k_norm(self.k_proj(x)), self.n_kv_heads)",
+    "= 答案 L28。"
+   ],
+   [
+    44,
+    "        v = split_heads(self.v_proj(x), self.n_kv_heads)",
+    "= 答案 L29。"
+   ],
+   [
+    45,
+    "        if self.rope:",
+    "= 答案 L30。"
+   ],
+   [
+    46,
+    "            cos, sin = rope_cos_sin(x.shape[1], self.head_dim, self.rope_base)",
+    "= 答案 L31。"
+   ],
+   [
+    47,
+    "            cos, sin = cos.to(x.device), sin.to(x.device)",
+    "= 答案 L32。今天唯一的新行。",
+    "去掉这一行，在 MPS 上实测报 <code>Expected all tensors to be on the same device, but found at least two devices, mps:0 and cpu!<\/code>。见“常见坑”第 15 条。"
+   ],
+   [
+    48,
+    "            q, k = apply_rope(q, cos, sin), apply_rope(k, cos, sin)",
+    "= 答案 L33。"
+   ],
+   [
+    49,
+    "        n_rep = self.n_heads // self.n_kv_heads",
+    "= 答案 L34。"
+   ],
+   [
+    50,
+    "        out, _ = attention(q, repeat_kv(k, n_rep), repeat_kv(v, n_rep))",
+    "= 答案 L35。"
+   ],
+   [
+    51,
+    "        return self.o_proj(merge_heads(out))",
+    "= 答案 L36。"
+   ],
+   [
+    52,
+    "",
+    ""
+   ],
+   [
+    53,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "TODO 2：Block 的三种放法",
+  "range": "骨架 L54 – L76 → 答案 L39 – L58",
+  "summary": "<code>__init__<\/code> 是现成的，只写 <code>forward<\/code>：三个分支，每个两行。对应测试 <code>test_block_pre_matches_day5<\/code>、<code>test_block_post_and_olmo2<\/code>，还有叠 4 层的 <code>test_model_stacks_layers<\/code>。",
+  "lines": [
+   [
+    54,
+    "class Block(nn.Module):",
+    "= 答案 L39。"
+   ],
+   [
+    55,
+    "    \"\"\"一层 Transformer：注意力 + MLP，各带一个 RMSNorm。norm_pos 决定 RMSNorm 放在哪儿。__init__ 是现成的。\"\"\"",
+    "说明：一层 = 注意力 + MLP，各带一个 RMSNorm，norm_pos 决定放在哪儿。"
+   ],
+   [
+    56,
+    "",
+    ""
+   ],
+   [
+    57,
+    "    def __init__(self, d_model: int, hidden_dim: int, n_heads: int, n_kv_heads: int | None = None,",
+    "= 答案 L40。"
+   ],
+   [
+    58,
+    "                 qk_norm: bool = True, rope: bool = True, rope_base: float = 10000.0, norm_pos: str = \"pre\"):",
+    "= 答案 L41。"
+   ],
+   [
+    59,
+    "        super().__init__()",
+    "= 答案 L42。"
+   ],
+   [
+    60,
+    "        assert norm_pos in (\"pre\", \"post\", \"olmo2\")",
+    "= 答案 L43。"
+   ],
+   [
+    61,
+    "        self.norm_pos = norm_pos",
+    "= 答案 L44。"
+   ],
+   [
+    62,
+    "        self.attn_norm = RMSNorm(d_model)  # 注意力那一半用的 RMSNorm",
+    "答案 L45，多一句注释：这个 Norm 归注意力那一半。"
+   ],
+   [
+    63,
+    "        self.attn = MultiHeadAttention(d_model, n_heads, n_kv_heads, qk_norm, rope, rope_base)",
+    "= 答案 L46。"
+   ],
+   [
+    64,
+    "        self.mlp_norm = RMSNorm(d_model)   # MLP 那一半用的 RMSNorm",
+    "答案 L47，多一句注释：这个 Norm 归 MLP 那一半。"
+   ],
+   [
+    65,
+    "        self.mlp = SwiGLU(d_model, hidden_dim)",
+    "= 答案 L48。"
+   ],
+   [
+    66,
+    "",
+    ""
+   ],
+   [
+    67,
+    "    def forward(self, x: torch.Tensor) -> torch.Tensor:",
+    "= 答案 L50。"
+   ],
+   [
+    68,
+    "        \"\"\"x: [B, T, D] -> [B, T, D]\"\"\"",
+    "形状不变。"
+   ],
+   [
+    69,
+    "        # TODO 2: 三种放法（白板 1.2 节）。F 是 attn 或 mlp，两半的写法一样：",
+    "F 是 <code>self.attn<\/code> 或 <code>self.mlp<\/code>，每个分支写两行。"
+   ],
+   [
+    70,
+    "        #   \"pre\"   ：x = x + F(Norm(x))     GPT-2、Llama，Day 2–5 一直这样写",
+    "→ 答案 L51–L53。",
+    "就是 Day 5 Block 的那两行。<code>test_block_pre_matches_day5<\/code> 拿 Day 5 的 Block 来比，要一模一样。"
+   ],
+   [
+    71,
+    "        #   \"post\"  ：x = Norm(x + F(x))     2017 年的原版 Transformer、BERT",
+    "→ 答案 L54–L56。",
+    "Norm 包住整个 x + F(x)：出口每个位置的 RMS 是 1，测试会查。"
+   ],
+   [
+    72,
+    "        #   \"olmo2\" ：x = x + Norm(F(x))     OLMo 2",
+    "→ 答案 L57–L58。",
+    "Norm 只包住 F(x)。和 post 写反了，测试报“norm_pos=\"post\" 写成了 OLMo 2：x + Norm(F(x))。应该是 Post-Norm：Norm(x + F(x))”。见“常见坑”第 6 条。"
+   ],
+   [
+    73,
+    "        # 注意力那一半用 self.attn_norm，MLP 那一半用 self.mlp_norm",
+    "两半各用各的 Norm。",
+    "MLP 那一半也用 <code>attn_norm<\/code>：两个 block 测试先把两个 Norm 的权重换成不一样的随机数，用错了就对不上，报“……；注意力那一半用 attn_norm，MLP 那一半用 mlp_norm”。见“常见坑”第 7 条。"
+   ],
+   [
+    74,
+    "        raise NotImplementedError",
+    "换成答案 L51–L58 八行。"
+   ],
+   [
+    75,
+    "",
+    ""
+   ],
+   [
+    76,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "MinimalLM（现成的）",
+  "range": "骨架 L77 – L93 → 答案 L61 – L73",
+  "summary": "Day 5 的模型换上今天的 Block，多传一个 <code>norm_pos<\/code>；Post-Norm 时 <code>norm_f<\/code> 换成 <code>nn.Identity()<\/code>。骨架里已经写好。",
+  "lines": [
+   [
+    77,
+    "class MinimalLM(Day5LM):",
+    "= 答案 L61。"
+   ],
+   [
+    78,
+    "    \"\"\"Day 5 的模型，blocks 换成今天的 Block，可以叠任意多层。forward、generate 都直接继承。（现成的）\"\"\"",
+    "说明：forward、generate 都直接继承。"
+   ],
+   [
+    79,
+    "",
+    ""
+   ],
+   [
+    80,
+    "    def __init__(self, vocab_size: int, d_model: int, n_layers: int = 1, n_heads: int = 8,",
+    "= 答案 L62。"
+   ],
+   [
+    81,
+    "                 n_kv_heads: int | None = None, qk_norm: bool = True, rope: bool = True,",
+    "= 答案 L63。"
+   ],
+   [
+    82,
+    "                 rope_base: float = 10000.0, hidden_dim: int | None = None, tie_weights: bool = True,",
+    "= 答案 L64。"
+   ],
+   [
+    83,
+    "                 norm_pos: str = \"pre\"):",
+    "= 答案 L65。"
+   ],
+   [
+    84,
+    "        super().__init__(vocab_size, d_model, n_layers=0, n_heads=n_heads, n_kv_heads=n_kv_heads,",
+    "= 答案 L66。"
+   ],
+   [
+    85,
+    "                         qk_norm=qk_norm, rope=rope, rope_base=rope_base, hidden_dim=hidden_dim,",
+    "= 答案 L67。"
+   ],
+   [
+    86,
+    "                         tie_weights=tie_weights)",
+    "= 答案 L68。"
+   ],
+   [
+    87,
+    "        hidden_dim = hidden_dim or swiglu_hidden_dim(d_model)",
+    "= 答案 L69。"
+   ],
+   [
+    88,
+    "        self.blocks = nn.ModuleList([Block(d_model, hidden_dim, n_heads, n_kv_heads, qk_norm, rope, rope_base, norm_pos)",
+    "= 答案 L70。"
+   ],
+   [
+    89,
+    "                                     for _ in range(n_layers)])",
+    "= 答案 L71。"
+   ],
+   [
+    90,
+    "        if norm_pos == \"post\":",
+    "= 答案 L72。"
+   ],
+   [
+    91,
+    "            self.norm_f = nn.Identity()  # Post-Norm 每一层的出口已经归一化过了，出口前不用再补一次",
+    "答案 L73，注释写得更长：出口前不用再补一次 Norm。",
+    "<code>test_model_stacks_layers<\/code> 查参数个数：pre、olmo2 相等，post 少 64 个。"
+   ],
+   [
+    92,
+    "",
+    ""
+   ],
+   [
+    93,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "TODO 3：lr_at",
+  "range": "骨架 L94 – L107 → 答案 L76 – L82",
+  "summary": "三段，五行。对应测试 <code>test_lr_at<\/code>：docstring 里的那张表，加上“前 100 步一路升，之后一路降”和 warmup = 0 的情况。",
+  "lines": [
+   [
+    94,
+    "def lr_at(step: int, max_lr: float, warmup: int, total: int, min_lr: float = 0.0) -> float:",
+    "= 答案 L76。"
+   ],
+   [
+    95,
+    "    \"\"\"第 step 步（从 0 数）的学习率：前 warmup 步从小线性升到 max_lr，之后沿余弦曲线降到 min_lr，total 步以后一直是 min_lr。",
+    "三段：线性升、余弦降、之后不变。"
+   ],
+   [
+    96,
+    "",
+    ""
+   ],
+   [
+    97,
+    "    例子：max_lr = 1e-3，warmup = 100，total = 1000，min_lr = 1e-4：",
+    "白板 1.3 节的例子。"
+   ],
+   [
+    98,
+    "      第 0 步 1e-5，第 49 步 5e-4，第 99 步 1e-3，第 550 步 5.5e-4（正好一半），第 1000 步 1e-4。",
+    "对答案用的 5 个数。",
+    "<code>test_lr_at<\/code> 查的是第 0、49、99、100、550、1000、5000 步，容差 1e-9。"
+   ],
+   [
+    99,
+    "    \"\"\"",
+    "docstring 结束。"
+   ],
+   [
+    100,
+    "    # TODO 3: 三段（白板 1.3 节）：",
+    "三段。"
+   ],
+   [
+    101,
+    "    # 1) step < warmup：max_lr × (step + 1) / warmup。加 1 是为了第 0 步不是 0",
+    "→ 答案 L77–L78。",
+    "写成 <code>step / warmup<\/code>：第 0 步是 0，测试报“第 0 步的学习率是 0，这一步就白走了：预热要用 (step + 1) / warmup”。见“常见坑”第 8 条。"
+   ],
+   [
+    102,
+    "    # 2) step >= total：min_lr",
+    "→ 答案 L79–L80。"
+   ],
+   [
+    103,
+    "    # 3) 中间：progress = (step − warmup) / (total − warmup)，从 0 走到 1",
+    "→ 答案 L81。分母是 total − warmup，分子减 warmup。",
+    "写成 <code>step / total<\/code>：第 100 步实测 9.78e-4，测试报“第 100 步应该是 0.001，得到 0.000977975”。见“常见坑”第 9 条。"
+   ],
+   [
+    104,
+    "    #    min_lr + 0.5 × (max_lr − min_lr) × (1 + cos(π × progress))",
+    "→ 答案 L82。"
+   ],
+   [
+    105,
+    "    raise NotImplementedError",
+    "换成答案 L77–L82 六行。"
+   ],
+   [
+    106,
+    "",
+    ""
+   ],
+   [
+    107,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "TODO 4（上）：clip_grad_norm",
+  "range": "骨架 L108 – L120 → 答案 L85 – L91",
+  "summary": "三步、六行。对应测试 <code>test_clip_grad_norm<\/code>：白板的 13 → 1；不放大；没有梯度的参数跳过；传生成器也能用；和 <code>torch.nn.utils.clip_grad_norm_<\/code> 一致。",
+  "lines": [
+   [
+    108,
+    "def clip_grad_norm(params, max_norm: float) -> torch.Tensor:",
+    "= 答案 L85。"
+   ],
+   [
+    109,
+    "    \"\"\"把所有参数的梯度看成一个长向量。它的长度超过 max_norm，就整体缩小到 max_norm；方向不变。返回缩小之前的长度。",
+    "所有参数的梯度看成一个长向量；方向不变；返回缩小之前的长度。"
+   ],
+   [
+    110,
+    "",
+    ""
+   ],
+   [
+    111,
+    "    例子：两个参数的梯度是 [3, 4] 和 [12]，长度 √(9 + 16 + 144) = 13。max_norm = 1：都乘 1/13，变成 [0.23, 0.31] 和 [0.92]。",
+    "白板 1.4 节的例子。",
+    "实测 [0.231, 0.308] 和 [0.923]，新的长度 1.000。"
+   ],
+   [
+    112,
+    "    \"\"\"",
+    "docstring 结束。"
+   ],
+   [
+    113,
+    "    # TODO 4（上）: 三步（白板 1.4 节）：",
+    "三步。"
+   ],
+   [
+    114,
+    "    # 1) grads = [p.grad for p in params if p.grad is not None]",
+    "→ 答案 L86。"
+   ],
+   [
+    115,
+    "    # 2) total = √(所有梯度每个数的平方加起来)",
+    "→ 答案 L87。",
+    "写成各段长度相加：5 + 12 = 17，测试报“应该返回裁剪之前的长度 13，得到 17.0”。见“常见坑”第 11 条。"
+   ],
+   [
+    116,
+    "    # 3) coef = max_norm / (total + 1e-6)，最大只取 1（torch.clamp(..., max=1.0)），不够长的不放大",
+    "→ 答案 L88。",
+    "没有 <code>max=1.0<\/code>：短的梯度会被放大，测试报“长度 0.5 没超过 1，梯度应该不变”。见“常见坑”第 10 条。"
+   ],
+   [
+    117,
+    "    #    每个梯度原地乘 coef：g.mul_(coef)。返回 total",
+    "→ 答案 L89–L91。",
+    "写成 <code>g = g * coef<\/code>：测试报“梯度没变：要原地乘 g.mul_(coef)，g = g * coef 改不了 p.grad”。"
+   ],
+   [
+    118,
+    "    raise NotImplementedError",
+    "换成答案 L86–L91 六行。"
+   ],
+   [
+    119,
+    "",
+    ""
+   ],
+   [
+    120,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "TODO 4（下）：train_step",
+  "range": "骨架 L121 – L130 → 答案 L94 – L102",
+  "summary": "六步、八行，顺序要对。对应测试 <code>test_train_step<\/code>：设了学习率、清空了旧梯度、裁剪在 <code>opt.step()<\/code> 之前、返回两个普通的数；一个 batch 训练 150 步，loss 降到 0.05 以下。",
+  "lines": [
+   [
+    121,
+    "def train_step(model, opt, x, y, lr: float, max_norm: float = 1.0) -> tuple[float, float]:",
+    "= 答案 L94。"
+   ],
+   [
+    122,
+    "    \"\"\"训练一步：设学习率 -> 前向算 loss -> 清空旧梯度 -> 反向 -> 裁剪梯度 -> 更新。返回 (loss, 裁剪前的梯度长度)，都是普通的数。\"\"\"",
+    "顺序和返回值。"
+   ],
+   [
+    123,
+    "    # TODO 4（下）: 六行：",
+    "六步。"
+   ],
+   [
+    124,
+    "    # 1) for group in opt.param_groups: group[\"lr\"] = lr",
+    "→ 答案 L95–L96。",
+    "漏了：测试建优化器时写的是 <code>lr=123.0<\/code>，报“没有把 lr 写进 opt.param_groups”。"
+   ],
+   [
+    125,
+    "    # 2) loss = cross_entropy(model(x), y)",
+    "→ 答案 L97。用 TODO 1 自己写的交叉熵。"
+   ],
+   [
+    126,
+    "    # 3) opt.zero_grad(set_to_none=True)；loss.backward()",
+    "→ 答案 L98–L99。先清，再反向。",
+    "漏了 <code>zero_grad<\/code>：测试报“第二步的梯度长度翻倍了”。放在 <code>backward<\/code> 之后：报“算完 backward 以后梯度全没了”。见“常见坑”第 13 条。"
+   ],
+   [
+    127,
+    "    # 4) gnorm = clip_grad_norm(model.parameters(), max_norm)",
+    "→ 答案 L100。在 backward 和 step 之间。",
+    "放在 step 之后：测试报“opt.step() 的时候梯度长度是 2.02，还没裁到 1e-3。先看 test_clip_grad_norm 过没过；过了的话，clip_grad_norm 要放在 opt.step() 之前”。见“常见坑”第 14 条。"
+   ],
+   [
+    128,
+    "    # 5) opt.step()",
+    "→ 答案 L101。"
+   ],
+   [
+    129,
+    "    # 6) return loss.item(), gnorm.item()",
+    "→ 答案 L102。",
+    "不加 <code>.item()<\/code>：测试报“应该返回 (loss, 梯度长度) 两个普通的数（用 .item()）”。"
+   ],
+   [
+    130,
+    "    raise NotImplementedError",
+    "换成答案 L95–L102 八行。"
+   ]
+  ]
+ },
+ {
+  "title": "10 个测试各查什么",
+  "range": "test_day6.py",
+  "summary": "<code>pytest -v test_day6.py<\/code> 跑的 10 个测试，按顺序对应 4 个 TODO。左边是测试函数所在的行。",
+  "lines": [
+   [
+    24,
+    "def test_cross_entropy_matches_pytorch():",
+    "TODO 1。白板的手算：[2, 1, 0] 答案是第 0 个时 0.408，第 2 个时 2.408，返回的要是 0 维张量。再拿 <code>[4, 16, 65]<\/code> 的随机 logits（乘 3）和 <code>F.cross_entropy<\/code> 比前向（容差 1e-5）和梯度（1e-6）。差 B × T 倍，提示“求了和”；差一个负号，提示“正负号反了”。",
+    "参考答案实测：8.022414 对 8.022413，差 9.5e-07；梯度最大差 3.7e-09。"
+   ],
+   [
+    48,
+    "def test_cross_entropy_is_stable():",
+    "TODO 1。<code>[[1000, 0, 0], [0, 1000, −1000]]<\/code>、答案 [0, 2]：不能是 inf、nan，平均要是 1000（第一行 0，第二行 2000）；65 个字一样可能时是 ln 65 = 4.174；<code>[0, 30, 0]<\/code> 答案是第 1 个时，loss 在 0 到 1e-6 之间。还有一组两行最大值差很多的：<code>[[1000, 0, 0], [−1000, −999, −998]]<\/code>、答案 [0, 2]，要得 0.2038：每一行减自己的最大值，不是整个 batch 的。",
+    "参考答案实测：1000.0、4.17439、0.0，那一组 0.2038。最后一个的精确值是 ln(1 + 2e<sup>−30<\/sup>) = 1.9e-13，float32 里 1 + 2e<sup>−30<\/sup> 就是 1。"
+   ],
+   [
+    78,
+    "def test_block_pre_matches_day5():",
+    "TODO 2。先把 Day 5 Block 两个 Norm 的权重换成随机数（rand + 0.5；刚建好时都是 1，分不出用的是哪一个），再把参数装进 <code>norm_pos=\"pre\"<\/code> 的 Block（<code>strict=True<\/code>：参数名、形状都要一样），同一个输入，输出差不超过 1e-6。"
+   ],
+   [
+    92,
+    "def test_block_post_and_olmo2():",
+    "TODO 2。x = randn × 3，post、olmo2 各建一个 Block，两个 Norm 的权重换成随机数，和参考写法比（容差 1e-5）。不一致时，再拿另外两种放法比，认出写成了哪一种。最后拿一个刚建好的 Post-Norm Block，查出口每个位置的 RMS 是 1（容差 1e-3）。"
+   ],
+   [
+    113,
+    "def test_model_stacks_layers():",
+    "整个模型。叠 4 层：pre 装上 Day 5 模型的参数，输出一样；pre、olmo2 的参数一样多，post 少 64 个（norm_f）；三种放法都能从 3 个字生成 20 个，得 <code>[2, 23]<\/code>。",
+    "参考答案实测：205,952、205,888、205,952 个参数。"
+   ],
+   [
+    129,
+    "def test_lr_at():",
+    "TODO 3。第 0 步不能是 0；第 0、49、99、100、550、1000、5000 步对表（容差 1e-9）；前 100 步一路升，第 100 步以后一路降（可以不变，不能升）；warmup = 0 时第 0 步就是 max_lr。"
+   ],
+   [
+    144,
+    "def test_clip_grad_norm():",
+    "TODO 4。[3, 4]、[12]，外加一个没有梯度的参数：返回 13，梯度变成 [0.231, 0.308]、[0.923]，梯度没变时单独提示“要原地乘”；[0.3, 0.4] 不放大。最后拿 2 层模型的真实梯度，传生成器 <code>model.parameters()<\/code>，和 <code>torch.nn.utils.clip_grad_norm_<\/code> 比（max_norm = 0.01，一定会裁）。"
+   ],
+   [
+    171,
+    "def test_train_step():",
+    "TODO 4。4 段 × 32 个字。先用 lr = 0、max_norm = 1e9 跑两步：返回两个 float；lr 写进了 param_groups；参数没变；<code>clip_grad_norm<\/code> 被调用了两次；loss 接近 ln 65；梯度长度不是 0，第二步没翻倍。两步里出了异常、已经调用过 <code>clip_grad_norm<\/code>、而且梯度全是 None，提示 zero_grad 放错了地方。再用 lr = 0、max_norm = 1e-3 走一步，替换 <code>opt.step<\/code> 量那一刻的梯度长度，要已经裁到 1e-3：裁剪要在 step 之前。最后同一个 batch 训练 150 步，loss 要 < 0.05。",
+    "参考答案实测：两步都是 (4.1899, 2.0175)；<code>opt.step()<\/code> 那一刻 0.001；150 步后 0.016。"
+   ],
+   [
+    238,
+    "def test_no_forbidden_apis():",
+    "规则：读 6 个函数和类的源码，找 <code>cross_entropy<\/code>、<code>log_softmax<\/code>、<code>logsumexp<\/code>、<code>nll_loss<\/code>、<code>clip_grad_norm_<\/code>、<code>lr_scheduler<\/code>、<code>softmax<\/code>、<code>scaled_dot_product_attention<\/code>、<code>nn.Linear<\/code> 等；<code>from torch.nn.functional import cross_entropy<\/code> 这种导入也查。查的是属性名（<code>xxx.softmax<\/code>），Day 1 自己写的 <code>stable_softmax<\/code> 不算。"
+   ],
+   [
+    255,
+    "def test_runs_on_accelerator():",
+    "有 GPU 或 MPS 时：同一个 2 层模型分别放在 CPU 和 GPU / MPS 上，各 <code>train_step<\/code> 一步，loss 差不超过 1e-3。没有就跳过。",
+    "这台 Mac 上实测两边的 loss 都是 4.21737。"
+   ]
+  ]
+ }
+];
+
+const PIT_SECTIONS = [
+ {
+  "title": "坑 1：exp 之前没减最大值，或者先算 softmax 再取 −ln",
+  "range": "答案 L19 – L22",
+  "summary": "两种写法数学上都对，平时 logits 不大，结果也一样；logits 一大就出 inf。✗ 是错误写法，✓ 是参考答案。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong>不减最大值：<\/strong>实测只挂 1 个，<code>test_cross_entropy_is_stable<\/code> 报“logits 有 1000 时得到了 inf 或 nan：exp 之前要先减掉每一行的最大值”。其余 9 个都过，150 步的训练也照样收敛：真实训练时 logits 很小，刚初始化的正式模型实测在 −0.93 到 1.29 之间，e 的次方远远到不了 3.4 × 10<sup>38<\/sup>。<br><strong>先 softmax 再 −ln p：<\/strong>也只挂这 1 个，报同样的话。softmax 本身是稳的（Day 1 的 <code>stable_softmax<\/code> 减了最大值），可正确答案的概率太小时，float32 存成 0，−ln 0 = inf。"
+  },
+  "lines": [
+   [
+    "✗",
+    "lse = torch.log(torch.exp(logits).sum(dim=-1))",
+    "直接算 ln Σ e<sup>z<\/sup>。",
+    "[1000, 0, 0]：<code>exp(1000)<\/code> 实测是 inf，lse = inf，loss = inf − 1000 = inf。float32 最大约 3.4 × 10<sup>38<\/sup>：e<sup>88<\/sup> = 1.65 × 10<sup>38<\/sup> 还行，e<sup>89<\/sup> 就是 inf。"
+   ],
+   [
+    "✗",
+    "p = stable_softmax(logits)",
+    "先算出概率。这一步不会溢出。"
+   ],
+   [
+    "✗",
+    "return -torch.log(p[torch.arange(len(targets), device=logits.device), targets]).mean()",
+    "再取 −ln p(正确答案)。",
+    "[2, 1, 0] 答案是第 0 个：实测 0.4076，和参考答案一样。测试的第二行 [0, 1000, −1000]、答案是第 2 个：p 实测 [0, 1, 0]，−ln 0 = inf。参考答案不经过 p，直接算 lse − z = 1000 − (−1000) = 2000。float32 里 e<sup>−104<\/sup> 就是 0，所以 lse − z 超过 104 左右，这个写法就是 inf。"
+   ],
+   [
+    "✓",
+    "m = logits.max(dim=-1, keepdim=True).values",
+    "先找每一行的最大值。"
+   ],
+   [
+    "✓",
+    "lse = m.squeeze(-1) + torch.log(torch.exp(logits - m).sum(dim=-1))",
+    "减掉再加回来，e 的次方最大是 e<sup>0<\/sup> = 1，不会溢出。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 2：求和不求平均，或者正负号反了",
+  "range": "答案 L22",
+  "summary": "最后一行写错，loss 的大小或正负就不对了。两种都挂 3 个测试。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong>求和：<\/strong>实测挂 3 个。<code>test_cross_entropy_matches_pytorch<\/code> 报“求了和，应该求平均：loss 是每个位置 −ln p 的平均，不同长度的 batch 才能比较”；<code>test_cross_entropy_is_stable<\/code> 报“第一行 loss ≈ 0，第二行 ≈ 2000，平均 1000，得到 2000.000”；<code>test_train_step<\/code> 报“刚初始化时 loss 应该接近 ln 65 = 4.17，得到 536.310”（4 × 32 = 128 个位置加起来）。<br><strong>正负号反了：<\/strong>也挂这 3 个。第一个测试一开头就报“logits [2, 1, 0]、答案是第 0 个，loss = −ln 0.665 = 0.408，得到 -0.408”，后面专门认“正负号反了”的那一句没机会跑到；另外两个得到 −1000.000 和 −4.190。"
+  },
+  "lines": [
+   [
+    "✗",
+    "return (lse - picked).sum()",
+    "把 N 个位置的 −ln p 加起来。",
+    "测试的 <code>[4, 16, 65]<\/code>：平均 8.022，求和 513.4 = 8.022 × 64。正式训练 N = 4,096：loss、梯度都是平均的 4,096 倍，刚初始化时梯度长度是 3.87 × 4,096 ≈ 15,861，每一步都远远超过 max_norm = 1。"
+   ],
+   [
+    "✗",
+    "return (picked - lse).mean()",
+    "得到的是 ln p，负数。",
+    "[2, 1, 0] 答案是第 0 个：−0.408。梯度下降要把 loss 往小里推，就是把 ln p 往更负里推：正确答案的概率越训越小。"
+   ],
+   [
+    "✓",
+    "return (lse - picked).mean()",
+    "lse − picked = −ln p，正数；再求平均。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 3：忘了摊平",
+  "range": "答案 L17 – L18",
+  "summary": "logits 还是 <code>[B, T, V]<\/code>，targets 还是 <code>[B, T]<\/code>，L21 挑格子时形状对不上。测试最开始传的 <code>[[2, 1, 0]]<\/code> 本来就是 <code>[N, V]<\/code>，那几步都能过。",
+  "callout": {
+   "type": "warn",
+   "html": "实测挂 3 个，报的都是同一种错。<code>test_cross_entropy_matches_pytorch<\/code> 报 <code>IndexError: shape mismatch: indexing tensors could not be broadcast together with shapes [4], [4, 16]<\/code>；<code>test_train_step<\/code> 报同样的错（<code>[4], [4, 32]<\/code>）；<code>test_runs_on_accelerator<\/code> 也是（<code>[2], [2, 16]<\/code>）。看到 <code>IndexError: shape mismatch<\/code>，先看 logits 和 targets 摊平了没有。"
+  },
+  "lines": [
+   [
+    "✗",
+    "picked = logits[torch.arange(len(targets), device=logits.device), targets]",
+    "这一行本身没错，错在上面漏了 L17–L18：<code>len(targets)<\/code> 是 B，不是 N。",
+    "logits <code>[4, 16, 65]<\/code>、targets <code>[4, 16]<\/code>：<code>torch.arange(4)<\/code> 是 <code>[4]<\/code>，和 <code>[4, 16]<\/code> 的 targets 凑不成一对一对的下标。"
+   ],
+   [
+    "✓",
+    "logits = logits.reshape(-1, logits.shape[-1])",
+    "先摊平成 <code>[N, V]<\/code>。"
+   ],
+   [
+    "✓",
+    "targets = targets.reshape(-1)",
+    "答案摊平成 <code>[N]<\/code>，和 logits 的行对上。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 4：lse 留成 [N, 1]（测试抓不到），或者减了整个 batch 的最大值",
+  "range": "答案 L19 – L20",
+  "summary": "两种写法数学上都没错，训练也正常。第一种 10 个测试全过，只是白白多占内存；第二种两行的 logits 差很多时出 −inf，测试专门加了一行来抓它。",
+  "callout": {
+   "type": "info",
+   "html": "<strong>lse 留成 [N, 1]：<\/strong>实测 0 个挂。<code>[N, 1] − [N]<\/code> 广播成 N × N：第 i 行第 j 列是 lse<sub>i<\/sub> − picked<sub>j<\/sub>。平均下来等于“lse 的平均 − picked 的平均”，和参考答案一样，梯度也一样。只是中间多了一个 N × N 的表。<br><strong>减整个 batch 的最大值：<\/strong>实测只挂 1 个，<code>test_cross_entropy_is_stable<\/code> 报“两行的最大值差很多时出错了：每一行减自己的最大值（max(dim=-1, keepdim=True)），不是整个 batch 的最大值”。减哪个数都行，只要加回来，所以数学上没错；可 float32 里 e 的次方会下溢成 0。测试前面的 [1000, 0, 0] 和 [0, 1000, −1000] 两行最大值都是 1000，这样写碰巧没事；专门加的 [[1000, 0, 0], [−1000, −999, −998]] 这一组就露馅了。"
+  },
+  "lines": [
+   [
+    "✗",
+    "lse = m + torch.log(torch.exp(logits - m).sum(dim=-1, keepdim=True))",
+    "lse 是 <code>[N, 1]<\/code>，L22 减 <code>[N]<\/code> 的 picked，得 <code>[N, N]<\/code>。",
+    "测试的 <code>[4, 16, 65]<\/code>：值实测 8.022413，参考答案 8.022414；梯度差 0。正式训练 N = 4,096：中间多出一个 4,096 × 4,096 的表，16,777,216 个数，float32 是 64 MiB。"
+   ],
+   [
+    "✗",
+    "m = logits.max()",
+    "整个 batch 只取一个最大值。某一行比最大的那一行小很多时，这一行 e 的次方全变成 0，ln 0 = −inf。",
+    "测试加的 <code>[[1000, 0, 0], [−1000, −999, −998]]<\/code>、答案 [0, 2]：整个 batch 的最大值是 1000，第二行减掉以后在 −2000 左右，e 的这些次方全是 0（float32 里 e<sup>−104<\/sup> 就是 0），ln 0 = −inf。实测 −inf；参考答案 0.2038（第一行 0，第二行 0.408）。真实训练的 logits 不会差这么多，所以训练时看不出来。"
+   ],
+   [
+    "✓",
+    "m = logits.max(dim=-1, keepdim=True).values",
+    "每一行自己的最大值，<code>[N, 1]<\/code>。"
+   ],
+   [
+    "✓",
+    "lse = m.squeeze(-1) + torch.log(torch.exp(logits - m).sum(dim=-1))",
+    "<code>m.squeeze(-1)<\/code> 和 <code>sum(dim=-1)<\/code> 都是 <code>[N]<\/code>，lse 也是 <code>[N]<\/code>。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 5（不算错）：下标没写 device=",
+  "range": "答案 L21",
+  "summary": "<code>torch.arange<\/code> 不写 device，下标建在 CPU 上。≈ 表示结果相同、但不推荐的写法。",
+  "callout": {
+   "type": "info",
+   "html": "在这台 Mac（MPS）上实测 0 个挂，<code>test_runs_on_accelerator<\/code> 也过。PyTorch 允许下标留在 CPU 上：反过来（CPU 上的张量用 MPS 上的下标）才报错，报错信息原文是 “indices should be either on cpu or on the same device as the indexed tensor (cpu)”。写上 <code>device=logits.device<\/code>，下标直接建在 GPU 上，省一次从 CPU 拷过去。这里只在 MPS 上试过，没有在 CUDA 上试过。"
+  },
+  "lines": [
+   [
+    "≈",
+    "picked = logits[torch.arange(len(targets)), targets]",
+    "下标在 CPU 上建，取格子时 PyTorch 自己搬到 logits 的设备上。",
+    "logits、targets 在 MPS 上，<code>logits[torch.arange(6), targets]<\/code> 实测得到 MPS 上的张量，不报错。"
+   ],
+   [
+    "✓",
+    "picked = logits[torch.arange(len(targets), device=logits.device), targets]",
+    "下标建在 logits 所在的设备上。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 6：Post-Norm 和 OLMo 2 写反",
+  "range": "答案 L55 – L58",
+  "summary": "两个都是“Norm 在 F 后面”。区别是 Norm 包住了 x + F(x)，还是只包住 F(x)。",
+  "callout": {
+   "type": "warn",
+   "html": "实测只挂 1 个：<code>test_block_post_and_olmo2<\/code> 报“norm_pos=\"post\" 写成了 OLMo 2：x + Norm(F(x))。应该是 Post-Norm：Norm(x + F(x))”。测试先拿参考写法比，对不上，再拿另外两种放法比，认出写成了哪一种。<br><code>test_model_stacks_layers<\/code> 也建了 post、olmo2 的模型，可只查参数个数和能不能生成：两种放法参数一样多，都能生成，所以抓不到。"
+  },
+  "lines": [
+   [
+    "✗",
+    "if self.norm_pos == \"post\":",
+    "写反的版本：<code>\"post\"<\/code> 分支里写的是 OLMo 2 的放法。"
+   ],
+   [
+    "✗",
+    "    x = x + self.attn_norm(self.attn(x))",
+    "Norm 只包住 F(x)，x 原封不动。"
+   ],
+   [
+    "✗",
+    "    return x + self.mlp_norm(self.mlp(x))",
+    "出口没有归一化。",
+    "测试的输入 x（RMS 3.085）、刚建好的 Block（两个 Norm 的权重都是 1）：这个 “post” 出口的 RMS 实测 3.408，不是 1。"
+   ],
+   [
+    "✗",
+    "x = self.attn_norm(x + self.attn(x))",
+    "最后的 <code>\"olmo2\"<\/code> 反倒写成了 Post-Norm。"
+   ],
+   [
+    "✗",
+    "return self.mlp_norm(x + self.mlp(x))",
+    "每层出口都被归一化，残差流的直通路断了。",
+    "这个 “olmo2” 出口的 RMS 实测 0.9999995。"
+   ],
+   [
+    "✓",
+    "if self.norm_pos == \"post\":",
+    "Post-Norm：Norm 包住 x + F(x)。"
+   ],
+   [
+    "✓",
+    "    x = self.attn_norm(x + self.attn(x))",
+    "&nbsp;"
+   ],
+   [
+    "✓",
+    "    return self.mlp_norm(x + self.mlp(x))",
+    "&nbsp;"
+   ],
+   [
+    "✓",
+    "x = x + self.attn_norm(self.attn(x))",
+    "OLMo 2：Norm 只包住 F(x)。"
+   ],
+   [
+    "✓",
+    "return x + self.mlp_norm(self.mlp(x))",
+    "&nbsp;"
+   ]
+  ]
+ },
+ {
+  "title": "坑 7：Pre-Norm 改了 x 本身，或者两半用了同一个 Norm",
+  "range": "答案 L52 – L53",
+  "summary": "Pre-Norm 的 Norm 只给 F 准备输入，x 本身不动。两半各有自己的 Norm。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong>先把 x 换成 Norm(x)：<\/strong>实测挂 2 个，<code>test_block_pre_matches_day5<\/code> 报“norm_pos=\"pre\" 时应该和 Day 5 的 Block 一模一样：x = x + F(Norm(x))；注意力那一半用 attn_norm，MLP 那一半用 mlp_norm”；<code>test_model_stacks_layers<\/code> 报“4 层、norm_pos=\"pre\" 时应该和 Day 5 的模型一模一样”。<br><strong>MLP 那一半也用 attn_norm：<\/strong>实测挂 3 个。两个 RMSNorm 刚建好时权重都是 1，用哪个算出来都一样，所以两个 block 测试先把 <code>attn_norm<\/code>、<code>mlp_norm<\/code> 的权重换成不一样的随机数（rand + 0.5），用错了就对不上：<code>test_block_pre_matches_day5<\/code> 报上面那一句；<code>test_block_post_and_olmo2<\/code> 报“norm_pos=\"post\" 和参考写法不一致。应该是 Post-Norm：Norm(x + F(x))，注意力和 MLP 两半都要这样写；注意力那一半用 attn_norm，MLP 那一半用 mlp_norm”。<code>test_clip_grad_norm<\/code> 也报 <code>TypeError: allclose(): argument 'input' (position 1) must be Tensor, not NoneType<\/code>：<code>mlp_norm<\/code> 没用上，它的权重没有梯度（None），测试拿 None 去比。<code>test_model_stacks_layers<\/code> 用的是刚建好的模型，权重都是 1，抓不到。"
+  },
+  "lines": [
+   [
+    "✗",
+    "x = self.attn_norm(x)",
+    "x 自己被换成了 Norm(x)。"
+   ],
+   [
+    "✗",
+    "x = x + self.attn(x)",
+    "两行合起来是 x ← Norm(x) + F(Norm(x))：每一半都把残差流归一化一次，和 Post-Norm 一样把直通的路打断了。",
+    "照 <code>test_block_pre_matches_day5<\/code> 的设置（两个 Norm 的权重换成随机数），和装了同样参数的 Day 5 Block 比，输出实测最多差 1.88。换成 RMS 3.085 的输入、Norm 权重是 1 时，出口 RMS 是 1.000：残差流原来多大，过一层就忘了。"
+   ],
+   [
+    "✗",
+    "return x + self.mlp(self.attn_norm(x))",
+    "MLP 那一半也用 <code>attn_norm<\/code>：一个 Norm 管两半，<code>mlp_norm<\/code> 的 64 个参数永远是 1，不更新。",
+    "照 <code>test_block_pre_matches_day5<\/code> 的设置，和 Day 5 的 Block 输出实测最多差 0.0061，超过容差 1e-6。两个 Norm 的权重都是 1 时差 0：所以测试要先把权重换成不一样的。"
+   ],
+   [
+    "✓",
+    "x = x + self.attn(self.attn_norm(x))",
+    "x 原封不动，F 的输入用 <code>attn_norm<\/code>。"
+   ],
+   [
+    "✓",
+    "return x + self.mlp(self.mlp_norm(x))",
+    "MLP 那一半用 <code>mlp_norm<\/code>。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 8：预热没加 1，或者第 warmup 步还在预热",
+  "range": "答案 L77 – L78",
+  "summary": "预热的两头：第 0 步不能是 0，第 warmup − 1 步正好是 max_lr。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong>没加 1：<\/strong>实测只挂 <code>test_lr_at<\/code>，报“第 0 步的学习率是 0，这一步就白走了：预热要用 (step + 1) / warmup”。<br><strong>写成 &lt;=：<\/strong>也只挂 <code>test_lr_at<\/code>，报“第 100 步应该是 0.001，得到 0.00101”。"
+  },
+  "lines": [
+   [
+    "✗",
+    "return max_lr * step / warmup",
+    "第 0 步是 0。",
+    "第 0 步 0，第 99 步 9.9e-4，第 100 步才到 1e-3。第 0 步算了梯度，可参数一点没动。"
+   ],
+   [
+    "✗",
+    "if step <= warmup:",
+    "第 warmup 步也算预热。",
+    "第 100 步 1e-3 × 101/100 = 1.01e-3，比 max_lr 还大。"
+   ],
+   [
+    "✓",
+    "if step < warmup:",
+    "前 warmup 步：第 0 到 warmup − 1 步。"
+   ],
+   [
+    "✓",
+    "return max_lr * (step + 1) / warmup",
+    "第 0 步 max_lr / warmup，第 warmup − 1 步正好 max_lr。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 9：余弦那一段：progress 没减 warmup，或者忘了 min_lr",
+  "range": "答案 L81 – L82",
+  "summary": "余弦要从预热结束那一步开始、从 max_lr 开始，降到 min_lr 为止。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong>progress 没减 warmup：<\/strong>实测只挂 <code>test_lr_at<\/code>，报“第 100 步应该是 0.001，得到 0.000977975。全部：{0: 1e-05, 49: 0.0005, 99: 0.001, 100: 0.000978, 550: 0.0004796, 1000: 0.0001, 5000: 0.0001}”。<br><strong>忘了 min_lr：<\/strong>也只挂 <code>test_lr_at<\/code>，报“第 550 步应该是 0.00055，得到 0.0005”。"
+  },
+  "lines": [
+   [
+    "✗",
+    "progress = step / total",
+    "从第 0 步算起，不是从预热结束算起。",
+    "第 100 步 progress 已经是 0.1，学习率 9.78e-4，没从 max_lr 开始；第 550 步 4.80e-4。第 1000 步由 L80 接住，正好是 1e-4，光看两头看不出来。"
+   ],
+   [
+    "✗",
+    "return 0.5 * max_lr * (1 + math.cos(math.pi * progress))",
+    "降到 0，而不是 min_lr。",
+    "第 550 步 5e-4（应该 5.5e-4），第 999 步 3.0e-9；到第 1000 步 L80 又跳回 1e-4。"
+   ],
+   [
+    "✓",
+    "progress = (step - warmup) / (total - warmup)",
+    "预热结束时 0，第 total 步 1。"
+   ],
+   [
+    "✓",
+    "return min_lr + 0.5 * (max_lr - min_lr) * (1 + math.cos(math.pi * progress))",
+    "从 max_lr 降到 min_lr。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 10：梯度没变，或者短的梯度也被放大",
+  "range": "答案 L88、L90",
+  "summary": "裁剪要真的改到 <code>p.grad<\/code>，而且只缩不放。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong>g = g * coef：<\/strong>实测挂 2 个。<code>test_clip_grad_norm<\/code> 报“都乘 1/13：应该是 [0.231, 0.308] 和 [0.923]，得到 [3.0, 4.0] 和 [12.0]。梯度没变：要原地乘 g.mul_(coef)，g = g * coef 改不了 p.grad”；<code>test_train_step<\/code> 报“opt.step() 的时候梯度长度是 2.02，还没裁到 1e-3。先看 test_clip_grad_norm 过没过；过了的话，clip_grad_norm 要放在 opt.step() 之前”。后一句的提示先指向 <code>test_clip_grad_norm<\/code>：它没过，问题就在裁剪函数里。这个版本的裁剪本来就在 step 之前，只是没改到 p.grad，step 看到的还是原来的梯度。<br><strong>系数没有上限：<\/strong>实测挂 2 个。<code>test_clip_grad_norm<\/code> 报“长度 0.5 没超过 1，梯度应该不变：系数最大只取 1，不放大”；<code>test_train_step<\/code> 报“同一个 batch 训练 150 步，loss 应该压到接近 0（< 0.05），得到 3.765”。"
+  },
+  "lines": [
+   [
+    "✗",
+    "g = g * coef",
+    "只是让变量 g 指向一个新张量。p.grad 还是原来那个，没变；新张量没人用，丢了。",
+    "[3, 4] 和 [12] 裁完实测还是 [3, 4] 和 [12]。返回的长度 13 倒是对的，所以光看打印出来的梯度长度看不出问题。"
+   ],
+   [
+    "✗",
+    "coef = max_norm / (total + 1e-6)",
+    "没超过的也被拉到 max_norm：每一步的梯度长度都正好是 1。",
+    "[0.3, 0.4] 长度 0.5，乘 2 变成 [0.6, 0.8]。<code>test_train_step<\/code> 那 150 步实测 loss 卡在 3.765，降不下去；参考答案降到 0.016。"
+   ],
+   [
+    "✓",
+    "coef = torch.clamp(max_norm / (total + 1e-6), max=1.0)",
+    "最大取 1：只缩不放。"
+   ],
+   [
+    "✓",
+    "g.mul_(coef)",
+    "原地乘，改的就是 p.grad。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 11：长度算错：各裁各的、长度直接相加、返回裁剪后的",
+  "range": "答案 L87 – L91",
+  "summary": "总长度是把所有梯度排成一个长向量的长度：每个数平方、全部加起来、开根号。返回的是裁剪之前的。",
+  "callout": {
+   "type": "warn",
+   "html": "三种都挂 <code>test_clip_grad_norm<\/code>。<strong>各裁各的：<\/strong>报“都乘 1/13：应该是 [0.231, 0.308] 和 [0.923]，得到 [0.5999999046325684, 0.7999998331069946] 和 [0.9999999403953552]”；还挂 <code>test_train_step<\/code>，报“opt.step() 的时候梯度长度是 0.0049，还没裁到 1e-3。先看 test_clip_grad_norm 过没过；过了的话，clip_grad_norm 要放在 opt.step() 之前”。提示同样先指向 <code>test_clip_grad_norm<\/code>，它没过：顺序没错，是 24 个参数张量各裁到 1e-3，拼起来 √24 × 1e-3 ≈ 0.0049。<br><strong>长度相加：<\/strong>只挂这 1 个，报“[3, 4] 和 [12] 拼起来长度是 13，应该返回裁剪之前的长度 13，得到 17.0”。<strong>返回裁剪后的：<\/strong>也只挂这 1 个，报同一句，“得到 0.9999999403953552”。"
+  },
+  "lines": [
+   [
+    "✗",
+    "g.mul_(torch.clamp(max_norm / (g.norm() + 1e-6), max=1.0))",
+    "每个参数按自己的长度裁。",
+    "[3, 4] 裁到 [0.6, 0.8]，[12] 裁到 [1]：拼起来长度 √2 = 1.414，还是超过 1；两个参数缩的比例不一样（0.2 和 0.083），整个梯度的方向变了。"
+   ],
+   [
+    "✗",
+    "total = sum(g.norm() for g in grads)",
+    "各段长度直接相加。",
+    "5 + 12 = 17，不是 √(25 + 144) = 13。三角形两边之和大于第三边：加起来总是偏大，裁得偏多。"
+   ],
+   [
+    "✗",
+    "return torch.sqrt(sum((g * g).sum() for g in grads))",
+    "裁完再算一遍长度。",
+    "超过 max_norm 时，返回的总是 1：训练时打印出来看不出梯度原来有多大。实验 1 第 0 步的梯度长度是 4.83，这样写只会打印 1.00。"
+   ],
+   [
+    "✓",
+    "total = torch.sqrt(sum((g * g).sum() for g in grads))",
+    "所有梯度一起算长度。"
+   ],
+   [
+    "✓",
+    "return total",
+    "返回裁剪之前的。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 12：params 遍历了两遍、没跳过 None；用 if 代替 clamp（不算错）",
+  "range": "答案 L86 – L90",
+  "summary": "<code>model.parameters()<\/code> 是生成器，只能走一遍；有的参数没有梯度。用 if 判断要不要裁，结果一样。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong>遍历两遍：<\/strong>实测挂 2 个。<code>test_clip_grad_norm<\/code> 前面传列表的两步都过，最后一步报“裁剪后的梯度和 torch.nn.utils.clip_grad_norm_ 不一致”；<code>test_train_step<\/code> 报“opt.step() 的时候梯度长度是 2.02，还没裁到 1e-3。先看 test_clip_grad_norm 过没过；过了的话，clip_grad_norm 要放在 opt.step() 之前”：<code>train_step<\/code> 传的也是生成器 <code>model.parameters()<\/code>，一个梯度都没缩。提示先指向 <code>test_clip_grad_norm<\/code>：它没过，就不是顺序的问题，裁剪本来就在 step 之前。<br><strong>没跳过 None：<\/strong>实测只挂 <code>test_clip_grad_norm<\/code>，报 <code>TypeError: unsupported operand type(s) for *: 'NoneType' and 'NoneType'<\/code>。<br><strong>if 代替 clamp：<\/strong>实测 0 个挂。"
+  },
+  "lines": [
+   [
+    "✗",
+    "total = torch.sqrt(sum((p.grad * p.grad).sum() for p in params if p.grad is not None))",
+    "算长度时遍历了一遍 params。"
+   ],
+   [
+    "✗",
+    "for p in params:",
+    "乘系数时又遍历一遍。传的是生成器时，它已经走到头了，一个参数也拿不到，梯度一个没缩。",
+    "传列表时没事：[3, 4] 和 [12] 照样裁成 [0.231, 0.308] 和 [0.923]。测试最后传 <code>m1.parameters()<\/code>，就露馅了。"
+   ],
+   [
+    "✗",
+    "grads = [p.grad for p in params]",
+    "没有梯度的参数，p.grad 是 None。",
+    "测试里的第 3 个参数 c 没有梯度；真实训练里，冻结的、这一步没用上的参数也是这样。"
+   ],
+   [
+    "≈",
+    "if total > max_norm:",
+    "超过才裁。结果和 clamp 一样。",
+    "差别在 GPU 上：<code>if total > max_norm<\/code> 要先把 total 从 GPU 取回 CPU 才能比较，每一步都要等 GPU 算完。<code>torch.clamp<\/code> 全在 GPU 上算，不用等。"
+   ],
+   [
+    "✓",
+    "grads = [p.grad for p in params if p.grad is not None]",
+    "先收进列表，跳过没有梯度的。后面两遍都用这个列表。"
+   ],
+   [
+    "✓",
+    "coef = torch.clamp(max_norm / (total + 1e-6), max=1.0)",
+    "clamp：不用 if。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 13：zero_grad 漏了，或者放在 backward 之后",
+  "range": "答案 L98 – L99",
+  "summary": "<code>backward<\/code> 是往 <code>p.grad<\/code> 上加。先清，再算。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong>漏了：<\/strong>实测只挂 <code>test_train_step<\/code>，报“第二步的梯度长度翻倍了：backward 之前要 opt.zero_grad()，不然梯度会累加”。<br><strong>放在 backward 之后：<\/strong>实测挂 2 个。<code>test_train_step<\/code> 报“算完 backward 以后梯度全没了：opt.zero_grad() 要放在 loss.backward() 之前，不然刚算好的梯度就被清掉了”；<code>test_runs_on_accelerator<\/code> 报 <code>TypeError: sqrt(): argument 'input' (position 1) must be Tensor, not int<\/code>：梯度全是 None，L86 的列表是空的，<code>sum<\/code> 得到整数 0。"
+  },
+  "lines": [
+   [
+    "✗",
+    "loss.backward()",
+    "上面少了 <code>opt.zero_grad(...)<\/code>：这一步的梯度加到上一步的上面。",
+    "同一个 batch、学习率 0 连跑两步：梯度长度实测 2.018、4.035，正好翻倍。这个 batch 上它照样背得下来（照测试的顺序跑完 150 步，实测 0.011），所以测试专门查“翻倍”。"
+   ],
+   [
+    "✗",
+    "loss.backward()",
+    "先反向。"
+   ],
+   [
+    "✗",
+    "opt.zero_grad(set_to_none=True)",
+    "放在 <code>backward<\/code> 后面：刚算好的梯度被设成 None，裁剪和更新都没有梯度可用。"
+   ],
+   [
+    "✓",
+    "opt.zero_grad(set_to_none=True)",
+    "先清空。"
+   ],
+   [
+    "✓",
+    "loss.backward()",
+    "再反向。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 14：裁剪放在 step 之后、没设学习率、没调用裁剪、没 .item()",
+  "range": "答案 L95 – L102",
+  "summary": "顺序：设学习率 → 前向 → 清空 → 反向 → 裁剪 → 更新 → 返回两个数。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong>裁剪放在 step 之后：<\/strong>实测只挂 <code>test_train_step<\/code>，报“opt.step() 的时候梯度长度是 2.02，还没裁到 1e-3。先看 test_clip_grad_norm 过没过；过了的话，clip_grad_norm 要放在 opt.step() 之前”。这个版本 <code>test_clip_grad_norm<\/code> 是过的，所以就是顺序错了。光看 loss 抓不到，所以测试用学习率 0、max_norm = 1e-3 再走一步，在 <code>opt.step()<\/code> 那一刻量梯度长度：参考答案实测 0.001，这个版本还是 2.02。<br><strong>没设学习率：<\/strong>只挂 <code>test_train_step<\/code>：“没有把 lr 写进 opt.param_groups”。<strong>没调用裁剪：<\/strong>只挂 <code>test_train_step<\/code>：“train_step 里要调用 clip_grad_norm(model.parameters(), max_norm)，在 backward 之后、step 之前”。<strong>没 .item()：<\/strong>只挂 <code>test_train_step<\/code>：“应该返回 (loss, 梯度长度) 两个普通的数（用 .item()），得到 (tensor(4.1899, grad_fn=&lt;MeanBackward0&gt;), tensor(2.0175))”。"
+  },
+  "lines": [
+   [
+    "✗",
+    "opt.step()",
+    "先更新，用的是没裁剪的梯度。"
+   ],
+   [
+    "✗",
+    "gnorm = clip_grad_norm(model.parameters(), max_norm)",
+    "再裁剪：梯度改小了，可已经没人用了。返回的长度还是对的，打印出来看不出问题。",
+    "照测试的顺序训练 150 步：参考答案第 25、50、149 步是 1.190、0.080、0.016，这个版本是 1.094、0.107、0.027，也在 0.05 以内。loss 照样降，所以测试直接看 step 那一刻的梯度。"
+   ],
+   [
+    "✗",
+    "gnorm = torch.sqrt(sum((p.grad * p.grad).sum() for p in model.parameters()))",
+    "只算长度，没裁剪。测试替换了 <code>clip_grad_norm<\/code>，数它被调用了几次，一次都没有就报错。"
+   ],
+   [
+    "✗",
+    "return loss, gnorm",
+    "返回的是 0 维张量，loss 还连着计算图。"
+   ],
+   [
+    "✓",
+    "group[\"lr\"] = lr",
+    "每一步设一次学习率。"
+   ],
+   [
+    "✓",
+    "gnorm = clip_grad_norm(model.parameters(), max_norm)",
+    "backward 之后、step 之前裁剪。"
+   ],
+   [
+    "✓",
+    "opt.step()",
+    "用裁剪后的梯度更新。"
+   ],
+   [
+    "✓",
+    "return loss.item(), gnorm.item()",
+    "两个普通的数。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 15：注意力没把 cos、sin 搬到 x 的设备上",
+  "range": "答案 L32",
+  "summary": "这一行是现成的。去掉它就是 Day 5 的写法：只在 CPU 上能跑。",
+  "callout": {
+   "type": "warn",
+   "html": "实测只挂 <code>test_runs_on_accelerator<\/code>：<code>RuntimeError: Expected all tensors to be on the same device, but found at least two devices, mps:0 and cpu!<\/code>。没有 GPU、MPS 的机器上，这个测试跳过：9 个过、1 个跳过，看不出来。"
+  },
+  "lines": [
+   [
+    "✗",
+    "q, k = apply_rope(q, cos, sin), apply_rope(k, cos, sin)",
+    "上面少了 L32：cos、sin 还在 CPU 上，q、k 在 MPS 上，<code>x * cos<\/code> 报错。"
+   ],
+   [
+    "✓",
+    "cos, sin = cos.to(x.device), sin.to(x.device)",
+    "搬到 x 所在的设备。已经在同一个设备上时不复制。"
+   ]
+  ]
+ },
+ {
+  "title": "30 种改法一览",
+  "range": "全部实测",
+  "summary": "每一种都是把参考答案改坏一处，再跑 <code>pytest test_day6.py<\/code>（这台 Mac 有 MPS，10 个测试都跑）。“挂的测试”一栏省略了 <code>test_<\/code> 前缀和后半截名字。参考答案 10 个全过。",
+  "callout": {
+   "type": "info",
+   "html": "<table class='mini-table'><tr><th>改法<\/th><th>答案的行<\/th><th>挂几个<\/th><th>挂的测试<\/th><\/tr><tr><td>exp 之前没减最大值<\/td><td>L20<\/td><td class='mono'>1<\/td><td>cross_entropy_stable<\/td><\/tr><tr><td>先算 softmax，再取 −ln p<\/td><td>L19–L22<\/td><td class='mono'>1<\/td><td>cross_entropy_stable<\/td><\/tr><tr><td>求和不求平均<\/td><td>L22<\/td><td class='mono'>3<\/td><td>cross_entropy_matches、cross_entropy_stable、train_step<\/td><\/tr><tr><td>正负号反了：picked − lse<\/td><td>L22<\/td><td class='mono'>3<\/td><td>cross_entropy_matches、cross_entropy_stable、train_step<\/td><\/tr><tr><td>忘了摊平<\/td><td>L17–L18<\/td><td class='mono'>3<\/td><td>cross_entropy_matches、train_step、accelerator<\/td><\/tr><tr class='hit'><td>lse 留成 [N, 1]<\/td><td>L20<\/td><td class='mono'>0<\/td><td>（全过）<\/td><\/tr><tr><td>减整个 batch 的最大值<\/td><td>L19<\/td><td class='mono'>1<\/td><td>cross_entropy_stable<\/td><\/tr><tr class='hit'><td>下标没写 device=<\/td><td>L21<\/td><td class='mono'>0<\/td><td>（全过）<\/td><\/tr><tr><td>Post-Norm 和 OLMo 2 写反<\/td><td>L55–L58<\/td><td class='mono'>1<\/td><td>block_post_olmo2<\/td><\/tr><tr><td>Pre-Norm 先把 x 换成 Norm(x)<\/td><td>L52–L53<\/td><td class='mono'>2<\/td><td>block_pre、model_stacks<\/td><\/tr><tr><td>MLP 那一半也用 attn_norm<\/td><td>L53、L56、L58<\/td><td class='mono'>3<\/td><td>block_pre、block_post_olmo2、clip_grad_norm<\/td><\/tr><tr><td>预热没加 1<\/td><td>L78<\/td><td class='mono'>1<\/td><td>lr_at<\/td><\/tr><tr><td>step &lt;= warmup<\/td><td>L77<\/td><td class='mono'>1<\/td><td>lr_at<\/td><\/tr><tr><td>progress 没减 warmup<\/td><td>L81<\/td><td class='mono'>1<\/td><td>lr_at<\/td><\/tr><tr><td>忘了 min_lr<\/td><td>L82<\/td><td class='mono'>1<\/td><td>lr_at<\/td><\/tr><tr><td><code>g = g * coef<\/code><\/td><td>L90<\/td><td class='mono'>2<\/td><td>clip_grad_norm、train_step<\/td><\/tr><tr><td>系数没有上限（会放大）<\/td><td>L88<\/td><td class='mono'>2<\/td><td>clip_grad_norm、train_step<\/td><\/tr><tr><td>每个参数各裁各的<\/td><td>L87–L90<\/td><td class='mono'>2<\/td><td>clip_grad_norm、train_step<\/td><\/tr><tr><td>总长度写成各段长度相加<\/td><td>L87<\/td><td class='mono'>1<\/td><td>clip_grad_norm<\/td><\/tr><tr><td>返回裁剪之后的长度<\/td><td>L91<\/td><td class='mono'>1<\/td><td>clip_grad_norm<\/td><\/tr><tr><td>params 遍历两遍<\/td><td>L86–L90<\/td><td class='mono'>2<\/td><td>clip_grad_norm、train_step<\/td><\/tr><tr><td>没跳过没有梯度的参数<\/td><td>L86<\/td><td class='mono'>1<\/td><td>clip_grad_norm<\/td><\/tr><tr class='hit'><td>用 if 代替 clamp<\/td><td>L88–L90<\/td><td class='mono'>0<\/td><td>（全过）<\/td><\/tr><tr><td>忘了 zero_grad<\/td><td>L98<\/td><td class='mono'>1<\/td><td>train_step<\/td><\/tr><tr><td>zero_grad 放在 backward 之后<\/td><td>L98–L99<\/td><td class='mono'>2<\/td><td>train_step、accelerator<\/td><\/tr><tr><td>裁剪放在 step 之后<\/td><td>L100–L101<\/td><td class='mono'>1<\/td><td>train_step<\/td><\/tr><tr><td>没设学习率<\/td><td>L95–L96<\/td><td class='mono'>1<\/td><td>train_step<\/td><\/tr><tr><td>没调用 clip_grad_norm<\/td><td>L100<\/td><td class='mono'>1<\/td><td>train_step<\/td><\/tr><tr><td>返回张量，没 .item()<\/td><td>L102<\/td><td class='mono'>1<\/td><td>train_step<\/td><\/tr><tr><td>去掉 <code>.to(x.device)<\/code><\/td><td>L32<\/td><td class='mono'>1<\/td><td>accelerator<\/td><\/tr><\/table>三个规律：① 3 种 10 个测试全过：lse 留成 [N, 1]、下标没写 device=、用 if 代替 clamp。下标没写 device=、用 if 代替 clamp 不算错，lse 留成 [N, 1] 只是浪费内存；真写错的，每一种都至少挂 1 个。② 30 种里有 17 种只挂 1 个：哪个函数写错，就是专门查它的那个测试挂。交叉熵、学习率表、梯度裁剪写错了，模型多半照样能训练，loss 也照样降，只有拿手算的例子一个数一个数地对才看得出来。③ 一个错常常让好几个测试一起挂，先看直接查这个函数的那个。<code>g = g * coef<\/code>、params 遍历两遍、各裁各的，<code>test_train_step<\/code> 报“opt.step() 的时候梯度长度是 …，还没裁到 1e-3。先看 test_clip_grad_norm 过没过；过了的话，clip_grad_norm 要放在 opt.step() 之前”：提示先指向 <code>test_clip_grad_norm<\/code>，这三种在那里都挂了，那边的报错说中了错在哪儿。这 30 种里，<code>test_clip_grad_norm<\/code> 过了、还报这一句的，只有“裁剪放在 step 之后”。MLP 那一半用错了 Norm，两个 block 测试说中了，<code>test_clip_grad_norm<\/code> 还会多报一个 <code>TypeError<\/code>。"
+  },
+  "lines": []
+ }
+];
+
+const SHAPE_SECTIONS = [
+ {
+  "title": "1. 一步训练：形状一路走下来",
+  "range": "B = 32 · T = 128 · V = 65 · D = 128 · 6 层",
+  "summary": "把正式训练的一步拆开跑：刚初始化的模型、训练集里随机取的一个 batch，在 CPU 上。左边的代码就是实际运行的代码，右边是每一步的形状和数。",
+  "callout": {
+   "type": "info",
+   "html": "<strong>为什么摊平：<\/strong>交叉熵只关心“每个位置的 65 个 logits”和“这个位置的答案”，不关心它在哪一段、第几个字。摊平成 4,096 行以后，每一行是一道题，L21 一行挑出 4,096 个答案，L22 一次求平均。训练脚本第 3 部分第 0 步打印的验证集 loss 是 4.184（MPS），这里一个训练 batch 是 4.167，都接近 ln 65 = 4.174。"
+  },
+  "lines": [
+   [
+    1,
+    "from solutions.day6_solution import *",
+    "导入参考答案：<code>MinimalLM<\/code>、<code>cross_entropy<\/code>、<code>CharTokenizer<\/code> 等。"
+   ],
+   [
+    2,
+    "text = open(\"data/tinyshakespeare.txt\", encoding=\"utf-8\").read()",
+    "Tiny Shakespeare，1,115,394 个字。"
+   ],
+   [
+    3,
+    "tok = CharTokenizer(text)",
+    "字表 65 个字。"
+   ],
+   [
+    4,
+    "data = torch.tensor(tok.encode(text))[: int(0.9 * len(text))]",
+    "<span class='shape-tag'>[1003854]<\/span> 前 90% 是训练集，和训练脚本一样。"
+   ],
+   [
+    5,
+    "torch.manual_seed(0)",
+    "固定随机数，模型的初始权重可复现。"
+   ],
+   [
+    6,
+    "model = MinimalLM(65, 128, n_layers=6, n_heads=8, n_kv_heads=2)",
+    "正式训练的模型：6 层、D = 128、8 个 Q 头、2 个 KV 头、Pre-Norm。1,067,712 个参数。"
+   ],
+   [
+    7,
+    "torch.manual_seed(0)",
+    "再固定一次随机数，取 batch。"
+   ],
+   [
+    8,
+    "ix = torch.randint(len(data) - 129, (32,))",
+    "<span class='shape-tag'>[32]<\/span> 32 段的起点。"
+   ],
+   [
+    9,
+    "x = torch.stack([data[i : i + 128] for i in ix])",
+    "<span class='shape-tag'>[32, 128]<\/span> 每段 128 个字的编号。",
+    "第 0 段开头是 \"aith of hear\"。"
+   ],
+   [
+    10,
+    "y = torch.stack([data[i + 1 : i + 129] for i in ix])",
+    "<span class='shape-tag'>[32, 128]<\/span> 往后错一个字：x 每个位置的下一个字，就是这个位置的答案。",
+    "第 0 段开头是 \"ith of heart\"。"
+   ],
+   [
+    11,
+    "logits = model(x)",
+    "<span class='shape-tag'>[32, 128, 65]<\/span> 每段、每个位置 65 个 logits。",
+    "刚初始化，logits 很小：实测在 −0.93 到 1.29 之间，RMS 0.25。e 的次方远远不会溢出，可 L19–L20 照样要减最大值，防的是训练以后。"
+   ],
+   [
+    12,
+    "flat = logits.reshape(-1, 65)",
+    "<span class='shape-tag'>[4096, 65]<\/span> 答案 L17：N = 32 × 128 = 4,096 行。"
+   ],
+   [
+    13,
+    "tgt = y.reshape(-1)",
+    "<span class='shape-tag'>[4096]<\/span> 答案 L18。"
+   ],
+   [
+    14,
+    "m = flat.max(dim=-1, keepdim=True).values",
+    "<span class='shape-tag'>[4096, 1]<\/span> 答案 L19：每一行的最大值。",
+    "前 3 行 0.559、0.481、0.576。"
+   ],
+   [
+    15,
+    "lse = m.squeeze(-1) + torch.log(torch.exp(flat - m).sum(dim=-1))",
+    "<span class='shape-tag'>[4096]<\/span> 答案 L20。",
+    "前 3 行 4.247、4.241、4.245，都比 ln 65 = 4.174 大一点。65 个 logits 全是 0 时，lse 正好是 ln 65。"
+   ],
+   [
+    16,
+    "picked = flat[torch.arange(4096), tgt]",
+    "<span class='shape-tag'>[4096]<\/span> 答案 L21：每一行挑出答案那一格。",
+    "前 3 行 −0.287、0.140、0.127。"
+   ],
+   [
+    17,
+    "loss = (lse - picked).mean()",
+    "<span class='shape-tag'>[]<\/span> 答案 L22：0 维张量。",
+    "<strong>4.1672<\/strong>，接近 ln 65 = 4.1744：刚初始化，65 个字差不多一样可能。"
+   ],
+   [
+    18,
+    "(lse[:, None] - picked).shape",
+    "坑 4 的写法：lse 多一维，再减 picked。",
+    "<strong>[4096, 4096]<\/strong>：16,777,216 个数。"
+   ],
+   [
+    19,
+    "loss.backward()",
+    "反向：autograd 算出每个参数的梯度。"
+   ],
+   [
+    20,
+    "grads = [p.grad for p in model.parameters() if p.grad is not None]",
+    "答案 L86：收集梯度。",
+    "68 个梯度张量，一共 1,067,712 个数，和参数一样多。"
+   ],
+   [
+    21,
+    "total = torch.sqrt(sum((g * g).sum() for g in grads))",
+    "<span class='shape-tag'>[]<\/span> 答案 L87：所有梯度排成一个长向量，它的长度。",
+    "<strong>3.872<\/strong>：超过 max_norm = 1，要裁。"
+   ],
+   [
+    22,
+    "coef = torch.clamp(1.0 / (total + 1e-6), max=1.0)",
+    "<span class='shape-tag'>[]<\/span> 答案 L88，max_norm = 1。",
+    "<strong>0.258<\/strong>：每个梯度都乘 0.258，总长度变成 1。"
+   ]
+  ]
+ },
+ {
+  "title": "2. 交叉熵：“to y” 的例子一步一步",
+  "range": "白板 1.1 节的 3 × 3 例子",
+  "summary": "3 个位置（看到 \"t\"、\"to\"、\"to \"），3 个字（空格、o、y），答案是 o、空格、y。和答案 L19–L22 同样的写法，逐行看中间结果。",
+  "lines": [
+   [
+    1,
+    "Z = torch.tensor([[0., 2, 1], [2, 1, 0], [1, 0, 0]], requires_grad=True)",
+    "<span class='shape-tag'>[3, 3]<\/span> 已经是 <code>[N, V]<\/code>，不用摊平。<code>requires_grad=True<\/code> 是为了后面看梯度。"
+   ],
+   [
+    2,
+    "y = torch.tensor([1, 0, 2])",
+    "<span class='shape-tag'>[3]<\/span> 答案：o（第 1 个）、空格（第 0 个）、y（第 2 个）。"
+   ],
+   [
+    3,
+    "m = Z.max(dim=-1, keepdim=True).values",
+    "<span class='shape-tag'>[3, 1]<\/span> <strong>[[2], [2], [1]]<\/strong>。"
+   ],
+   [
+    4,
+    "torch.exp(Z - m)",
+    "<strong>[[0.135, 1, 0.368], [1, 0.368, 0.135], [1, 0.368, 0.368]]<\/strong>：每一行最大的那一格是 e<sup>0<\/sup> = 1，别的都小于 1。"
+   ],
+   [
+    5,
+    "torch.exp(Z - m).sum(dim=-1)",
+    "<strong>[1.503, 1.503, 1.736]<\/strong>。"
+   ],
+   [
+    6,
+    "lse = m.squeeze(-1) + torch.log(torch.exp(Z - m).sum(dim=-1))",
+    "<strong>[2.408, 2.408, 1.551]<\/strong>：ln 1.503 = 0.408、ln 1.736 = 0.551，再加回 m。"
+   ],
+   [
+    7,
+    "picked = Z[torch.arange(3), y]",
+    "<strong>[2, 2, 0]<\/strong>：Z[0, 1]、Z[1, 0]、Z[2, 2]。"
+   ],
+   [
+    8,
+    "loss = (lse - picked).mean()",
+    "<strong>0.7889<\/strong>：[0.408, 0.408, 1.551] 的平均。"
+   ],
+   [
+    9,
+    "F.cross_entropy(Z, y)",
+    "<strong>0.7889<\/strong>：PyTorch 现成的，一样。"
+   ],
+   [
+    10,
+    "stable_softmax(Z.detach())",
+    "每一行的概率：[0.090, <strong>0.665<\/strong>, 0.245]、[<strong>0.665<\/strong>, 0.245, 0.090]、[0.576, 0.212, <strong>0.212<\/strong>]（加粗的是答案）。",
+    "e<sup>−0.408<\/sup> = 0.665，e<sup>−1.551<\/sup> = 0.212：loss 反过来就是正确答案的概率。"
+   ],
+   [
+    11,
+    "loss.backward()",
+    "autograd 对 L3–L8 的前向求梯度。"
+   ],
+   [
+    12,
+    "Z.grad * 3",
+    "乘回 N = 3：<strong>[[0.090, −0.335, 0.245], [−0.335, 0.245, 0.090], [0.576, 0.212, −0.788]]<\/strong>。",
+    "就是 softmax − one-hot：每一行的概率，答案那一格减 1。"
+   ],
+   [
+    13,
+    "Z.grad.sum(dim=-1)",
+    "<strong>[−7.5e-09, 5.6e-09, 0]<\/strong>：每一行加起来是 0，只差浮点舍入。"
+   ],
+   [
+    14,
+    "torch.exp(torch.tensor([88., 89., 1000.]))",
+    "<strong>[1.65e38, inf, inf]<\/strong>：float32 最大约 3.4e38，e<sup>89<\/sup> 就超了。"
+   ],
+   [
+    15,
+    "cross_entropy(torch.tensor([[1000., 0, 0]]), torch.tensor([0]))",
+    "<strong>0.0<\/strong>：减了最大值，不溢出。"
+   ]
+  ]
+ },
+ {
+  "title": "3. 学习率表",
+  "range": "lr_at 实测",
+  "summary": "白板的例子和正式训练的设置，各算几步。",
+  "lines": [
+   [
+    1,
+    "[lr_at(s, 1e-3, 100, 1000, 1e-4) for s in [0, 9, 49, 99]]",
+    "<strong>[1e-05, 0.0001, 0.0005, 0.001]<\/strong>：预热，max_lr × (s + 1)/100。"
+   ],
+   [
+    2,
+    "[lr_at(s, 1e-3, 100, 1000, 1e-4) for s in [100, 325, 550, 775]]",
+    "<strong>[0.001, 0.000868, 0.00055, 0.000232]<\/strong>：余弦。第 550 步正好在 1e-3 和 1e-4 的中间。"
+   ],
+   [
+    3,
+    "[lr_at(s, 1e-3, 100, 1000, 1e-4) for s in [999, 1000, 5000]]",
+    "<strong>[0.0001000027, 0.0001, 0.0001]<\/strong>：第 999 步差一点到；之后一直是 min_lr。"
+   ],
+   [
+    4,
+    "[lr_at(s, 3e-3, 100, 2000, 3e-4) for s in [0, 250, 500, 750, 1000]]",
+    "<strong>[3e-05, 0.002959, 0.002715, 0.002293, 0.001761]<\/strong>：正式训练的设置。",
+    "训练输出打印的是 3.00e-05、2.96e-03、2.72e-03、2.29e-03、1.76e-03。"
+   ],
+   [
+    5,
+    "[lr_at(s, 3e-3, 100, 2000, 3e-4) for s in [1250, 1500, 1750, 2000]]",
+    "<strong>[0.001212, 0.000736, 0.000414, 0.0003]<\/strong>。",
+    "训练输出 1.21e-03、7.36e-04、4.14e-04、3.00e-04。"
+   ],
+   [
+    6,
+    "lr_at(0, 1.0, 0, 10)",
+    "<strong>1.0<\/strong>：warmup = 0，第 0 步就是 max_lr。"
+   ]
+  ]
+ },
+ {
+  "title": "4. 梯度裁剪：[3, 4] 和 [12]",
+  "range": "白板 1.4 节",
+  "summary": "和 <code>test_clip_grad_norm<\/code> 前两步一样：两个有梯度的参数，加一个没有梯度的。",
+  "lines": [
+   [
+    1,
+    "a, b = torch.zeros(2, requires_grad=True), torch.zeros(1, requires_grad=True)",
+    "两个参数，一个 2 个数，一个 1 个数。"
+   ],
+   [
+    2,
+    "a.grad, b.grad = torch.tensor([3.0, 4.0]), torch.tensor([12.0])",
+    "直接把梯度设成白板的例子。"
+   ],
+   [
+    3,
+    "c = torch.zeros(3, requires_grad=True)",
+    "第三个参数，没有梯度（<code>c.grad<\/code> 是 None）。"
+   ],
+   [
+    4,
+    "clip_grad_norm([a, b, c], 1.0)",
+    "<strong>13.0<\/strong>：返回裁剪之前的长度。c 被跳过。"
+   ],
+   [
+    5,
+    "a.grad, b.grad, c.grad",
+    "<strong>[0.2308, 0.3077]、[0.9231]、None<\/strong>：都乘 1/13。"
+   ],
+   [
+    6,
+    "torch.sqrt((a.grad ** 2).sum() + (b.grad ** 2).sum())",
+    "<strong>0.99999994<\/strong>：新的总长度是 1（只差浮点舍入）。"
+   ],
+   [
+    7,
+    "a.grad, b.grad = torch.tensor([0.3, 0.4]), torch.tensor([0.0])",
+    "换成一个短的梯度。"
+   ],
+   [
+    8,
+    "clip_grad_norm([a, b], 1.0)",
+    "<strong>0.5<\/strong>：没超过 1。"
+   ],
+   [
+    9,
+    "a.grad",
+    "<strong>[0.3, 0.4]<\/strong>：不放大，原样不动。"
+   ]
+  ]
+ },
+ {
+  "title": "5. 参数量",
+  "range": "实测 p.numel()",
+  "summary": "三种放法的 Block 一样大；Post-Norm 的模型少一个 norm_f。",
+  "lines": [
+   [
+    1,
+    "count = lambda mod: sum(p.numel() for p in mod.parameters())",
+    "<code>numel()<\/code> 是一个张量里有多少个数，全部加起来。"
+   ],
+   [
+    2,
+    "big = MinimalLM(65, 128, n_layers=6, n_heads=8, n_kv_heads=2)",
+    "正式训练的模型。"
+   ],
+   [
+    3,
+    "count(big)",
+    "<strong>1,067,712<\/strong>。"
+   ],
+   [
+    4,
+    "count(big.embed), count(big.blocks[0].attn), count(big.blocks[0].mlp)",
+    "<strong>8,320、41,120、135,168<\/strong>。",
+    "Embedding 65 × 128；注意力 128 × 128 × 2 + 128 × 32 × 2 + 128 + 32（QK-Norm）；SwiGLU 3 × 128 × 352。"
+   ],
+   [
+    5,
+    "count(big.blocks[0].attn_norm) + count(big.blocks[0].mlp_norm), count(big.norm_f)",
+    "<strong>256、128<\/strong>：每层两个 RMSNorm，出口一个 norm_f。"
+   ],
+   [
+    6,
+    "count(MinimalLM(65, 128, n_layers=6, n_heads=8, n_kv_heads=2, norm_pos=\"post\"))",
+    "<strong>1,067,584<\/strong>：Post-Norm 少 norm_f 的 128 个。"
+   ],
+   [
+    7,
+    "[count(MinimalLM(65, 64, n_layers=8, n_heads=8, n_kv_heads=2, norm_pos=p)) for p in [\"pre\", \"post\", \"olmo2\"]]",
+    "<strong>358,144、358,080、358,144<\/strong>：实验 2 的三个模型。"
+   ],
+   [
+    8,
+    "[count(MinimalLM(65, 64, n_layers=4, norm_pos=p)) for p in [\"pre\", \"post\", \"olmo2\"]]",
+    "<strong>205,952、205,888、205,952<\/strong>：<code>test_model_stacks_layers<\/code> 查的就是“post 少 64 个”。"
+   ],
+   [
+    9,
+    "[count(Block(64, 176, 8, 2, norm_pos=p)) for p in [\"pre\", \"post\", \"olmo2\"]]",
+    "<strong>44,240、44,240、44,240<\/strong>：一层的大小和放法无关。"
+   ],
+   [
+    10,
+    "len(list(big.parameters()))",
+    "<strong>68<\/strong>：参数张量的个数，Embedding 1 个、每层 11 个、norm_f 1 个。"
+   ]
+  ]
+ }
+];
+
+function escapeHtml(s) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+const PY_KEYWORDS = new Set([
+  "import", "from", "as", "class", "def", "return", "if", "else", "elif",
+  "for", "in", "not", "and", "or", "assert", "True", "False", "None",
+  "try", "except", "pass", "with", "lambda", "is"
+]);
+
+const PY_TOKEN_RE = /("""[\s\S]*?"""|"""[\s\S]*$|^[^"]*"""|f?"(?:\\.|[^"\\])*"|f?'(?:\\.|[^'\\])*'|#.*$|@[A-Za-z_][\w.]*|\b\d+(?:\.\d+)?(?:e[+-]?\d+)?\b|\b[A-Za-z_]\w*\b)/gm;
+
+function highlightPython(line, inDocstring) {
+  if (!line) return { html: "&nbsp;", inDocstring };
+  const tripleCount = (line.match(/"""/g) || []).length;
+  if (inDocstring) {
+    const nextState = tripleCount % 2 === 1 ? false : true;
+    return { html: `<span class="tok-str">${escapeHtml(line)}</span>`, inDocstring: nextState };
+  }
+  if (line.trimStart().startsWith('"""')) {
+    const nextState = tripleCount === 1 ? true : false;
+    return { html: `<span class="tok-str">${escapeHtml(line)}</span>`, inDocstring: nextState };
+  }
+
+  let out = "";
+  let last = 0;
+  let prevWord = "";
+  PY_TOKEN_RE.lastIndex = 0;
+  let m;
+  while ((m = PY_TOKEN_RE.exec(line)) !== null) {
+    if (m.index > last) out += escapeHtml(line.slice(last, m.index));
+    const tok = m[0];
+    const esc = escapeHtml(tok);
+    if (tok.startsWith("#")) {
+      out += `<span class="tok-cmt">${esc}</span>`;
+    } else if (tok.startsWith('"') || tok.startsWith("'") || tok.startsWith('f"') || tok.startsWith("f'")) {
+      out += `<span class="tok-str">${esc}</span>`;
+    } else if (tok.startsWith("@")) {
+      out += `<span class="tok-dec">${esc}</span>`;
+    } else if (/^\d/.test(tok)) {
+      out += `<span class="tok-num">${esc}</span>`;
+    } else if (PY_KEYWORDS.has(tok)) {
+      out += `<span class="tok-kw">${esc}</span>`;
+      prevWord = tok;
+    } else if (prevWord === "class") {
+      out += `<span class="tok-cls">${esc}</span>`;
+      prevWord = "";
+    } else if (prevWord === "def") {
+      out += `<span class="tok-fn">${esc}</span>`;
+      prevWord = "";
+    } else {
+      out += esc;
+      prevWord = "";
+    }
+    last = m.index + tok.length;
+  }
+  if (last < line.length) out += escapeHtml(line.slice(last));
+  return { html: out, inDocstring: false };
+}
+
+function renderSections(containerId, sections) {
+  const root = document.getElementById(containerId);
+  let inDoc = false;
+  root.innerHTML = sections.map(sec => {
+    const rows = sec.lines.map(([ln, code, note, example]) => {
+      const res = highlightPython(code, inDoc);
+      inDoc = res.inDocstring;
+      const isBlank = code.trim() === "";
+      const exBlock = example
+        ? `<div class="ex"><span class="ex-tag">举例</span>${example}</div>`
+        : "";
+      return `
+        <tr class="line-row ${isBlank ? "blank-row" : ""}" data-ln="${ln}">
+          <td class="code-cell"><div class="code-inner"><span class="ln">${ln}</span><span class="src">${res.html}</span></div></td>
+          <td class="note-cell">${isBlank ? "（空行）" : note + exBlock}</td>
+        </tr>
+      `;
+    }).join("");
+
+    const callout = [].concat(sec.callout || [])
+      .map(c => `<div class="callout ${c.type}">${c.html}</div>`)
+      .join("");
+
+    return `
+      <section class="section-card">
+        <div class="section-head">
+          <h2>${sec.title}</h2>
+          <span class="range">${sec.range}</span>
+        </div>
+        <div class="section-summary">${sec.summary}</div>
+        <table class="line-table"><tbody>${rows}</tbody></table>
+        ${callout}
+      </section>
+    `;
+  }).join("");
+
+  root.addEventListener("click", (e) => {
+    const row = e.target.closest(".line-row");
+    if (!row || row.classList.contains("blank-row")) return;
+    const wasSelected = row.classList.contains("selected");
+    root.querySelectorAll(".line-row.selected").forEach(r => r.classList.remove("selected"));
+    if (!wasSelected) row.classList.add("selected");
+  });
+}
+
+renderSections("tab-sol", SOL_SECTIONS);
+renderSections("tab-todo", TODO_SECTIONS);
+renderSections("tab-pit", PIT_SECTIONS);
+renderSections("tab-shape", SHAPE_SECTIONS);
+
+// Tabs
+document.querySelectorAll(".tab-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+  });
+});
+
+// Toggle Examples
+const toggleExBtn = document.getElementById("toggle-ex");
+toggleExBtn.addEventListener("click", () => {
+  const hidden = document.body.classList.toggle("hide-ex");
+  toggleExBtn.textContent = hidden ? "显示举例" : "隐藏举例";
+});
+
+// ---------- Day 6 互动实验 ----------
+function fmtW(v, n = 3) {
+  if (v === -Infinity) return "-inf";
+  if (v === Infinity) return "inf";
+  if (Number.isNaN(v)) return "nan";
+  const r = +v.toFixed(n);
+  return String(Object.is(r, -0) ? 0 : r);
+}
+function fmtF(v, n = 3) {  // 固定位数，负号用 −
+  if (v === Infinity) return "inf";
+  if (v === -Infinity) return "−inf";
+  if (Number.isNaN(v)) return "nan";
+  let s = v.toFixed(n);
+  if (/^-0\.?0*$/.test(s)) s = s.slice(1);
+  return s.replace("-", "−");
+}
+function fmtI(n) { return n < 0 ? "−" + (-n) : String(n); }
+function fmtInt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
+// 科学计数法，指数两位，和 Python 的 f"{x:.2e}" 一样：1.00e-03
+function fmtE(v, n = 2) {
+  if (v === 0) return "0";
+  if (!Number.isFinite(v)) return fmtF(v);
+  return v.toExponential(n).replace(/e([+-])(\d)$/, "e$10$2").replace("-", "−").replace("e−", "e-");
+}
+// 一般的数：很大、很小用科学计数法，其余 n 位小数
+function fmtN(v, n = 3) {
+  if (!Number.isFinite(v)) return fmtF(v);
+  const a = Math.abs(v);
+  if (a !== 0 && (a >= 1e6 || a < Math.pow(10, -n))) return fmtE(v);
+  return fmtF(v, n);
+}
+function svgArrow(x0, y0, x1, y1, color, width, opacity, dash) {
+  const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy);
+  if (L < 1e-9) return "";
+  const ux = dx / L, uy = dy / L, h = Math.min(10, L * 0.45), w = h * 0.5;
+  const bx = x1 - ux * h, by = y1 - uy * h;
+  const pts = [[x1, y1], [bx - uy * w, by + ux * w], [bx + uy * w, by - ux * w]].map(([a, b]) => `${a.toFixed(1)},${b.toFixed(1)}`).join(" ");
+  return `<line x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" stroke="${color}" stroke-width="${width}" stroke-opacity="${opacity}" stroke-linecap="round"${dash ? ` stroke-dasharray="${dash}"` : ""}></line>` +
+    `<polygon points="${pts}" fill="${color}" fill-opacity="${opacity}"></polygon>`;
+}
+const vecS = (v, n = 3) => "[" + v.map(x => fmtN(x, n)).join(", ") + "]";
+// 学习率的短写法：1e-3、3e-4、1.5e-4
+function fmtLrShort(v) {
+  if (v === 0) return "0";
+  const e = Math.floor(Math.log10(v) + 1e-9), m = +(v / Math.pow(10, e)).toPrecision(3);
+  return `${m}e${e}`;
+}
+
+// ===== 实验 A：交叉熵计算器 =====
+const CE_CH = ["空格", "o", "y"];
+const F32_MAX = 3.4028234663852886e38;
+// 和 cross_entropy 一样：m、lse = m + ln Σ e^(z − m)、loss = lse − z[答案]；梯度 = softmax − one-hot（N = 1）
+// 另外用两种坑 1 的写法在 float32 里算：Math.fround 把每一步的结果舍入成 float32
+function ceCompute(z, a) {
+  const m = Math.max(...z);
+  const zm = z.map(v => v - m);
+  const e = zm.map(v => Math.exp(v));
+  const s = e.reduce((x, y) => x + y, 0);
+  const lse = m + Math.log(s);
+  const p = e.map(v => v / s);
+  const loss = lse - z[a];
+  const grad = p.map((v, j) => v - (j === a ? 1 : 0));
+  const gsum = grad.reduce((x, y) => x + y, 0);
+  const e32 = z.map(v => Math.fround(Math.exp(v)));            // 不减最大值：e^z
+  const s32 = Math.fround(e32.reduce((x, y) => x + y, 0));
+  const lseNaive = Math.fround(Math.log(s32));
+  const lossNaive = Math.fround(lseNaive - Math.fround(z[a]));
+  const p32 = e.map(v => Math.fround(v / s));                  // 先 softmax（减了最大值），再 −ln p
+  const lossSm = Math.fround(-Math.log(p32[a]));
+  return { m, zm, e, s, lse, p, loss, grad, gsum, e32, s32, lseNaive, lossNaive, p32, lossSm, prob: Math.exp(-loss) };
+}
+const ceState = { z: [2, 1, 0], a: 0 };
+const ceIn = [0, 1, 2].map(j => document.getElementById("ce-z" + j));
+function ceBars(r, a) {
+  // 左：softmax p（0 到 1）；右：梯度 p − one-hot（−1 到 1）
+  const W = 760, top = 26, bot = 176, colW = 64;
+  const L0 = 60, R0 = 430;
+  let g = `<text class="svg-lab muted" x="${L0}" y="16">softmax p（加粗的是答案）</text><text class="svg-lab muted" x="${R0}" y="16">梯度 = p − one-hot</text>`;
+  // 左边坐标
+  const yP = v => bot - (bot - top) * v;
+  g += `<line x1="${L0 - 6}" y1="${bot}" x2="${L0 + 3 * colW + 40}" y2="${bot}" stroke="#cbd5e1"></line>`;
+  for (const v of [0, 0.5, 1]) g += `<text class="svg-lab tick" x="${L0 - 10}" y="${(yP(v) + 4).toFixed(1)}" text-anchor="end">${v}</text><line x1="${L0 - 6}" y1="${yP(v).toFixed(1)}" x2="${L0 + 3 * colW + 40}" y2="${yP(v).toFixed(1)}" stroke="#eef2f7"></line>`;
+  // 右边坐标：0 在中间
+  const mid = (top + bot) / 2, yG = v => mid - (bot - top) / 2 * v;
+  g += `<line x1="${R0 - 6}" y1="${mid}" x2="${R0 + 3 * colW + 40}" y2="${mid}" stroke="#cbd5e1"></line>`;
+  for (const v of [-1, 0, 1]) g += `<text class="svg-lab tick" x="${R0 - 10}" y="${(yG(v) + 4).toFixed(1)}" text-anchor="end">${fmtI(v)}</text>`;
+  r.p.forEach((v, j) => {
+    const x = L0 + 14 + j * (colW + 10), on = j === a;
+    g += `<rect x="${x}" y="${yP(v).toFixed(1)}" width="${colW}" height="${Math.max(0, bot - yP(v)).toFixed(1)}" rx="4" fill="${on ? "#2563eb" : "#93c5fd"}"></rect>`;
+    g += `<text class="svg-lab" x="${x + colW / 2}" y="${(Math.min(yP(v), bot) - 6).toFixed(1)}" text-anchor="middle">${fmtN(v, 3)}</text>`;
+    g += `<text class="svg-lab ${on ? "" : "muted"}" x="${x + colW / 2}" y="${bot + 18}" text-anchor="middle">${CE_CH[j]}</text>`;
+  });
+  r.grad.forEach((v, j) => {
+    const x = R0 + 14 + j * (colW + 10), on = j === a, y = yG(v);
+    g += `<rect x="${x}" y="${Math.min(y, mid).toFixed(1)}" width="${colW}" height="${Math.abs(y - mid).toFixed(1)}" rx="4" fill="${v < 0 ? "#059669" : "#f59e0b"}" fill-opacity="${on ? 1 : 0.75}"></rect>`;
+    g += `<text class="svg-lab" x="${x + colW / 2}" y="${(v < 0 ? y + 15 : y - 6).toFixed(1)}" text-anchor="middle">${fmtN(v, 3)}</text>`;
+    g += `<text class="svg-lab ${on ? "" : "muted"}" x="${x + colW / 2}" y="${bot + 18}" text-anchor="middle">${CE_CH[j]}</text>`;
+  });
+  g += `<text class="svg-lab tick" x="${R0 + 3 * colW + 44}" y="${top + 6}" text-anchor="end">橙色：往下压</text><text class="svg-lab tick" x="${R0 + 3 * colW + 44}" y="${bot - 2}" text-anchor="end">绿色：往上推</text>`;
+  return g;
+}
+function updateCe() {
+  const { z, a } = ceState;
+  ceIn.forEach((el, j) => { if (document.activeElement !== el || +el.value !== z[j]) el.value = z[j]; });
+  document.querySelectorAll(".ce-ans").forEach(b => b.classList.toggle("on", +b.dataset.a === a));
+  document.querySelectorAll(".ce-preset").forEach(b => b.classList.toggle("on", b.dataset.z === z.join(",") && +b.dataset.a === a));
+  const r = ceCompute(z, a);
+  document.getElementById("ce-svg").innerHTML = ceBars(r, a);
+  const onehot = [0, 1, 2].map(j => (j === a ? 1 : 0));
+  const row = (name, arr, n = 3, f = fmtN) => `<tr><td>${name}</td>${arr.map((v, j) => `<td class="mono"${j === a ? " style=\"font-weight:700\"" : ""}>${f(v, n)}</td>`).join("")}</tr>`;
+  document.getElementById("ce-table").innerHTML = `<tr><th></th>${CE_CH.map((c, j) => `<th>${c}${j === a ? "（答案）" : ""}</th>`).join("")}</tr>` +
+    row("logits z", z, 3, fmtW) + row("z − m", r.zm, 3, fmtW) + row("e<sup>z − m</sup>", r.e, 4) + row("softmax p = e<sup>z − m</sup> / Σ", r.p, 4) +
+    row("one-hot", onehot, 0, fmtW) + `<tr class="hit"><td>梯度 p − one-hot</td>${r.grad.map(v => `<td class="mono">${fmtN(v, 4)}</td>`).join("")}</tr>`;
+  const naive = Number.isFinite(r.lossNaive) ? fmtN(r.lossNaive, 4) : `<strong>${fmtF(r.lossNaive)}</strong>`;
+  const sm = Number.isFinite(r.lossSm) ? fmtN(r.lossSm, 4) : `<strong>${fmtF(r.lossSm)}</strong>`;
+  document.getElementById("ce-calc").innerHTML = `
+    <span class="k">m（最大值）</span><span class="v">${fmtW(r.m)}</span>
+    <span class="k">Σ e<sup>z − m</sup></span><span class="v">${fmtN(r.s, 4)}</span>
+    <span class="k">lse = m + ln Σ</span><span class="v">${fmtW(r.m)} + ${fmtN(Math.log(r.s), 4)} = ${fmtN(r.lse, 4)}</span>
+    <span class="k">picked = z<sub>答案</sub></span><span class="v">${fmtW(z[a])}（${CE_CH[a]}）</span>
+    <span class="k">loss = lse − picked</span><span class="v"><strong>${fmtN(r.loss, 4)}</strong></span>
+    <span class="k">e<sup>−loss</sup> = p(答案)</span><span class="v">${fmtN(r.prob, 4)}</span>
+    <span class="k">梯度加起来</span><span class="v">${fmtN(r.gsum, 4)}</span>
+    <span class="k">不减最大值（float32）</span><span class="v">e<sup>z</sup> = ${vecS(r.e32, 3)}，ln Σ = ${fmtN(r.lseNaive, 4)}，loss = ${naive}</span>
+    <span class="k">先 softmax 再 −ln p（float32）</span><span class="v">p(答案) = ${fmtN(r.p32[a], 4)}，loss = ${sm}</span>`;
+  const note = document.getElementById("ce-note");
+  const big = z.filter(v => v > Math.log(F32_MAX));
+  if (!Number.isFinite(r.lossNaive) || !Number.isFinite(r.lossSm)) {
+    note.className = "lab-note warn";
+    let s = "";
+    if (!Number.isFinite(r.lossNaive)) s += big.length ? `z 里有超过 88.72 的数（${big.map(v => fmtW(v)).join("、")}）：float32 里 e<sup>z</sup> 成了 inf，不减最大值的写法得到 ${fmtF(r.lossNaive)}。` : `e<sup>z</sup> 全都小到存成 0：不减最大值的写法 ln 0 = −inf，loss 是 ${fmtF(r.lossNaive)}。`;
+    if (!Number.isFinite(r.lossSm)) s += `正确答案的概率 e<sup>${fmtN(-r.loss, 1)}</sup> 小于 float32 能存的最小数，存成 0：先 softmax 再 −ln p 的写法得到 inf。`;
+    s += `参考答案减了最大值，直接算 lse − z<sub>答案</sub> = ${fmtN(r.loss, 4)}。`;
+    note.innerHTML = s;
+  } else if (z[0] === z[1] && z[1] === z[2]) {
+    note.className = "lab-note good";
+    note.innerHTML = `3 个 logits 一样：p 都是 1/3，loss = ln 3 = ${fmtN(Math.log(3), 4)}。65 个字一样可能时就是 ln 65 = 4.174，刚初始化的模型差不多就是这样。`;
+  } else {
+    note.className = "lab-note good";
+    const top = r.p.indexOf(Math.max(...r.p));
+    note.innerHTML = `梯度下降是减去梯度：答案（${CE_CH[a]}）那一格的梯度是 p − 1 = ${fmtN(r.grad[a], 3)}，logit 往上推；别的格按各自的概率往下压。三个数加起来是 0。` +
+      (top === a ? `模型最看好的就是答案，loss = ${fmtN(r.loss, 3)} 比较小。` : `模型最看好的是“${CE_CH[top]}”（${fmtN(r.p[top], 3)}），答案只给了 ${fmtN(r.p[a], 3)}，loss = ${fmtN(r.loss, 3)}。`);
+  }
+}
+ceIn.forEach((el, j) => el.addEventListener("input", () => { const v = parseFloat(el.value); ceState.z[j] = Number.isFinite(v) ? v : 0; updateCe(); }));
+document.querySelectorAll(".ce-ans").forEach(b => b.addEventListener("click", () => { ceState.a = +b.dataset.a; updateCe(); }));
+document.querySelectorAll(".ce-preset").forEach(b => b.addEventListener("click", () => { ceState.z = b.dataset.z.split(",").map(Number); ceState.a = +b.dataset.a; updateCe(); }));
+updateCe();
+
+// ===== 实验 B：三种放法 =====
+// k = 2L 个半层。Post-Norm：每过一个 Norm，x 剩 1/√(1 + r²)。Pre-Norm：残差流 RMS ≈ r·√i。OLMo 2：≈ √i（Embedding 当成 0）
+function normLab(r, L) {
+  const k = 2 * L, keep = 1 / Math.sqrt(1 + r * r);
+  const idx = Array.from({ length: k + 1 }, (_, i) => i);
+  return {
+    k, keep,
+    postKeep: idx.map(i => Math.pow(keep, i)),
+    pre: idx.map(i => r * Math.sqrt(i)),
+    olmo: idx.map(i => Math.sqrt(i)),
+    post: idx.map(i => (i === 0 ? 0 : 1)),
+    keepEnd: Math.pow(keep, k), preEnd: r * Math.sqrt(k), olmoEnd: Math.sqrt(k),
+  };
+}
+const EXP2 = [["Embedding", 0.18, 0.07, 0.18], ["第 1 层", 44.33, 0.97, 1.86], ["第 2 层", 46.11, 1.01, 2.26], ["第 3 层", 48.65, 1.07, 2.67],
+  ["第 4 层", 59.46, 0.95, 3.23], ["第 5 层", 64.54, 0.90, 3.74], ["第 6 层", 75.50, 0.95, 4.33], ["第 7 层", 77.44, 0.99, 4.71], ["第 8 层", 86.80, 0.54, 5.33]];
+const nbState = { r: 1, L: 8 };
+const nbR = document.getElementById("nb-r"), nbL = document.getElementById("nb-l");
+const C_PRE = "#d97706", C_POST = "#64748b", C_OLMO = "#059669";
+function updateNb() {
+  const { r, L } = nbState;
+  nbR.value = Math.round(r * 100); nbL.value = L;
+  document.getElementById("nb-r-val").textContent = `r = ${r < 0.1 && r > 0 ? r.toFixed(3) : r.toFixed(2)}`;
+  document.getElementById("nb-l-val").textContent = `L = ${L}`;
+  document.querySelectorAll(".nb-preset").forEach(b => b.classList.toggle("on", +b.dataset.r === r && +b.dataset.l === L));
+  const d = normLab(r, L), k = d.k;
+  // 左图：Post-Norm，第 1 个半层之前的 x 还剩多少（对数坐标）
+  const LX0 = 64, LX1 = 350, Y0 = 30, Y1 = 210;
+  const lo = Math.min(-1, Math.floor(Math.log10(Math.max(d.keepEnd, 1e-16))));
+  const yL = v => Y0 + (Y1 - Y0) * (Math.log10(Math.max(v, 1e-16)) / lo);
+  const xL = i => LX0 + (LX1 - LX0) * i / k;
+  let g = `<text class="svg-lab muted" x="${LX0}" y="16">Post-Norm：x 还剩多少（对数坐标）</text>`;
+  const step = Math.max(1, Math.ceil(-lo / 6));
+  for (let e = 0; e >= lo; e -= step) g += `<line x1="${LX0}" y1="${yL(Math.pow(10, e)).toFixed(1)}" x2="${LX1}" y2="${yL(Math.pow(10, e)).toFixed(1)}" stroke="#eef2f7"></line><text class="svg-lab tick" x="${LX0 - 6}" y="${(yL(Math.pow(10, e)) + 4).toFixed(1)}" text-anchor="end">${e === 0 ? "1" : "1e" + e}</text>`;
+  g += `<polyline points="${d.postKeep.map((v, i) => `${xL(i).toFixed(1)},${yL(v).toFixed(1)}`).join(" ")}" fill="none" stroke="${C_POST}" stroke-width="2"></polyline>`;
+  d.postKeep.forEach((v, i) => { if (k <= 32 || i % 2 === 0) g += `<circle cx="${xL(i).toFixed(1)}" cy="${yL(v).toFixed(1)}" r="2.5" fill="${C_POST}"></circle>`; });
+  g += `<text class="svg-lab" x="${(LX1 + 6).toFixed(1)}" y="${(yL(d.keepEnd) + 4).toFixed(1)}">${fmtN(d.keepEnd, 3)}</text>`;
+  // 右图：残差流的 RMS
+  const RX0 = 480, RX1 = 650;
+  const ymax = Math.max(d.preEnd, d.olmoEnd, 1) * 1.12;
+  const yR = v => Y1 - (Y1 - Y0) * v / ymax, xR = i => RX0 + (RX1 - RX0) * i / k;
+  g += `<text class="svg-lab muted" x="${RX0}" y="16">残差流的 RMS</text>`;
+  const tick = ymax > 50 ? 20 : ymax > 20 ? 10 : ymax > 8 ? 2 : ymax > 3 ? 1 : 0.5;
+  for (let v = 0; v <= ymax; v += tick) g += `<line x1="${RX0}" y1="${yR(v).toFixed(1)}" x2="${RX1}" y2="${yR(v).toFixed(1)}" stroke="#eef2f7"></line><text class="svg-lab tick" x="${RX0 - 6}" y="${(yR(v) + 4).toFixed(1)}" text-anchor="end">${fmtW(v, 1)}</text>`;
+  const line = (arr, c) => `<polyline points="${arr.map((v, i) => `${xR(i).toFixed(1)},${yR(v).toFixed(1)}`).join(" ")}" fill="none" stroke="${c}" stroke-width="2"></polyline>`;
+  g += line(d.post, C_POST) + line(d.olmo, C_OLMO) + line(d.pre, C_PRE);
+  const ends = [["Pre", d.preEnd, C_PRE], ["OLMo 2", d.olmoEnd, C_OLMO], ["Post", 1, C_POST]].sort((a, b) => b[1] - a[1]);
+  let lastY = -1e9;
+  ends.forEach(([n, v, c]) => { let y = yR(v) + 4; if (y - lastY < 14) y = lastY + 14; lastY = y; g += `<text class="svg-lab" x="${RX1 + 6}" y="${y.toFixed(1)}" style="fill:${c}">${n} ${fmtN(v, 2)}</text>`; });
+  // 横轴：半层
+  for (const [x0, x1, xf] of [[LX0, LX1, xL], [RX0, RX1, xR]]) {
+    g += `<line x1="${x0}" y1="${Y1}" x2="${x1}" y2="${Y1}" stroke="#cbd5e1"></line>`;
+    const ts = Array.from(new Set([0, Math.round(k / 4), Math.round(k / 2), Math.round(3 * k / 4), k]));
+    ts.forEach(t => { g += `<text class="svg-lab tick" x="${xf(t).toFixed(1)}" y="${Y1 + 15}" text-anchor="middle">${t}</text>`; });
+    g += `<text class="svg-lab tick" x="${((x0 + x1) / 2).toFixed(1)}" y="${Y1 + 32}" text-anchor="middle">过了几个半层（${L} 层 = ${k} 个）</text>`;
+  }
+  document.getElementById("nb-svg").innerHTML = g;
+  document.getElementById("nb-calc").innerHTML = `
+    <span class="k">半层数</span><span class="v">2 × ${L} = ${k}</span>
+    <span class="k">x + F(x) 的 RMS</span><span class="v">√(1 + ${fmtW(r, 3)}²) = ${fmtN(Math.sqrt(1 + r * r), 3)}</span>
+    <span class="k">Post-Norm：过一次 Norm，x 剩</span><span class="v">1/√(1 + r²) = ${fmtN(d.keep, 3)}</span>
+    <span class="k">Post-Norm：${k} 次以后剩</span><span class="v"><strong>${fmtN(d.keep, 3)}<sup>${k}</sup> = ${fmtN(d.keepEnd, 3)}</strong>，出口 RMS 一直是 1</span>
+    <span class="k">Pre-Norm：出口的残差流</span><span class="v">r · √${k} = ${fmtN(d.preEnd, 2)}，x 原封不动地在里面</span>
+    <span class="k">OLMo 2：出口的残差流</span><span class="v">√${k} = ${fmtN(d.olmoEnd, 2)}（和 r 无关），x 原封不动地在里面${r === 1 ? "；r = 1 时和 Pre-Norm 一样，两条线重合" : ""}</span>`;
+  const note = document.getElementById("nb-note");
+  if (d.keepEnd < 0.01) {
+    note.className = "lab-note warn";
+    note.innerHTML = `Post-Norm：第 1 层送上来的东西，到第 ${L} 层出口只剩 ${fmtN(d.keepEnd, 3)}，几乎看不见了；loss 的梯度传回第 1 层，也要乘上同样这些小数。Pre-Norm、OLMo 2 的直通路原封不动。` +
+      (r >= 1 ? `可 Pre-Norm 的残差流长到 ${fmtN(d.preEnd, 2)}，没人管；OLMo 2 只有 ${fmtN(d.olmoEnd, 2)}。` : "");
+  } else {
+    note.className = "lab-note good";
+    note.innerHTML = `r 小时 Post-Norm 没问题：${k} 次 Norm 以后 x 还剩 ${fmtN(d.keepEnd, 3)}。刚初始化时 F 的输出很小（D = 64 的 Block 实测注意力 0.011、MLP 0.0035），所以 Post-Norm 一开始训得动；学习率一大，权重变大，r 跟着变大，就成了 r = 1、3 的样子。`;
+  }
+  if (r === 1 && L === 8) note.innerHTML += " r = 1、8 层就是白板的表：0.71<sup>16</sup> = 0.004。";
+}
+document.getElementById("nb-table").innerHTML = `<tr><th>每一层出口</th><th>Pre-Norm</th><th>Post-Norm</th><th>OLMo 2</th></tr>` +
+  EXP2.map(([n, a, b, c]) => `<tr><td>${n}</td><td class="mono">${a.toFixed(2)}</td><td class="mono">${b.toFixed(2)}</td><td class="mono">${c.toFixed(2)}</td></tr>`).join("");
+nbR.addEventListener("input", () => { nbState.r = parseInt(nbR.value, 10) / 100; updateNb(); });
+nbL.addEventListener("input", () => { nbState.L = parseInt(nbL.value, 10); updateNb(); });
+document.querySelectorAll(".nb-preset").forEach(b => b.addEventListener("click", () => { nbState.r = +b.dataset.r; nbState.L = +b.dataset.l; updateNb(); }));
+updateNb();
+
+// ===== 实验 C：学习率表 =====
+// mode：ref 参考答案；noplus1 坑 8 没加 1；le 坑 8 step <= warmup；progress 坑 9 没减 warmup；nomin 坑 9 忘了 min_lr
+function lrAt(s, maxLr, warmup, total, minLr, mode = "ref") {
+  if (mode === "le" ? s <= warmup : s < warmup) {
+    if (mode === "le" && warmup === 0) return NaN;  // Python 里是 ZeroDivisionError
+    return maxLr * (mode === "noplus1" ? s : s + 1) / warmup;
+  }
+  if (s >= total) return minLr;
+  const progress = mode === "progress" ? s / total : (s - warmup) / (total - warmup);
+  if (mode === "nomin") return 0.5 * maxLr * (1 + Math.cos(Math.PI * progress));
+  return minLr + 0.5 * (maxLr - minLr) * (1 + Math.cos(Math.PI * progress));
+}
+const LR_MAXES = [1e-4, 2e-4, 3e-4, 5e-4, 1e-3, 2e-3, 3e-3, 5e-3, 1e-2];
+const LR_PRESETS = { board: [4, 100, 1000, 10, 550], big: [6, 100, 2000, 10, 250], test: [6, 10, 150, 0, 80], flat: [6, 0, 1000, 100, 500] };
+const lrState = { mi: 4, warm: 100, total: 1000, minPct: 10, step: 550, mode: "ref" };
+const lrEls = { max: document.getElementById("lr-max"), min: document.getElementById("lr-min"), warm: document.getElementById("lr-warm"), total: document.getElementById("lr-total"), step: document.getElementById("lr-step") };
+const LR_MODE_TEXT = {
+  noplus1: "坑 8：<code>max_lr * step / warmup</code>，第 0 步是 0。",
+  le: "坑 8：<code>if step &lt;= warmup</code>，第 warmup 步还在预热，比 max_lr 还大。",
+  progress: "坑 9：<code>progress = step / total</code>，余弦从第 0 步算起，预热一结束就已经降了一截。",
+  nomin: "坑 9：忘了 min_lr，余弦降到 0；到第 total 步又跳回 min_lr。",
+};
+function lrXmax(total) { return total + Math.max(10, Math.round(total * 0.1)); }
+function updateLr() {
+  const st = lrState, maxLr = LR_MAXES[st.mi], minLr = maxLr * st.minPct / 100;
+  if (st.warm > st.total) st.warm = st.total;
+  const xmax = lrXmax(st.total);
+  if (st.step > xmax) st.step = xmax;
+  lrEls.max.value = st.mi; lrEls.min.value = st.minPct; lrEls.warm.value = st.warm; lrEls.total.value = st.total;
+  lrEls.step.max = xmax; lrEls.step.value = st.step;
+  document.getElementById("lr-max-val").textContent = fmtLrShort(maxLr);
+  document.getElementById("lr-min-val").textContent = fmtLrShort(minLr);
+  document.getElementById("lr-warm-val").textContent = st.warm;
+  document.getElementById("lr-total-val").textContent = st.total;
+  document.getElementById("lr-step-val").textContent = st.step;
+  document.querySelectorAll(".lr-mode").forEach(b => b.classList.toggle("on", b.dataset.mode === st.mode));
+  document.querySelectorAll(".lr-preset").forEach(b => { const p = LR_PRESETS[b.dataset.p]; b.classList.toggle("on", p[0] === st.mi && p[1] === st.warm && p[2] === st.total && p[3] === st.minPct); });
+  const ref = Array.from({ length: xmax + 1 }, (_, s) => lrAt(s, maxLr, st.warm, st.total, minLr));
+  const alt = st.mode === "ref" ? null : Array.from({ length: xmax + 1 }, (_, s) => lrAt(s, maxLr, st.warm, st.total, minLr, st.mode));
+  const ymax = Math.max(...ref, ...(alt || []).filter(Number.isFinite)) * 1.08;
+  const X0 = 70, X1 = 744, Y0 = 18, Y1 = 200;
+  const X = s => X0 + (X1 - X0) * s / xmax, Y = v => Y1 - (Y1 - Y0) * v / ymax;
+  let g = "";
+  if (st.warm > 0) g += `<rect x="${X0}" y="${Y0}" width="${(X(st.warm) - X0).toFixed(1)}" height="${Y1 - Y0}" fill="#eff6ff"></rect>`;
+  g += `<rect x="${X(st.total).toFixed(1)}" y="${Y0}" width="${(X1 - X(st.total)).toFixed(1)}" height="${Y1 - Y0}" fill="#f8fafc"></rect>`;
+  for (let i = 0; i <= 4; i++) {
+    const v = ymax / 1.08 * i / 4;
+    g += `<line x1="${X0}" y1="${Y(v).toFixed(1)}" x2="${X1}" y2="${Y(v).toFixed(1)}" stroke="#eef2f7"></line><text class="svg-lab tick" x="${X0 - 6}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end">${fmtE(v, 1)}</text>`;
+  }
+  const xt = Array.from(new Set([0, st.warm, Math.round((st.warm + st.total) / 2), st.total])).filter(t => t <= xmax);
+  xt.forEach((t, i) => { if (i === 0 || X(t) - X(xt[i - 1]) > 28) g += `<text class="svg-lab tick" x="${X(t).toFixed(1)}" y="${Y1 + 15}" text-anchor="middle">${t}</text>`; });
+  g += `<text class="svg-lab tick" x="${X1}" y="${Y1 + 32}" text-anchor="end">step（浅蓝：预热；灰：total 以后）</text>`;
+  const poly = (arr, c, dash) => {
+    const segs = []; let cur = [];
+    arr.forEach((v, s) => { if (Number.isFinite(v)) cur.push(`${X(s).toFixed(1)},${Y(v).toFixed(1)}`); else if (cur.length) { segs.push(cur); cur = []; } });
+    if (cur.length) segs.push(cur);
+    return segs.map(p => `<polyline points="${p.join(" ")}" fill="none" stroke="${c}" stroke-width="2"${dash ? ` stroke-dasharray="${dash}"` : ""}></polyline>`).join("");
+  };
+  g += poly(ref, "#2563eb");
+  if (alt) g += poly(alt, "#ea580c", "6 4");
+  const vRef = ref[st.step], vAlt = alt ? alt[st.step] : null;
+  g += `<line x1="${X(st.step).toFixed(1)}" y1="${Y0}" x2="${X(st.step).toFixed(1)}" y2="${Y1}" stroke="#64748b"></line>` +
+    `<circle cx="${X(st.step).toFixed(1)}" cy="${Y(vRef).toFixed(1)}" r="5" fill="#2563eb" stroke="#fff" stroke-width="2"></circle>`;
+  if (alt && Number.isFinite(vAlt)) g += `<circle cx="${X(st.step).toFixed(1)}" cy="${Y(vAlt).toFixed(1)}" r="4" fill="#ea580c" stroke="#fff" stroke-width="2"></circle>`;
+  g += `<rect id="lr-hit" x="${X0}" y="0" width="${X1 - X0}" height="250" fill="transparent"></rect>`;
+  document.getElementById("lr-svg").innerHTML = g;
+
+  const s = st.step, W = st.warm, T = st.total;
+  let phase, formula;
+  if (s < W) { phase = "预热"; formula = `max_lr × (s + 1) / warmup = ${fmtE(maxLr)} × ${s + 1} / ${W} = ${fmtE(vRef)}`; }
+  else if (s >= T) { phase = "结束（s ≥ total）"; formula = `min_lr = ${fmtE(minLr)}`; }
+  else {
+    const pr = (s - W) / (T - W), c = Math.cos(Math.PI * pr);
+    phase = "余弦衰减";
+    formula = `progress = (${s} − ${W}) / (${T} − ${W}) = ${fmtN(pr, 4)}；cos(π × ${fmtN(pr, 4)}) = ${fmtN(c, 4)}；${fmtE(minLr)} + 0.5 × ${fmtE(maxLr - minLr)} × ${fmtN(1 + c, 4)} = ${fmtE(vRef)}`;
+  }
+  const keys = [0, W > 0 ? W - 1 : null, (W + T) % 2 === 0 && T > W ? (W + T) / 2 : null, T - 1, T].filter((t, i, a) => t !== null && t >= 0 && a.indexOf(t) === i);
+  document.getElementById("lr-calc").innerHTML = `
+    <span class="k">第 ${s} 步在哪一段</span><span class="v">${phase}</span>
+    <span class="k">代入</span><span class="v">${formula}</span>
+    <span class="k">学习率（参考答案）</span><span class="v"><strong>${fmtE(vRef)}</strong></span>
+    ${alt ? `<span class="k">这个错误写法</span><span class="v"><strong>${Number.isFinite(vAlt) ? fmtE(vAlt) : "ZeroDivisionError（除以 0）"}</strong></span>` : ""}
+    <span class="k">几个关键的步</span><span class="v">${keys.map(t => `第 ${t} 步 ${fmtE(lrAt(t, maxLr, W, T, minLr))}${alt ? `（错的 ${Number.isFinite(lrAt(t, maxLr, W, T, minLr, st.mode)) ? fmtE(lrAt(t, maxLr, W, T, minLr, st.mode)) : "报错"}）` : ""}`).join("；")}</span>`;
+  const note = document.getElementById("lr-note");
+  if (alt) {
+    note.className = "lab-note warn";
+    note.innerHTML = LR_MODE_TEXT[st.mode] + (st.mode === "le" && W === 0 ? "warmup = 0 时，第 0 步还会除以 0。" : "") + " 橙色虚线是它，蓝线是参考答案。";
+  } else if (W === 0 && st.minPct === 100) {
+    note.className = "lab-note good";
+    note.innerHTML = `warmup = 0、min_lr = max_lr：没有预热，余弦那一段 max_lr − min_lr = 0，学习率从头到尾都是 ${fmtE(maxLr)}。这就是 Day 1–5。`;
+  } else {
+    note.className = "lab-note good";
+    const half = (W + T) / 2;
+    note.innerHTML = (W > 0 ? `预热 ${W} 步：第 0 步 ${fmtE(lrAt(0, maxLr, W, T, minLr))}（不是 0），第 ${W - 1} 步正好 ${fmtE(maxLr)}。` : "warmup = 0：第 0 步就是 max_lr。") +
+      (Number.isInteger(half) && T > W ? `余弦走到一半（第 ${half} 步）正好是 max_lr 和 min_lr 的中间值 ${fmtE((maxLr + minLr) / 2)}。` : "") + `从第 ${T} 步起一直是 ${fmtE(minLr)}。`;
+  }
+}
+lrEls.max.addEventListener("input", () => { lrState.mi = parseInt(lrEls.max.value, 10); updateLr(); });
+lrEls.min.addEventListener("input", () => { lrState.minPct = parseInt(lrEls.min.value, 10); updateLr(); });
+lrEls.warm.addEventListener("input", () => { lrState.warm = parseInt(lrEls.warm.value, 10); if (lrState.warm > lrState.total) { lrState.total = Math.min(5000, Math.ceil(lrState.warm / 50) * 50); } updateLr(); });
+lrEls.total.addEventListener("input", () => { lrState.total = parseInt(lrEls.total.value, 10); updateLr(); });
+lrEls.step.addEventListener("input", () => { lrState.step = parseInt(lrEls.step.value, 10); updateLr(); });
+document.querySelectorAll(".lr-mode").forEach(b => b.addEventListener("click", () => { lrState.mode = b.dataset.mode; updateLr(); }));
+document.querySelectorAll(".lr-preset").forEach(b => b.addEventListener("click", () => {
+  const [mi, warm, total, minPct, step] = LR_PRESETS[b.dataset.p];
+  Object.assign(lrState, { mi, warm, total, minPct, step }); updateLr();
+}));
+document.getElementById("lr-svg").addEventListener("pointermove", (e) => {
+  const svg = e.currentTarget, rect = svg.getBoundingClientRect();
+  if (!rect.width) return;
+  const x = (e.clientX - rect.left) / rect.width * 760, xmax = lrXmax(lrState.total);
+  const s = Math.min(Math.max(Math.round((x - 70) / (744 - 70) * xmax), 0), xmax);
+  if (s !== lrState.step) { lrState.step = s; updateLr(); }
+});
+updateLr();
+
+// ===== 实验 D：梯度裁剪 =====
+// 和 clip_grad_norm 一样：total = √(Σ g²)；coef = min(max_norm / (total + 1e-6), 1)；每个数乘 coef
+function clipLab(gs, maxNorm) {
+  const total = Math.sqrt(gs.reduce((s, g) => s + g * g, 0));
+  const coef = Math.min(maxNorm / (total + 1e-6), 1);
+  const out = gs.map(g => g * coef);
+  const after = Math.sqrt(out.reduce((s, g) => s + g * g, 0));
+  return { total, coef, out, after, clipped: coef < 1 };
+}
+const gcState = { g1: 3, g2: 4, max: 1, b: true };
+const gcEls = { g1: document.getElementById("gc-g1"), g2: document.getElementById("gc-g2"), max: document.getElementById("gc-max") };
+function updateGc() {
+  const st = gcState;
+  gcEls.g1.value = Math.round(st.g1 * 10); gcEls.g2.value = Math.round(st.g2 * 10); gcEls.max.value = Math.round(st.max * 2);
+  document.getElementById("gc-g1-val").textContent = fmtF(st.g1, 1);
+  document.getElementById("gc-g2-val").textContent = fmtF(st.g2, 1);
+  document.getElementById("gc-max-val").textContent = fmtF(st.max, 1);
+  const bBtn = document.getElementById("gc-b");
+  bBtn.classList.toggle("on", st.b);
+  bBtn.textContent = st.b ? "已加上参数 b，梯度 [12]（点一下去掉）" : "加上参数 b，梯度 [12]";
+  document.querySelectorAll(".gc-preset").forEach(b => b.classList.toggle("on", +b.dataset.g1 === st.g1 && +b.dataset.g2 === st.g2 && +b.dataset.m === st.max && (b.dataset.b === "1") === st.b));
+  const gs = st.b ? [st.g1, st.g2, 12] : [st.g1, st.g2];
+  const r = clipLab(gs, st.max);
+  // 画图：中心 (130, 130)，max(|a|, max_norm) 画成 100 像素
+  const na = Math.hypot(st.g1, st.g2), sc = 100 / Math.max(na, st.b ? 0 : st.max, 1e-9);
+  const P = v => [130 + v[0] * sc, 130 - v[1] * sc];
+  let g = "";
+  if (!st.b) g += `<circle cx="130" cy="130" r="${(st.max * sc).toFixed(1)}" fill="#f1f5f9" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4 3"></circle>`;
+  else g += `<text class="svg-lab muted" x="12" y="246">b = [12] 不在图上</text>`;
+  g += `<line x1="10" y1="130" x2="250" y2="130" stroke="#cbd5e1" stroke-width="1"></line><line x1="130" y1="10" x2="130" y2="250" stroke="#cbd5e1" stroke-width="1"></line>`;
+  g += svgArrow(130, 130, ...P([st.g1, st.g2]), "#2563eb", 2.5, r.clipped ? 0.3 : 1);
+  if (r.clipped) g += svgArrow(130, 130, ...P(r.out.slice(0, 2)), "#2563eb", 3, 1);
+  const [lx, ly] = P([st.g1, st.g2]);
+  if (na > 1e-9) g += `<text class="svg-lab" x="${(lx + (lx - 130) / Math.hypot(lx - 130, ly - 130) * 12 - 4).toFixed(1)}" y="${(ly + (ly - 130) / Math.hypot(lx - 130, ly - 130) * 12 + 4).toFixed(1)}">g</text>`;
+  document.getElementById("gc-svg").innerHTML = g;
+  const parts = st.b ? `${fmtW(st.g1, 1)}² + ${fmtW(st.g2, 1)}² + 12²` : `${fmtW(st.g1, 1)}² + ${fmtW(st.g2, 1)}²`;
+  let per = "";
+  if (st.b) {
+    const ra = clipLab([st.g1, st.g2], st.max), rb = clipLab([12], st.max);
+    const len = Math.hypot(...ra.out, ...rb.out);
+    per = `<span class="k">坑 11：各裁各的</span><span class="v">a → ${vecS(ra.out)}，b → ${vecS(rb.out)}，拼起来长度 ${fmtN(len, 3)}${len > st.max * (1 + 1e-6) ? "，超过了 max_norm" : ""}</span>`;
+  }
+  document.getElementById("gc-calc").innerHTML = `
+    <span class="k">梯度</span><span class="v">a：${vecS([st.g1, st.g2], 1)}${st.b ? "，b：[12]" : ""}</span>
+    <span class="k">总长度</span><span class="v">√(${parts}) = <strong>${fmtN(r.total, 3)}</strong></span>
+    <span class="k">系数</span><span class="v">min(1, ${fmtW(st.max, 1)} / (${fmtN(r.total, 3)} + 1e-6)) = <strong>${fmtN(r.coef, 4)}</strong></span>
+    <span class="k">裁剪后</span><span class="v">a：${vecS(r.out.slice(0, 2))}${st.b ? `，b：${vecS(r.out.slice(2))}` : ""}</span>
+    <span class="k">裁剪后的总长度</span><span class="v">${fmtN(r.after, 3)}</span>
+    <span class="k">返回</span><span class="v">${fmtN(r.total, 3)}（裁剪之前的长度）</span>${per}`;
+  const note = document.getElementById("gc-note");
+  if (r.total === 0) {
+    note.className = "lab-note good";
+    note.innerHTML = "梯度全是 0：total = 0，max_norm / (0 + 1e-6) 很大，取 1，什么都不变。加 1e-6 就是为了这时不除以 0。";
+  } else if (r.clipped) {
+    note.className = "lab-note warn";
+    note.innerHTML = `总长度 ${fmtN(r.total, 3)} 超过 max_norm = ${fmtW(st.max, 1)}：所有梯度都乘 ${fmtN(r.coef, 4)}，缩到 ${fmtN(r.after, 3)}。每个数乘的是同一个系数，所以方向不变（浅色箭头是裁剪前）。` + (st.b && st.g1 === 3 && st.g2 === 4 && st.max === 1 ? "这就是白板的例子：[3, 4] 和 [12] 都乘 1/13。" : "");
+  } else {
+    note.className = "lab-note good";
+    note.innerHTML = `总长度 ${fmtN(r.total, 3)} 没超过 max_norm = ${fmtW(st.max, 1)}：系数取 1，不动。不取 1 的话（坑 10），梯度会被放大到 ${fmtW(st.max, 1)}。`;
+  }
+}
+["g1", "g2"].forEach(k => gcEls[k].addEventListener("input", () => { gcState[k] = parseInt(gcEls[k].value, 10) / 10; updateGc(); }));
+gcEls.max.addEventListener("input", () => { gcState.max = parseInt(gcEls.max.value, 10) / 2; updateGc(); });
+document.getElementById("gc-b").addEventListener("click", () => { gcState.b = !gcState.b; updateGc(); });
+document.querySelectorAll(".gc-preset").forEach(b => b.addEventListener("click", () => {
+  Object.assign(gcState, { g1: +b.dataset.g1, g2: +b.dataset.g2, max: +b.dataset.m, b: b.dataset.b === "1" }); updateGc();
+}));
+updateGc();
+
+// 给验证脚本用：纯计算的函数
+window.D6 = { ceCompute, normLab, lrAt, clipLab, fmtE, fmtN, fmtLrShort };
+</script>
+</body>
+</html>

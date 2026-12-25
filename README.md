@@ -12,7 +12,7 @@
 
 ## 一周安排
 
-Day 1–5 已完成，Day 6–7 是草案。
+Day 1–6 已完成，Day 7 是草案。
 
 | 天 | 主题 | 手写 | 验收 |
 |---|---|---|---|
@@ -39,20 +39,20 @@ Day 1–5 已完成，Day 6–7 是草案。
 | 3 | + 因果注意力（单头，还没有位置信息） | 2.37 |
 | 4 | + 多头（8 个 Q 头、2 个 KV 头）+ QK-Norm | 2.35 |
 | 5 | + RoPE | 1.82 |
-| 6 | 多层完整模型 | |
+| 6 | 6 层、d_model = 128；预热 + 余弦衰减 + 梯度裁剪 | 1.55 |
 
 ## 环境
 
 ```bash
 cd ~/src/mini-transformer
 source .venv/bin/activate        # 已装好 torch、pytest、numpy、jupyterlab
-jupyter lab day5_codelab.ipynb   # codelab 方式
+jupyter lab day6_codelab.ipynb   # codelab 方式
 # 或者用 .py 文件：
-pytest -v test_day5.py
-python train_day5.py
+pytest -v test_day6.py
+python train_day6.py
 ```
 
-在 Colab 里用：打开 colab.research.google.com，选"文件 → 上传笔记本"，上传当天的 `dayN_codelab.ipynb`。语料会自动下载，不需要 GPU。
+在 Colab 里用：打开 colab.research.google.com，选"文件 → 上传笔记本"，上传当天的 `dayN_codelab.ipynb`。语料会自动下载。Day 1–5 不需要 GPU；Day 6 的训练有 GPU 会快很多（"运行时 → 更改运行时类型"选 GPU），只有 CPU 也能跑完，约 13 分钟。
 
 在新机器上从头搭环境：
 
@@ -64,7 +64,7 @@ python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 需要 Python 3.10 到 3.12。`python3 --version` 显示更新的版本时，PyTorch 可能还没有对应的安装包，可以先用 `brew install python@3.12` 装一个 3.12。语料 `data/tinyshakespeare.txt` 已经包含在项目里。
 
-这台机器默认的 `python3` 是 3.15，没试过能不能装 PyTorch，所以用的是 3.12。这台 Mac 没有 CUDA。从 Day 6 开始模型变大以后，设备用 `"mps"`；之前的模型很小，直接用 CPU 更快。
+这台机器默认的 `python3` 是 3.15，没试过能不能装 PyTorch，所以用的是 3.12。这台 Mac 没有 CUDA。从 Day 6 开始模型变大，`train_day6.py` 和 codelab 会自动用 MPS（Apple 芯片的 GPU），约 4 分钟跑完；之前的模型很小，直接用 CPU 更快。
 
 ## 文件
 
@@ -78,5 +78,6 @@ python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt
 | `train_dayN.py` | 当天的训练脚本 |
 | `solutions/` | 参考答案 |
 | `dayN_guide.html` | 逐行代码精讲：参考答案一行一行讲，每处带一个具体的数字例子 |
-| `tools/` | 生成 `docs/day2.html` 到 `docs/day5.html` 和各天 codelab 的脚本。改教程内容时用，见 `tools/README.md` |
+| `tools/` | 生成 `docs/day2.html` 到 `docs/day6.html` 和各天 codelab 的脚本。改教程内容时用，见 `tools/README.md` |
 | `data/` | 语料 |
+| `checkpoints/` | `train_day6.py` 存下的模型 `day6.pt`，Day 7 接着用。不进 git，自己跑一遍就有 |

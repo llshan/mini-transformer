@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 6：组装与训练 · mini-transformer</title>
+<style>
+:root{
+  --bg:#fbfaf7; --panel:#ffffff; --fg:#1f2328; --muted:#5b6470; --faint:#8a929c;
+  --border:#e4e0d6; --accent:#2f6feb; --accent-soft:#e8f0fe;
+  --code-bg:#f4f2ed; --code-fg:#24292f;
+  --note-bg:#fff8e6; --note-bd:#e9b949;
+  --warn-bg:#fdf0ec; --warn-bd:#e0805c;
+  --ok:#1a7f37;
+  --c1:#6c8ebf; --c2:#2f6feb; --c3:#56a37a; --c4:#d08b3c;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#16181c; --panel:#1d2026; --fg:#e6e8eb; --muted:#a3abb5; --faint:#7d8590;
+    --border:#30353d; --accent:#6ea2ff; --accent-soft:#1f2a3d;
+    --code-bg:#22262d; --code-fg:#e6e8eb;
+    --note-bg:#2a2416; --note-bd:#a88532;
+    --warn-bg:#2d1f1a; --warn-bd:#b9684a;
+    --ok:#4ac26b;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--fg);
+  font:16px/1.75 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Segoe UI",sans-serif;}
+code,pre,.mono{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+a{color:var(--accent);text-decoration:none} a:hover{text-decoration:underline}
+
+/* layout */
+.wrap{max-width:860px;margin:0 auto;padding:40px 24px 80px}
+nav.toc{display:none}
+@media (min-width:1280px){
+  nav.toc{display:block;position:fixed;top:40px;left:calc(50% - 430px - 250px);width:220px;font-size:14px;line-height:1.6}
+  nav.toc .t{font-weight:600;color:var(--muted);margin-bottom:8px;font-size:12px;letter-spacing:.08em}
+  nav.toc a{display:block;color:var(--muted);padding:3px 0 3px 12px;border-left:2px solid var(--border)}
+  nav.toc a.sub{padding-left:24px;font-size:13px}
+  nav.toc a.active{color:var(--accent);border-left-color:var(--accent)}
+}
+
+/* header */
+header .kicker{color:var(--accent);font-weight:600;font-size:14px;letter-spacing:.06em}
+h1{font-size:34px;line-height:1.3;margin:6px 0 10px}
+.lede{color:var(--muted);font-size:17px;margin:0 0 18px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:28px}
+.chip{font-size:13px;padding:2px 10px;border:1px solid var(--border);border-radius:999px;color:var(--muted);background:var(--panel)}
+
+/* timeline */
+.timeline{display:flex;border-radius:10px;overflow:hidden;border:1px solid var(--border);margin:8px 0 6px}
+.timeline a{color:#fff;padding:10px 12px;font-size:14px;line-height:1.35;text-decoration:none}
+.timeline a b{display:block;font-size:12px;opacity:.85;font-weight:500}
+.timeline .s1{flex:10;background:var(--c1)} .timeline .s2{flex:25;background:var(--c2)}
+.timeline .s3{flex:5;background:var(--c3)} .timeline .s4{flex:5;background:var(--c4)}
+.timeline-caption{font-size:13px;color:var(--faint);margin-bottom:32px}
+
+h2{font-size:24px;margin:56px 0 14px;padding-top:8px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+h2 .time{font-size:13px;font-weight:500;color:#fff;background:var(--accent);padding:1px 10px;border-radius:999px}
+h3{font-size:19px;margin:34px 0 10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+h3 .time{font-size:12px;font-weight:500;color:var(--muted);border:1px solid var(--border);padding:0 8px;border-radius:999px}
+hr{border:0;border-top:1px solid var(--border);margin:48px 0 0}
+p{margin:10px 0}
+ul,ol{padding-left:1.4em;margin:8px 0} li{margin:4px 0}
+strong{font-weight:650}
+
+/* tables */
+table{border-collapse:collapse;width:100%;margin:12px 0 16px;font-size:15px;background:var(--panel);border-radius:8px;overflow:hidden;border:1px solid var(--border)}
+th,td{padding:8px 12px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
+th{background:var(--code-bg);font-weight:600;font-size:14px;color:var(--muted)}
+tr:last-child td{border-bottom:0}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+tr.hl td{background:var(--accent-soft);font-weight:600}
+
+/* code */
+code{background:var(--code-bg);color:var(--code-fg);padding:1px 5px;border-radius:4px;font-size:.88em}
+pre{background:var(--code-bg);color:var(--code-fg);padding:14px 16px;border-radius:8px;overflow-x:auto;font-size:13.5px;line-height:1.6;border:1px solid var(--border);margin:12px 0;position:relative}
+pre code{background:none;padding:0;font-size:inherit}
+pre .c{color:var(--faint)}
+pre.out{border-left:3px solid var(--c3)}
+.copy{position:absolute;top:8px;right:8px;font-size:12px;padding:2px 8px;border:1px solid var(--border);border-radius:6px;background:var(--panel);color:var(--muted);cursor:pointer}
+.copy:hover{color:var(--accent)}
+
+/* callouts */
+.note,.warn,.goal{border-radius:8px;padding:12px 16px;margin:16px 0;border:1px solid}
+.note{background:var(--note-bg);border-color:var(--note-bd)}
+.warn{background:var(--warn-bg);border-color:var(--warn-bd)}
+.goal{background:var(--panel);border-color:var(--border)}
+.note .h,.warn .h{font-weight:650;margin-bottom:2px}
+.goal ul{margin:0}
+
+/* pipeline */
+.pipe{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:18px 18px 8px;margin:14px 0}
+.step{display:grid;grid-template-columns:88px 1fr auto;gap:12px;align-items:center;padding:8px 0}
+.step .name{font-weight:650;font-family:"SF Mono",Menlo,Consolas,monospace;font-size:14px}
+.step .val{font-size:15px}
+.step .shape{font-family:"SF Mono",Menlo,Consolas,monospace;font-size:13px;background:var(--accent-soft);color:var(--accent);padding:2px 8px;border-radius:6px;white-space:nowrap}
+.op{margin-left:44px;padding:2px 0 2px 18px;border-left:2px dashed var(--border);color:var(--muted);font-size:14px}
+.op::before{content:"↓ ";color:var(--accent);font-weight:700}
+.tag{font-size:12px;color:var(--ok);border:1px solid var(--ok);border-radius:999px;padding:0 6px;margin-left:6px;white-space:nowrap}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin:10px 0}
+.legend div{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:8px 12px;font-size:14px}
+.legend b{font-family:"SF Mono",Menlo,Consolas,monospace;color:var(--accent);margin-right:6px}
+
+/* toy example steps */
+ol.steps{counter-reset:s;list-style:none;padding:0}
+ol.steps>li{counter-increment:s;position:relative;padding:10px 12px 10px 48px;border:1px solid var(--border);border-radius:8px;background:var(--panel);margin:8px 0}
+ol.steps>li::before{content:counter(s);position:absolute;left:12px;top:10px;width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.bars{display:grid;grid-template-columns:28px 1fr 56px;gap:6px 10px;align-items:center;margin:8px 0 2px;font-size:14px}
+.bar{height:14px;border-radius:4px;background:var(--accent)}
+.bars .p{text-align:right;font-variant-numeric:tabular-nums;font-family:"SF Mono",Menlo,Consolas,monospace;font-size:13px}
+
+/* math */
+.math{font-family:"Times New Roman","STIX Two Text",serif;font-style:italic;white-space:nowrap}
+.math .up{font-style:normal}
+.eq{display:flex;justify-content:center;align-items:center;gap:10px;margin:14px 0;font-size:19px}
+.frac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle}
+.frac>span{padding:0 6px}
+.frac>span:first-child{border-bottom:1.5px solid currentColor}
+
+/* points */
+.point{border-left:3px solid var(--accent);padding:2px 0 2px 16px;margin:22px 0}
+.point .h{font-weight:650;font-size:17px;margin-bottom:4px}
+
+/* todo cards */
+.todo{border:1px solid var(--border);border-radius:10px;background:var(--panel);padding:4px 18px 10px;margin:16px 0}
+.todo h3{margin-top:14px}
+
+details{border:1px solid var(--border);border-radius:8px;background:var(--panel);padding:10px 16px;margin:14px 0}
+summary{cursor:pointer;font-weight:600;color:var(--accent)}
+details[open] summary{margin-bottom:6px}
+
+.quiz{counter-reset:q;list-style:none;padding:0}
+.quiz li{counter-increment:q;padding-left:30px;position:relative}
+.quiz li::before{content:"Q" counter(q);position:absolute;left:0;font-weight:700;color:var(--accent);font-size:14px;top:1px}
+
+footer{margin-top:64px;padding-top:16px;border-top:1px solid var(--border);color:var(--faint);font-size:13px}
+
+@media (max-width:640px){
+  h1{font-size:27px}
+  .step{grid-template-columns:64px 1fr}
+  .step .shape{grid-column:2}
+  .timeline a{padding:8px 6px;font-size:12px}
+}
+@media print{
+  nav.toc,.copy{display:none}
+  body{background:#fff}
+  details{border:0;padding:0} details>summary{display:none} details>*{display:block}
+  h2{break-after:avoid} pre,table,.pipe,.todo,.fig,.mxrow{break-inside:avoid}
+}
+
+/* ---- Day 6 additions ---- */
+:root{--s1:#257de0;--s2:#f47230;--s3:#00b894}
+@media (prefers-color-scheme: dark){:root{--s1:#338ced;--s2:#e76624;--s3:#00a888}}
+.cap{font-size:13px;color:var(--faint);margin-top:4px}
+.fig{margin:14px 0 4px;text-align:center}
+.fig svg{max-width:100%;height:auto}
+.timeline .s1{flex:16} .timeline .s2{flex:16} .timeline .s3{flex:3} .timeline .s4{flex:10}
+svg .bx{fill:var(--panel);stroke:var(--border);stroke-width:1.5}
+svg .bxn{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5}
+svg .bxw{fill:var(--warn-bg);stroke:var(--warn-bd);stroke-width:1.8}
+svg .res{stroke:var(--faint);stroke-width:5;fill:none;stroke-linecap:round}
+svg .ln{stroke:var(--muted);stroke-width:1.5;fill:none}
+svg .ah{fill:var(--muted)}
+svg .add{fill:var(--panel);stroke:var(--muted);stroke-width:1.5}
+svg .axis{stroke:var(--border);stroke-width:1}
+svg .grid{stroke:var(--border);stroke-width:1;stroke-dasharray:3 3}
+svg .ref{stroke:var(--faint);stroke-width:1.3;stroke-dasharray:5 4;fill:none}
+svg .tx{fill:var(--fg);font:13px "SF Mono",Menlo,Consolas,monospace}
+svg .tm{fill:var(--faint);font:11px "SF Mono",Menlo,Consolas,monospace}
+svg .tc{fill:var(--fg);font:13px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+svg .tcb{fill:var(--fg);font:600 14px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+svg .tcm{fill:var(--muted);font:12px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+svg .l1{stroke:var(--s1);stroke-width:2;fill:none} svg .d1{fill:var(--s1);stroke:var(--panel);stroke-width:2}
+svg .l2{stroke:var(--s2);stroke-width:2;fill:none} svg .d2{fill:var(--s2);stroke:var(--panel);stroke-width:2}
+svg .l3{stroke:var(--s3);stroke-width:2;fill:none} svg .d3{fill:var(--s3);stroke:var(--panel);stroke-width:2}
+svg .k1{fill:var(--s1)} svg .k2{fill:var(--s2)} svg .k3{fill:var(--s3)}
+svg circle.d1:hover,svg circle.d2:hover,svg circle.d3:hover{r:6}
+.mxrow{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:12px 0 16px}
+.mxt{font-size:14px;color:var(--muted);flex-basis:100%;margin-bottom:-4px}
+.mxi{display:flex;flex-direction:column;align-items:center;gap:6px}
+.mxw{display:flex;align-items:center;gap:4px}
+.mxl{font-size:13px;color:var(--muted);text-align:center;max-width:300px}
+.mxop{font-size:15px;color:var(--muted)}
+.mxb{position:relative;display:inline-block;padding:2px 6px}
+.mxb::before,.mxb::after{content:"";position:absolute;top:0;bottom:0;width:6px;border:1.5px solid var(--fg)}
+.mxb::before{left:0;border-right:0} .mxb::after{right:0;border-left:0}
+table.mx{width:auto;margin:0;background:none;border:0;border-radius:0;overflow:visible;font:13px/1.6 "SF Mono",Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+table.mx td{padding:0 7px;border:0;text-align:right;white-space:nowrap;background:none;vertical-align:middle}
+table.mx td.h{color:var(--accent);font-weight:700}
+table.mxs td{color:var(--muted);padding:0 2px} table.mxs.l td{text-align:right} table.mxs.r td{text-align:left}
+</style>
+</head>
+<body>
+
+<nav class="toc" aria-label="目录">
+  <div class="t">目录</div>
+  <a href="#prep">准备</a>
+  <a href="#board">一、白板</a>
+  <a class="sub" href="#ce">1.1 交叉熵</a>
+  <a class="sub" href="#norm">1.2 归一化放在哪儿</a>
+  <a class="sub" href="#lr">1.3 学习率</a>
+  <a class="sub" href="#clip">1.4 梯度裁剪</a>
+  <a class="sub" href="#overfit">1.5 先背一个 batch</a>
+  <a class="sub" href="#quiz">1.6 快问快答</a>
+  <a href="#code">二、写代码</a>
+  <a href="#test">三、验收</a>
+  <a href="#train">四、训练与实验</a>
+  <a href="#wrap">五、收尾讨论</a>
+  <a href="#after">课后</a>
+</nav>
+
+<div class="wrap">
+
+<header>
+  <div class="kicker">MINI-TRANSFORMER · 一周手写现代 TRANSFORMER</div>
+  <h1>Day 6：组装与训练</h1>
+  <p class="lede">到 Day 5 为止，模型只有 1 层，loss 还借用着 <code>F.cross_entropy</code>，学习率从头到尾一个数。今天把训练这一半补齐：手写交叉熵；比较三种归一化放法，把 Block 叠成多层；学习率先预热、再慢慢降；梯度裁剪。先拿一个 batch 检查代码，再正式训练一个 6 层、约 100 万参数的模型。先说结果：验证集 loss 从 1.82 降到 1.548，生成的文本有了人名、台词的格式和像样的句子。学习率调大一点，Post-Norm 就训不动了，卡在"只按字频猜"的 3.34；Pre-Norm 的残差流越叠越大；OLMo 2 的放法两头都顾上了。</p>
+  <div class="chips">
+    <span class="chip">45 分钟</span><span class="chip">纯 PyTorch 张量操作</span><span class="chip">6 层、1,067,712 个参数</span><span class="chip">GPU / MPS 上训练</span>
+  </div>
+</header>
+
+<div class="timeline" role="list">
+  <a class="s1" href="#board" role="listitem"><b>0–16 分钟</b>白板</a>
+  <a class="s2" href="#code" role="listitem"><b>16–32 分钟</b>写代码：4 个 TODO</a>
+  <a class="s3" href="#test" role="listitem"><b>32–35</b>测试</a>
+  <a class="s4" href="#train" role="listitem"><b>35–45</b>训练、收尾</a>
+</div>
+<div class="timeline-caption">训练脚本在 GPU 或 Apple 芯片上约 4 分钟，可以边跑边讲。</div>
+
+<div class="goal">
+  <div style="font-weight:650;margin-bottom:4px">今天结束时</div>
+  <ul>
+  <li>能手算交叉熵：logits → softmax → −ln p(正确答案)；说清楚为什么要先减最大值，为什么梯度是 softmax − one-hot。</li>
+  <li>能画出三种归一化放法（Pre-Norm、Post-Norm、OLMo 2），用一个简单的算式说清楚：Post-Norm 打断了残差流这条直通的路；Pre-Norm 的残差流越叠越大；OLMo 2 两头都顾上。</li>
+  <li>会算学习率表（预热 + 余弦衰减），会手算梯度裁剪。</li>
+  <li>亲手写出 4 个部件：<code>cross_entropy</code>、Block 的三种放法、<code>lr_at</code>、<code>clip_grad_norm</code> + <code>train_step</code>。交叉熵的前向和梯度与 <code>F.cross_entropy</code> 一致，梯度裁剪与 <code>torch.nn.utils.clip_grad_norm_</code> 一致。</li>
+  <li>训练后看到三件事：
+    <ul>
+      <li>一个 batch 反复训练，100 步就背下来了，loss 降到 0.0046，给开头 8 个字能一字不差地接出原文；可验证集 loss 是 7.76，比瞎猜还差。</li>
+      <li>8 层、学习率 1e-2：Post-Norm 卡在 3.34；Pre-Norm 训得动，可残差流从第 1 层的 44.33 长到第 8 层的 86.80；OLMo 2 训得最好，残差流只到 5.33。</li>
+      <li>正式训练 6 层、1,067,712 个参数：验证集 loss 1.548（每段 64 个字，和前几天比），训练集 1.183。</li>
+    </ul>
+  </li>
+</ul>
+</div>
+
+<h2 id="prep">准备</h2>
+
+<p><strong>课前（可选，不占 45 分钟）</strong></p>
+<ul>
+  <li>回看 Day 1 训练循环里的 <code>F.cross_entropy</code>，和 Day 2 白板 1.5 节"归一化放在哪儿"（当时是课后读的）。</li>
+  <li>想一想：loss 4.17 和 1.5 各是什么意思？</li>
+</ul>
+
+<pre><code>cd mini-transformer
+git pull                  # 拿到今天的文件
+source .venv/bin/activate</code></pre>
+
+<table>
+  <tr><th>文件</th><th>用途</th></tr>
+  <tr><td><code>day6_skeleton.py</code></td><td>今天要填的 4 个 TODO</td></tr>
+  <tr><td><code>test_day6.py</code></td><td>验收测试</td></tr>
+  <tr><td><code>train_day6.py</code></td><td>训练和实验，现成的，不用写</td></tr>
+  <tr><td><code>solutions/day6_solution.py</code></td><td>参考答案，写完或卡住再看</td></tr>
+  <tr><td><code>day6_codelab.ipynb</code></td><td>同样的内容做成 codelab，二选一</td></tr>
+  <tr><td><code>day6_guide.html</code></td><td>课后看：参考答案逐行精讲</td></tr>
+</table>
+
+<p>Day 1–5 的部件（分词器、Embedding、softmax、线性层、RMSNorm、SwiGLU、<code>attention</code>、拆头合头、<code>repeat_kv</code>、RoPE、Day 5 的多头注意力）直接从参考答案导入。今天的多头注意力只多一行：把 cos、sin 表搬到 x 所在的设备上，模型才能放到 GPU 或 Apple 芯片（MPS）上训练。</p>
+
+<hr>
+
+<h2 id="board">一、白板 <span class="time">16 分钟</span></h2>
+
+<h3 id="ce">1.1 交叉熵：从 logits 到一个数 <span class="time">4 分钟</span></h3>
+
+<p>模型在每个位置输出 65 个数（logits），一个字一个。loss 要把"猜得好不好"变成一个数，越小越好。</p>
+
+<p><strong>一个位置。</strong>为了好算，只看 3 个字：[空格, o, y]。模型看到 "to"，给出 logits = [2, 1, 0]：</p>
+
+<table>
+  <tr><th></th><th>空格</th><th>o</th><th>y</th></tr>
+  <tr><td>logits z</td><td class="num">2</td><td class="num">1</td><td class="num">0</td></tr>
+  <tr><td>e^z</td><td class="num">7.389</td><td class="num">2.718</td><td class="num">1</td></tr>
+  <tr><td>softmax p = e^z / 11.107</td><td class="num"><strong>0.665</strong></td><td class="num">0.245</td><td class="num">0.090</td></tr>
+</table>
+
+<ul>
+  <li><strong>正确答案是空格：</strong>loss = −ln 0.665 = <strong>0.408</strong>。猜对了，loss 小。</li>
+  <li><strong>正确答案是 y：</strong>loss = −ln 0.090 = <strong>2.408</strong>。模型觉得 y 最不可能，loss 大。</li>
+  <li><strong>完全猜中</strong>（p = 1）：loss = −ln 1 = 0。<strong>65 个字一样可能</strong>（p = 1/65）：loss = ln 65 = 4.174，就是 Day 1 刚初始化时的 loss。</li>
+  <li><strong>反过来读：</strong>loss = 1.5，平均给正确答案的概率是 e^(−1.5) = 0.22；1.82（Day 5）是 0.16。</li>
+</ul>
+
+<p><strong>化简一下，就不用真的算 softmax。</strong>p = e^(z_答案) / Σ e^z，所以</p>
+
+<div class="eq"><span class="math">−ln p = ln Σ<sub>j</sub> e<sup>z<sub>j</sub></sup> − z<sub>答案</sub></span></div>
+-\ln p = \ln \textstyle\sum_j e^{z_j} - z_{\text{答案}}$$
+
+<p>前一项叫 <strong>logsumexp</strong>（简写 lse）。上面的例子：lse = ln 11.107 = 2.408。答案是空格：2.408 − 2 = 0.408；答案是 y：2.408 − 0 = 2.408。和上面一样。</p>
+
+<p><strong>为什么要先减最大值。</strong>float32 最大约 3.4 × 10³⁸，e^89 就超了。logits = [1000, 0, 0] 时，e^1000 直接变成 inf。把每个数先减掉最大值 m，再加回来：</p>
+
+<div class="eq"><span class="math">lse = m + ln Σ<sub>j</sub> e<sup>z<sub>j</sub> − m</sup></span></div>
+\text{lse} = m + \ln \textstyle\sum_j e^{z_j - m}$$
+
+<p>[1000, 0, 0] 减掉 1000 是 [0, −1000, −1000]，e 的这些次方是 [1, 0, 0]，加起来是 1，lse = 1000 + ln 1 = 1000。和 Day 1 的 <code>stable_softmax</code> 是同一个办法。</p>
+
+<p><strong>写成矩阵：一个 batch 一起算。</strong>训练时 logits 是 [B, T, 65]，先摊平成 N = B × T 行，每一行是一个位置。还是 3 个字，看 "to y" 这 3 个位置，3 行：</p>
+
+<div class="mxrow"><div class="mxt">第 1 步：logits 和正确答案（标蓝的是答案那一格）</div><div class="mxi"><div class="mxw"><table class="mx mxs l"><tr><td>看到 "t"</td></tr><tr><td>看到 "to"</td></tr><tr><td>看到 "to "</td></tr></table><span class="mxb"><table class="mx"><tr><td>0</td><td class="h">2</td><td>1</td></tr><tr><td class="h">2</td><td>1</td><td>0</td></tr><tr><td>1</td><td>0</td><td class="h">0</td></tr></table></span><table class="mx mxs r"><tr><td>答案 o（第 1 列）</td></tr><tr><td>答案 空格（第 0 列）</td></tr><tr><td>答案 y（第 2 列）</td></tr></table></div><div class="mxl">logits Z：3 × 3，三列依次是 空格、o、y</div></div></div>
+
+<div class="mxrow"><div class="mxt">第 2 步：每行减掉最大值，再取 e 的次方、加起来</div><div class="mxi"><div class="mxw"><span class="mxb"><table class="mx"><tr><td>2</td></tr><tr><td>2</td></tr><tr><td>1</td></tr></table></span></div><div class="mxl">m：每行最大</div></div><div class="mxi"><div class="mxw"><span class="mxb"><table class="mx"><tr><td>−2</td><td>0</td><td>−1</td></tr><tr><td>0</td><td>−1</td><td>−2</td></tr><tr><td>0</td><td>−1</td><td>−1</td></tr></table></span></div><div class="mxl">Z − m：每行减掉自己的 m</div></div><div class="mxop">e 的次方 →</div><div class="mxi"><div class="mxw"><span class="mxb"><table class="mx"><tr><td>0.135</td><td>1.000</td><td>0.368</td></tr><tr><td>1.000</td><td>0.368</td><td>0.135</td></tr><tr><td>1.000</td><td>0.368</td><td>0.368</td></tr></table></span></div><div class="mxl">e^(Z − m)</div></div><div class="mxop">每行加起来 →</div><div class="mxi"><div class="mxw"><span class="mxb"><table class="mx"><tr><td>1.503</td></tr><tr><td>1.503</td></tr><tr><td>1.736</td></tr></table></span></div></div></div>
+
+<div class="mxrow"><div class="mxt">第 3 步：lse − picked，再求平均</div><div class="mxi"><div class="mxw"><span class="mxb"><table class="mx"><tr><td>2.408</td></tr><tr><td>2.408</td></tr><tr><td>1.551</td></tr></table></span></div><div class="mxl">lse = m + ln(每行加起来)</div></div><div class="mxop">−</div><div class="mxi"><div class="mxw"><span class="mxb"><table class="mx"><tr><td>2</td></tr><tr><td>2</td></tr><tr><td>0</td></tr></table></span></div><div class="mxl">picked：答案那一格</div></div><div class="mxop">=</div><div class="mxi"><div class="mxw"><span class="mxb"><table class="mx"><tr><td>0.408</td></tr><tr><td>0.408</td></tr><tr><td>1.551</td></tr></table></span></div><div class="mxl">每个位置的 loss</div></div><div class="mxop">求平均 →</div><div class="mxi"><div class="mxw"><span class="mxb"><table class="mx"><tr><td>0.789</td></tr></table></span></div><div class="mxl">loss</div></div></div>
+
+<ul>
+  <li><strong>最后求平均：</strong>(0.408 + 0.408 + 1.551) / 3 = <strong>0.789</strong>。这就是这个 batch 的 loss。</li>
+  <li><strong>第 3 行 loss 大：</strong>看到 "to " 时，模型觉得空格最可能（0.576），正确答案 y 只给了 0.212，−ln 0.212 = 1.551。</li>
+  <li><strong>picked 一行挑一格：</strong>代码里写成 <code>Z[torch.arange(N), targets]</code>，第 i 行挑第 targets[i] 列。</li>
+</ul>
+
+<p><strong>梯度：softmax − one-hot。</strong>对一个位置，loss 对 logits 的梯度是 p 减去"答案那一格是 1、别的是 0"：</p>
+
+<table>
+  <tr><th></th><th>空格</th><th>o</th><th>y</th></tr>
+  <tr><td>p</td><td class="num">0.665</td><td class="num">0.245</td><td class="num">0.090</td></tr>
+  <tr><td>减去 one-hot（答案是空格）</td><td class="num">−1</td><td class="num">0</td><td class="num">0</td></tr>
+  <tr><td>梯度</td><td class="num"><strong>−0.335</strong></td><td class="num">0.245</td><td class="num">0.090</td></tr>
+</table>
+
+<ul>
+  <li>梯度下降是减去梯度：答案那一格的 logit 往上推，别的往下压，压多少和它的概率成正比。</li>
+  <li>三个数加起来是 0。p 越接近 one-hot，梯度越小：猜对了就不怎么改了。</li>
+  <li>一个 batch 求平均，每一行的梯度再除以 N。<code>F.cross_entropy</code> 做的就是这些，今天自己写，autograd 会自动算出这个梯度。</li>
+</ul>
+
+<h3 id="norm">1.2 叠多层：归一化放在哪儿 <span class="time">5 分钟</span></h3>
+
+<p>Day 2 讲过：每层的两半（注意力、MLP）都是"残差 + 归一化"。Norm 放在哪儿，有三种放法。F 是注意力或 MLP，两半的写法一样：</p>
+
+<table>
+  <tr><th>放法</th><th>一半怎么算</th><th>谁在用</th></tr>
+  <tr><td>Post-Norm</td><td>x ← Norm(x + F(x))</td><td>2017 年的原版 Transformer、BERT</td></tr>
+  <tr><td>Pre-Norm</td><td>x ← x + F(Norm(x))</td><td>GPT-2、Llama、Qwen；Day 2–5 一直这样写</td></tr>
+  <tr><td>OLMo 2</td><td>x ← x + Norm(F(x))</td><td>OLMo 2</td></tr>
+</table>
+
+<figure class="fig"><svg width="720" viewBox="0 0 720 274" role="img" aria-label="三种归一化放法的数据流"><defs><marker id="an6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs><text class="tcb" x="8" y="39">Pre-Norm</text><text class="tx" x="104" y="39">x</text><path class="res" d="M120,34 L514,34"/><path class="ln" d="M512,34 L520,34" marker-end="url(#an6)"/><path class="ln" d="M150,34 L150,66 L190,66" marker-end="url(#an6)"/><rect class="bxn" x="190" y="52" width="58" height="28" rx="6"/><text class="tc" x="219.0" y="71" text-anchor="middle">Norm</text><path class="ln" d="M248,66 L278,66" marker-end="url(#an6)"/><rect class="bx" x="278" y="52" width="44" height="28" rx="6"/><text class="tc" x="300.0" y="71" text-anchor="middle">F</text><path class="ln" d="M322,66 L400,66 L400,45" marker-end="url(#an6)"/><circle class="add" cx="400" cy="34" r="11"/><text class="tcb" x="400" y="39" text-anchor="middle">+</text><text class="tx" x="540" y="32">x + F(Norm(x))</text><text class="tcm" x="540" y="51">残差流一路直通</text><text class="tcb" x="8" y="131">Post-Norm</text><text class="tx" x="104" y="131">x</text><path class="res" d="M120,126 L514,126"/><path class="ln" d="M512,126 L520,126" marker-end="url(#an6)"/><path class="ln" d="M150,126 L150,158 L190,158" marker-end="url(#an6)"/><rect class="bx" x="190" y="144" width="44" height="28" rx="6"/><text class="tc" x="212.0" y="163" text-anchor="middle">F</text><path class="ln" d="M234,158 L300,158 L300,137" marker-end="url(#an6)"/><circle class="add" cx="300" cy="126" r="11"/><text class="tcb" x="300" y="131" text-anchor="middle">+</text><rect class="bxw" x="370" y="112" width="70" height="28" rx="6"/><text class="tc" x="405.0" y="131" text-anchor="middle">Norm</text><text class="tx" x="540" y="124">Norm(x + F(x))</text><text class="tcm" x="540" y="143">残差流每一半都要过 Norm</text><text class="tcb" x="8" y="223">OLMo 2</text><text class="tx" x="104" y="223">x</text><path class="res" d="M120,218 L514,218"/><path class="ln" d="M512,218 L520,218" marker-end="url(#an6)"/><path class="ln" d="M150,218 L150,250 L190,250" marker-end="url(#an6)"/><rect class="bx" x="190" y="236" width="44" height="28" rx="6"/><text class="tc" x="212.0" y="255" text-anchor="middle">F</text><path class="ln" d="M234,250 L264,250" marker-end="url(#an6)"/><rect class="bxn" x="264" y="236" width="58" height="28" rx="6"/><text class="tc" x="293.0" y="255" text-anchor="middle">Norm</text><path class="ln" d="M322,250 L400,250 L400,229" marker-end="url(#an6)"/><circle class="add" cx="400" cy="218" r="11"/><text class="tcb" x="400" y="223" text-anchor="middle">+</text><text class="tx" x="540" y="216">x + Norm(F(x))</text><text class="tcm" x="540" y="235">残差流一路直通</text></svg></figure>
+<div class="cap" style="text-align:center">F 是注意力或 MLP。灰色粗线是残差流：Pre-Norm 和 OLMo 2 里它一路直通；Post-Norm 每一半都要过一次 Norm。</div>
+
+<p><strong>残差流是一条直通的路。</strong>Pre-Norm 和 OLMo 2 里，x 原封不动地往上传，每一半只是往上"加"一点东西。第 8 层出口 = Embedding + 16 个半层各加的东西。反向传播时，梯度也沿这条路原封不动地传回第 1 层。Post-Norm 把这条路打断了：每一半都要把整个 x 过一次 Norm。</p>
+
+<p><strong>用数算一下 Post-Norm 打断了什么。</strong>设 x 的 RMS 是 1，F(x) 的 RMS 是 r，两者方向不相关，那 x + F(x) 的 RMS 是 √(1 + r²)。Norm 把它除回 1，x 在输出里只剩下 1/√(1 + r²)：</p>
+
+<table>
+  <tr><th>F(x) 的大小 r</th><th>过一次 Norm，x 剩下</th><th>8 层 = 16 次 Norm 以后剩下</th></tr>
+  <tr><td class="num">0.5</td><td class="num">0.89</td><td>0.89¹⁶ = 0.17</td></tr>
+  <tr><td class="num">1</td><td class="num">0.71</td><td>0.71¹⁶ = 0.004</td></tr>
+  <tr><td class="num">3</td><td class="num">0.32</td><td>0.32¹⁶ = 0.00000001</td></tr>
+</table>
+
+<ul>
+  <li>第 1 层送上来的东西，到第 8 层就几乎看不见了；反过来，loss 的梯度传回第 1 层，也要乘上同样这些小数。</li>
+  <li>学习率一大，权重很快变大，r 也跟着变大。下面几层的信号传不上来、梯度传不回去，模型只能学到"哪个字常见"。</li>
+  <li>这是简化的估算，可实验 2 里看到的正是这个样子：学习率 1e-2 时，Post-Norm 卡在 3.34，和只按字频猜一样。学习率 3e-3 时它训得好好的。</li>
+</ul>
+
+<p><strong>Pre-Norm 的毛病：残差流越叠越大。</strong>F 的输入归一化了，可输出直接加到 x 上，没人管 x 有多大。实验 2（学习率 1e-2）里，残差流的 RMS 第 1 层出口就是 44.33，第 8 层是 86.80。</p>
+
+<ul>
+  <li>每一半加进去的东西差不多大，可残差流越来越大，后面的层加的东西占比越来越小。</li>
+  <li>出口前要补一个 <code>norm_f</code>，把残差流归一化以后再进 LM Head（Day 2）。</li>
+</ul>
+
+<p><strong>OLMo 2：两头都顾上。</strong>直通的路还在：x 原封不动地加上去。每一半加进去的是 Norm(F(x))，大小被 Norm 固定住（RMS 等于 Norm 权重的大小，开始是 1）。</p>
+
+<ul>
+  <li>加 k 个 RMS 为 1、方向不相关的东西，RMS 大约是 √k：16 个半层是 √16 = 4。</li>
+  <li>实验 2 里，第 1 层出口 1.86，第 8 层 5.33，慢慢长。</li>
+  <li>OLMo 2 的论文说，这样放（再加上 Day 4 的 QK-Norm）训练更稳定。Gemma 2、Gemma 3 则是前后各放一个 Norm。</li>
+</ul>
+
+<p><strong>Post-Norm 的出口：</strong>每一半最后一步就是 Norm，出口的 RMS 已经是 1，所以不用再补 <code>norm_f</code>。今天的 <code>MinimalLM</code> 在 <code>norm_pos="post"</code> 时把 <code>norm_f</code> 换成了什么都不做的 <code>nn.Identity()</code>。</p>
+
+<h3 id="lr">1.3 学习率：先预热，再慢慢降 <span class="time">3 分钟</span></h3>
+
+<p>Day 1–5 的学习率从头到尾都是 3e-3。今天分三段：</p>
+
+<div class="eq" style="flex-direction:column;align-items:flex-start;gap:6px;font-size:17px;max-width:640px;margin:14px auto">
+  <span class="math" style="white-space:normal">s &lt; warmup：　lr = max_lr × (s + 1) / warmup</span>
+  <span class="math" style="white-space:normal">warmup ≤ s &lt; total：　lr = min_lr + ½ (max_lr − min_lr)(1 + cos(π · progress))，progress = (s − warmup) / (total − warmup)</span>
+  <span class="math" style="white-space:normal">s ≥ total：　lr = min_lr</span>
+</div>
+\text{lr}(s) = \begin{cases} \text{max\_lr} \cdot \dfrac{s + 1}{\text{warmup}} &amp; s &lt; \text{warmup} \\[2mm] \text{min\_lr} + \dfrac{\text{max\_lr} - \text{min\_lr}}{2}\left(1 + \cos\left(\pi \cdot \dfrac{s - \text{warmup}}{\text{total} - \text{warmup}}\right)\right) &amp; \text{warmup} \le s &lt; \text{total} \\[2mm] \text{min\_lr} &amp; s \ge \text{total} \end{cases}$$
+
+<p>例子：max_lr = 1e-3，warmup = 100，total = 1000，min_lr = 1e-4：</p>
+
+<table>
+  <tr><th>第几步 s</th><th class="num">0</th><th class="num">49</th><th class="num">99</th><th class="num">100</th><th class="num">325</th><th class="num">550</th><th class="num">775</th><th class="num">999</th><th class="num">1000</th></tr>
+  <tr><td>学习率</td><td class="num">1e-5</td><td class="num">5e-4</td><td class="num"><strong>1e-3</strong></td><td class="num">1e-3</td><td class="num">8.68e-4</td><td class="num"><strong>5.5e-4</strong></td><td class="num">2.32e-4</td><td class="num">1.0e-4</td><td class="num">1e-4</td></tr>
+</table>
+<figure class="fig"><svg width="600" viewBox="0 0 600 250" role="img" aria-label="学习率曲线：预热 100 步，再余弦衰减到 1e-4"><line class="grid" x1="70" y1="206.0" x2="580" y2="206.0"/><text class="tm" x="64" y="210.0" text-anchor="end">0</text><line class="grid" x1="70" y1="162.8" x2="580" y2="162.8"/><text class="tm" x="64" y="166.8" text-anchor="end">2.5e-4</text><line class="grid" x1="70" y1="119.6" x2="580" y2="119.6"/><text class="tm" x="64" y="123.6" text-anchor="end">5e-4</text><line class="grid" x1="70" y1="76.5" x2="580" y2="76.5"/><text class="tm" x="64" y="80.5" text-anchor="end">7.5e-4</text><line class="grid" x1="70" y1="33.3" x2="580" y2="33.3"/><text class="tm" x="64" y="37.3" text-anchor="end">1e-3</text><line class="axis" x1="70" y1="206.0" x2="580" y2="206.0"/><text class="tm" x="70.0" y="222" text-anchor="middle">0</text><text class="tm" x="121.0" y="222" text-anchor="middle">100</text><text class="tm" x="197.5" y="222" text-anchor="middle">250</text><text class="tm" x="325.0" y="222" text-anchor="middle">500</text><text class="tm" x="452.5" y="222" text-anchor="middle">750</text><text class="tm" x="580.0" y="222" text-anchor="middle">1000</text><text class="tcm" x="325.0" y="244" text-anchor="middle">第几步 s</text><line class="ref" x1="121.0" y1="16" x2="121.0" y2="206.0"/><text class="tcm" x="127.0" y="28">warmup = 100：预热结束</text><line class="ref" x1="70" y1="188.7" x2="580" y2="188.7"/><text class="tcm" x="141.4" y="182.7">min_lr = 1e-4</text><path class="l1" d="M70.0,204.3 L72.5,195.6 L75.1,187.0 L77.7,178.4 L80.2,169.7 L82.8,161.1 L85.3,152.5 L87.8,143.8 L90.4,135.2 L93.0,126.5 L95.5,117.9 L98.0,109.3 L100.6,100.6 L103.2,92.0 L105.7,83.4 L108.2,74.7 L110.8,66.1 L113.3,57.5 L115.9,48.8 L118.5,40.2 L121.0,33.3 L123.5,33.3 L126.1,33.3 L128.7,33.4 L131.2,33.5 L133.8,33.6 L136.3,33.7 L138.9,33.9 L141.4,34.0 L143.9,34.2 L146.5,34.5 L149.1,34.7 L151.6,35.0 L154.2,35.3 L156.7,35.6 L159.2,35.9 L161.8,36.3 L164.3,36.7 L166.9,37.1 L169.4,37.5 L172.0,38.0 L174.6,38.4 L177.1,38.9 L179.6,39.5 L182.2,40.0 L184.8,40.6 L187.3,41.1 L189.8,41.7 L192.4,42.4 L194.9,43.0 L197.5,43.7 L200.1,44.4 L202.6,45.1 L205.2,45.8 L207.7,46.6 L210.2,47.3 L212.8,48.1 L215.3,48.9 L217.9,49.8 L220.4,50.6 L223.0,51.5 L225.5,52.3 L228.1,53.2 L230.7,54.2 L233.2,55.1 L235.8,56.0 L238.3,57.0 L240.9,58.0 L243.4,59.0 L245.9,60.0 L248.5,61.0 L251.0,62.1 L253.6,63.1 L256.1,64.2 L258.7,65.3 L261.2,66.4 L263.8,67.5 L266.4,68.7 L268.9,69.8 L271.5,71.0 L274.0,72.1 L276.6,73.3 L279.1,74.5 L281.6,75.7 L284.2,76.9 L286.8,78.2 L289.3,79.4 L291.9,80.6 L294.4,81.9 L297.0,83.1 L299.5,84.4 L302.1,85.7 L304.6,87.0 L307.1,88.3 L309.7,89.6 L312.2,90.9 L314.8,92.2 L317.4,93.5 L319.9,94.8 L322.4,96.2 L325.0,97.5 L327.6,98.8 L330.1,100.2 L332.7,101.5 L335.2,102.9 L337.8,104.2 L340.3,105.6 L342.9,106.9 L345.4,108.3 L348.0,109.6 L350.5,111.0 L353.1,112.4 L355.6,113.7 L358.1,115.1 L360.7,116.4 L363.2,117.8 L365.8,119.1 L368.3,120.5 L370.9,121.8 L373.4,123.2 L376.0,124.5 L378.6,125.8 L381.1,127.2 L383.6,128.5 L386.2,129.8 L388.8,131.1 L391.3,132.4 L393.9,133.7 L396.4,135.0 L398.9,136.3 L401.5,137.6 L404.1,138.9 L406.6,140.1 L409.2,141.4 L411.7,142.6 L414.2,143.8 L416.8,145.1 L419.4,146.3 L421.9,147.5 L424.4,148.7 L427.0,149.9 L429.5,151.0 L432.1,152.2 L434.6,153.3 L437.2,154.5 L439.8,155.6 L442.3,156.7 L444.8,157.8 L447.4,158.9 L449.9,159.9 L452.5,161.0 L455.1,162.0 L457.6,163.0 L460.2,164.0 L462.7,165.0 L465.2,166.0 L467.8,166.9 L470.4,167.8 L472.9,168.8 L475.5,169.7 L478.0,170.5 L480.6,171.4 L483.1,172.2 L485.6,173.1 L488.2,173.9 L490.8,174.7 L493.3,175.4 L495.8,176.2 L498.4,176.9 L500.9,177.6 L503.5,178.3 L506.1,179.0 L508.6,179.6 L511.1,180.3 L513.7,180.9 L516.2,181.4 L518.8,182.0 L521.4,182.5 L523.9,183.1 L526.5,183.6 L529.0,184.0 L531.5,184.5 L534.1,184.9 L536.7,185.3 L539.2,185.7 L541.8,186.1 L544.3,186.4 L546.9,186.7 L549.4,187.0 L552.0,187.3 L554.5,187.5 L557.0,187.8 L559.6,188.0 L562.1,188.1 L564.7,188.3 L567.2,188.4 L569.8,188.5 L572.3,188.6 L574.9,188.7 L577.5,188.7 L580.0,188.7"/><circle class="d1" cx="70.0" cy="204.3" r="4.5"><title>第 0 步：1e-05</title></circle><circle class="d1" cx="95.0" cy="119.6" r="4.5"><title>第 49 步：0.0005</title></circle><circle class="d1" cx="120.5" cy="33.3" r="4.5"><title>第 99 步：0.001</title></circle><circle class="d1" cx="235.8" cy="56.0" r="4.5"><title>第 325 步：0.000868</title></circle><circle class="d1" cx="350.5" cy="111.0" r="4.5"><title>第 550 步：0.00055</title></circle><circle class="d1" cx="465.2" cy="166.0" r="4.5"><title>第 775 步：0.000232</title></circle><circle class="d1" cx="579.5" cy="188.7" r="4.5"><title>第 999 步：0.0001</title></circle></svg></figure>
+<div class="cap" style="text-align:center">上表的学习率曲线：前 100 步线性升，之后沿半个余弦波降到 1e-4。</div>
+
+<ul>
+  <li><strong>预热：</strong>前 100 步从 1e-5 线性升到 1e-3。第 s 步是 max_lr × (s + 1)/100，加 1 是为了第 0 步不是 0。</li>
+  <li><strong>余弦衰减：</strong>余弦里的 progress = (s − 100)/900 从 0 走到 1，cos(π × progress) 从 1 走到 −1，学习率从 1e-3 沿半个余弦波降到 1e-4。走到一半（第 550 步）正好是中间值 5.5e-4。</li>
+  <li><strong>为什么要预热：</strong>刚开始权重是随机的，梯度又大又乱（实验 1 第 0 步的梯度长度是 4.83，后来不到 0.5）。AdamW 估计"每个参数的梯度一般多大"，开头只有几步可以参考，估不准。先迈小步，等它估准了再加速。</li>
+  <li><strong>为什么要衰减：</strong>快到谷底时，大步子会在谷底两边来回跳。步子越来越小，才能落进去。我们另外试过（8 层、1500 步）：学习率固定 3e-3，三种放法是 1.69–1.74；换成预热 + 余弦衰减，都好了 0.06–0.09（1.62–1.66）。</li>
+  <li><strong>正式训练用的：</strong>max_lr = 3e-3（和前几天一样），warmup = 100，total = 2000，min_lr = 3e-4。</li>
+</ul>
+
+<h3 id="clip">1.4 梯度裁剪 <span class="time">2 分钟</span></h3>
+
+<p>把所有参数的梯度排成一个长向量，算它的长度。超过 max_norm（今天用 1.0），就整体缩小到 max_norm：</p>
+
+<table>
+  <tr><th></th><th>参数 a 的梯度</th><th>参数 b 的梯度</th><th>总长度</th></tr>
+  <tr><td>裁剪前</td><td>[3, 4]</td><td>[12]</td><td>√(9 + 16 + 144) = <strong>13</strong></td></tr>
+  <tr><td>都乘 1/13</td><td>[0.231, 0.308]</td><td>[0.923]</td><td class="num">1</td></tr>
+</table>
+
+<ul>
+  <li><strong>方向不变</strong>，只是步子短了。长度没超过 max_norm 的，不动（不会放大）。</li>
+  <li><strong>为什么要裁：</strong>偶尔碰上一个 batch，梯度特别大，一步迈出去，前面学的就毁了。裁剪只管这种时候：正式训练 2000 步里，只有 36 步超过 1，36 步在前 250 步。</li>
+  <li><strong>系数：</strong>coef = max_norm / (总长度 + 1e-6)，最大取 1。加 1e-6 是怕总长度是 0。</li>
+</ul>
+
+<h3 id="overfit">1.5 先背下一个 batch，再正式训练 <span class="time">2 分钟</span></h3>
+
+<p><strong>先背下一个 batch。</strong>正式训练前，拿同一个 batch（4 段 × 64 个字 = 256 个答案）反复训练。100 万个参数背 256 个答案很容易，loss 应该一路降到接近 0。</p>
+
+<ul>
+  <li>降不下去，一定是哪里写错了：学习率没设上、梯度没清空、loss 的正负号反了……这一步只要几秒，正式训练要几分钟。</li>
+  <li>背下来不等于学会：拿没见过的文本去测，loss 比瞎猜还差。</li>
+</ul>
+
+<p><strong>正式训练的模型。</strong>6 层，d_model = 128，8 个 Q 头（head_dim = 16）、2 个 KV 头，SwiGLU 的中间层 352 维，Pre-Norm：</p>
+
+<table>
+  <tr><th>部件</th><th>参数</th></tr>
+  <tr><td>Embedding（和 LM Head 共享）：65 × 128</td><td class="num">8,320</td></tr>
+  <tr><td>每层注意力：W<sub>q</sub> 128 × 128、W<sub>k</sub> 和 W<sub>v</sub> 各 128 × 32、W<sub>o</sub> 128 × 128，QK-Norm 128 + 32</td><td class="num">41,120</td></tr>
+  <tr><td>每层 SwiGLU：3 个 128 × 352</td><td class="num">135,168</td></tr>
+  <tr><td>每层两个 RMSNorm</td><td class="num">256</td></tr>
+  <tr><td>6 层合计</td><td class="num">1,059,264</td></tr>
+  <tr><td>norm_f</td><td class="num">128</td></tr>
+  <tr class="hl"><td><strong>一共</strong></td><td class="num"><strong>1,067,712</strong></td></tr>
+</table>
+
+<ul>
+  <li>每步 32 段 × 128 个字 = 4,096 个字，2000 步一共 820 万个字。训练集只有 100 万个字，每个字平均看 8 遍。看太多遍，模型就开始背书：训练集的 loss 一直降，验证集的不降了。</li>
+  <li>MPS（Apple 芯片）上约 100 秒。存到 <code>checkpoints/day6.pt</code>，Day 7 接着用。</li>
+</ul>
+
+<h3 id="quiz">1.6 快问快答 <span class="time">1 分钟，挑 2–3 道问</span></h3>
+
+<ol class="quiz">
+  <li>logits = [2, 1, 0]，正确答案是第 1 个，loss 是多少？</li>
+  <li>loss 对 logits 的梯度，3 个数加起来是多少？为什么？</li>
+  <li>65 个字一样可能时，loss 是多少？loss = 1.5 时，平均给正确答案多大的概率？</li>
+  <li>Post-Norm 每层出口的残差流 RMS 大约是多少？为什么出口前不用 norm_f？</li>
+  <li>OLMo 2 的放法：加了 16 个 RMS 为 1、方向不相关的东西，残差流大约多大？</li>
+  <li>max_lr = 1e-3，warmup = 100，第 9 步的学习率是多少？</li>
+  <li>梯度是 [6, 8]，裁到 5，变成什么？裁到 20 呢？</li>
+</ol>
+
+<details>
+  <summary>答案</summary>
+  <ol>
+    <li>lse − z₁ = 2.408 − 1 = 1.408。</li>
+    <li>0。softmax 加起来是 1，one-hot 加起来也是 1。</li>
+    <li>ln 65 = 4.174；e^(−1.5) = 0.22。</li>
+    <li>1（乘上最后那个 Norm 的权重）。每一半的最后一步就是 Norm，出口已经归一化过了。</li>
+    <li>√16 = 4。</li>
+    <li>1e-3 × 10/100 = 1e-4。</li>
+    <li>长度 10，乘 0.5 变成 [3, 4]；裁到 20 不变，长度没超过。</li>
+  </ol>
+</details>
+
+<hr>
+
+<h2 id="code">二、写代码 <span class="time">16 分钟</span></h2>
+
+<p>打开 <code>day6_skeleton.py</code>，把 4 个 TODO 填完。</p>
+
+<div class="warn">
+  <div class="h">规则</div>
+  <ul style="margin:0">
+  <li>不能用 <code>F.cross_entropy</code>、<code>nn.CrossEntropyLoss</code>、<code>F.log_softmax</code>、<code>torch.logsumexp</code>、<code>F.nll_loss</code>、<code>torch.nn.utils.clip_grad_norm_</code>、<code>torch.optim.lr_scheduler</code>。</li>
+  <li>前几天的规则照旧：不能用现成的注意力、softmax、线性层。</li>
+  <li>优化器用现成的 <code>torch.optim.AdamW</code>。</li>
+  <li>每写完一个 TODO，删掉那一行 <code>raise NotImplementedError</code>。</li>
+</ul>
+</div>
+
+<p>建议节奏：TODO 1 用 5 分钟，TODO 2 用 4 分钟，TODO 3 用 3 分钟，TODO 4 用 4 分钟。</p>
+
+<div class="todo">
+  <h3>TODO 1：<code>cross_entropy</code> <span class="time">5 分钟</span></h3>
+  
+  <p>就是 1.1 节"写成矩阵"的 3 步：</p>
+  
+  <pre><code>logits = logits.reshape(-1, logits.shape[-1])                       # [N, V]，N = B × T
+  targets = targets.reshape(-1)                                       # [N]
+  m = logits.max(dim=-1, keepdim=True).values                         # [N, 1]：每一行的最大值
+  lse = m.squeeze(-1) + torch.log(torch.exp(logits - m).sum(dim=-1))  # [N]：ln Σ e^z
+  picked = logits[torch.arange(len(targets), device=logits.device), targets]   # [N]：正确答案那一格
+  return (lse - picked).mean()</code></pre>
+  
+  <div class="warn">
+    <ul style="margin:0">
+      <li><strong>坑 1：</strong>不减最大值。平时没事，logits 一大就是 inf。测试会拿 [1000, 0, 0] 去试。</li>
+      <li><strong>坑 2：</strong>求和不求平均（<code>.sum()</code>）。loss 会随 batch 大小变，学习率也就跟着变了。</li>
+      <li><strong>坑 3：</strong><code>lse</code> 留成 [N, 1]，再减 [N] 的 picked，会广播成 N × N。平均下来碰巧还是对的，可中间多了一个 N × N 的矩阵：N = 4,096 时就是 1,677 万个数。</li>
+      <li><strong>坑 4：</strong><code>torch.arange</code> 不写 <code>device=</code>，下标就建在 CPU 上。我们在 MPS 上试过，不报错：PyTorch 会自己把下标搬过去。可每一步都多搬一次，写上 <code>device=logits.device</code> 更好。</li>
+    </ul>
+  </div>
+</div>
+
+<div class="todo">
+  <h3>TODO 2：<code>Block.forward</code> 的三种放法 <span class="time">4 分钟</span></h3>
+  
+  <pre><code>if self.norm_pos == "pre":
+      x = x + self.attn(self.attn_norm(x))
+      return x + self.mlp(self.mlp_norm(x))
+  if self.norm_pos == "post":
+      x = self.attn_norm(x + self.attn(x))
+      return self.mlp_norm(x + self.mlp(x))
+  x = x + self.attn_norm(self.attn(x))      # "olmo2"
+  return x + self.mlp_norm(self.mlp(x))</code></pre>
+  
+  <ul>
+    <li><code>"pre"</code> 就是 Day 2–5 一直写的那两行。测试会拿 Day 5 的 Block 来比。</li>
+    <li>注意力那一半用 <code>attn_norm</code>，MLP 那一半用 <code>mlp_norm</code>。<code>__init__</code> 是现成的，三种放法的参数一样多。</li>
+  </ul>
+  <div class="warn">
+    <ul style="margin:0">
+      <li><strong>坑：</strong>把 Post-Norm 和 OLMo 2 写反。两个都是"Norm 放在 F 后面"，区别是 Norm 包住了 x + F(x)，还是只包住 F(x)。测试会认出写成了哪一种。</li>
+    </ul>
+  </div>
+</div>
+
+<div class="todo">
+  <h3>TODO 3：<code>lr_at</code> <span class="time">3 分钟</span></h3>
+  
+  <pre><code>if step &lt; warmup:
+      return max_lr * (step + 1) / warmup
+  if step &gt;= total:
+      return min_lr
+  progress = (step - warmup) / (total - warmup)
+  return min_lr + 0.5 * (max_lr - min_lr) * (1 + math.cos(math.pi * progress))</code></pre>
+  
+  <ul>
+    <li>写完拿 1.3 节的表对一下：第 49 步 5e-4，第 550 步 5.5e-4。</li>
+  </ul>
+  <div class="warn">
+    <ul style="margin:0">
+      <li><strong>坑：</strong>写成 <code>step / warmup</code>，第 0 步的学习率就是 0，这一步白走了。</li>
+    </ul>
+  </div>
+</div>
+
+<div class="todo">
+  <h3>TODO 4：<code>clip_grad_norm</code>、<code>train_step</code> <span class="time">4 分钟</span></h3>
+  
+  <pre><code>def clip_grad_norm(params, max_norm):
+      grads = [p.grad for p in params if p.grad is not None]
+      total = torch.sqrt(sum((g * g).sum() for g in grads))
+      coef = torch.clamp(max_norm / (total + 1e-6), max=1.0)
+      for g in grads:
+          g.mul_(coef)
+      return total
+  
+  
+  def train_step(model, opt, x, y, lr, max_norm=1.0):
+      for group in opt.param_groups:
+          group["lr"] = lr
+      loss = cross_entropy(model(x), y)
+      opt.zero_grad(set_to_none=True)
+      loss.backward()
+      gnorm = clip_grad_norm(model.parameters(), max_norm)
+      opt.step()
+      return loss.item(), gnorm.item()</code></pre>
+  
+  <ul>
+    <li><strong>顺序：</strong>设学习率 → 前向 → 清空旧梯度 → 反向 → 裁剪 → 更新。裁剪要在 <code>backward</code> 之后（这时才有梯度）、<code>step</code> 之前（<code>step</code> 用的就是裁剪后的梯度）。</li>
+    <li><code>torch.clamp(..., max=1.0)</code>：系数最大取 1，长度没超过 max_norm 的梯度不放大。也可以写成 <code>if total &gt; max_norm:</code>，结果一样。可在 GPU 上，<code>if</code> 要先把 total 从 GPU 取回来才能比较，每一步都要等一次。</li>
+  </ul>
+  <div class="warn">
+    <ul style="margin:0">
+      <li><strong>坑 1：</strong>写成 <code>g = g * coef</code>。这只是让变量 g 指向一个新张量，<code>p.grad</code> 没变。要原地乘：<code>g.mul_(coef)</code>。</li>
+      <li><strong>坑 2：</strong>忘了 <code>zero_grad</code>，梯度会一步一步累加。测试会认出来：同样的 batch 连跑两步，第二步的梯度长度翻了一倍。</li>
+      <li><strong>坑 3：</strong><code>zero_grad</code> 放在 <code>backward</code> 之后，刚算好的梯度就被清掉了，模型一点也不动。</li>
+    </ul>
+  </div>
+</div>
+
+<p><code>MultiHeadAttention</code>、<code>MinimalLM</code> 是现成的。<code>MinimalLM</code> 多了一个参数 <code>norm_pos</code>，传给每一层的 Block。</p>
+
+<hr>
+
+<h2 id="test">三、验收 <span class="time">3 分钟</span></h2>
+
+<pre><code>pytest -v test_day6.py</code></pre>
+
+<table>
+  <tr><th>测试</th><th>检查什么</th></tr>
+  <tr><td><code>test_cross_entropy_matches_pytorch</code></td><td>TODO 1：白板 1.1 节的手算（0.408、2.408）；[B, T, V] 的 logits，前向和梯度都和 <code>F.cross_entropy</code> 一致；能认出"求了和"和"正负号反了"</td></tr>
+  <tr><td><code>test_cross_entropy_is_stable</code></td><td>TODO 1：logits 有 1000 时不溢出；每一行减自己的最大值；65 个字一样可能时是 ln 65；完全确定时接近 0</td></tr>
+  <tr><td><code>test_block_pre_matches_day5</code></td><td>TODO 2：<code>"pre"</code> 和 Day 5 的 Block 一模一样（两个 Norm 的权重换成不一样的，用错了 Norm 也认得出）</td></tr>
+  <tr><td><code>test_block_post_and_olmo2</code></td><td>TODO 2：<code>"post"</code>、<code>"olmo2"</code> 和参考写法一致，写反了会说写成了哪一种；Post-Norm 每层出口的 RMS 是 1</td></tr>
+  <tr><td><code>test_model_stacks_layers</code></td><td>叠 4 层：<code>"pre"</code> 和 Day 5 的模型一样；Post-Norm 少一个 <code>norm_f</code>；三种放法都能生成</td></tr>
+  <tr><td><code>test_lr_at</code></td><td>TODO 3：1.3 节的表；前 100 步一路升，之后一路降</td></tr>
+  <tr><td><code>test_clip_grad_norm</code></td><td>TODO 4：1.4 节的手算（13 → 1）；和 <code>torch.nn.utils.clip_grad_norm_</code> 一致；不够长的不放大</td></tr>
+  <tr><td><code>test_train_step</code></td><td>TODO 4：设了学习率、清空了旧梯度；裁剪在 <code>opt.step()</code> 之前；返回两个普通的数；一个 batch 训练 150 步，loss 降到 0.05 以下</td></tr>
+  <tr><td><code>test_no_forbidden_apis</code></td><td>规则：交叉熵、梯度裁剪、学习率表都是自己写的</td></tr>
+  <tr><td><code>test_runs_on_accelerator</code></td><td>有 GPU 或 MPS 时：模型放上去训练一步，loss 和 CPU 上一样。没有就跳过</td></tr>
+</table>
+
+<p>10 个全部通过（没有 GPU 时 9 个通过、1 个跳过）后继续。</p>
+
+<hr>
+
+<h2 id="train">四、训练与实验 <span class="time">10 分钟</span></h2>
+
+<div class="note">
+  <div class="h">停一下，先猜</div>
+  跑之前先猜三件事，写下来再对答案。
+  <ol style="margin:6px 0 0">
+    <li>同一个 batch 反复训练，多少步能背下来？背下来以后，拿没见过的文本去测，loss 会怎样？</li>
+    <li>学习率从 3e-3 调到 1e-2，三种放法里哪个会出问题？</li>
+    <li>正式训练（6 层、100 万个参数），验证集 loss 能降到多少？Day 5 是 1.82。</li>
+  </ol>
+</div>
+
+<pre><code>python train_day6.py</code></pre>
+
+<p>有 GPU 或 Apple 芯片（MPS）时约 4 分钟，脚本会自动用上；只有 CPU 时约 13 分钟。可以边跑边讲。下面是参考答案在一台 Mac（Apple 芯片，MPS）上的实际输出。在 GPU、MPS 上每次跑的结果都会有一点点不同，第三位小数对不上，不说明代码写错了。</p>
+
+<h3>0. 手算的例子</h3>
+
+<pre class="out"><code>0. 手算的例子
+   交叉熵：logits = [2, 1, 0]，softmax = [0.665, 0.245, 0.090]
+     正确答案是第 0 个：−ln 0.665 = 0.408
+     正确答案是第 2 个：−ln 0.090 = 2.408
+     对 logits 的梯度 = softmax − [1, 0, 0] = [-0.335, 0.245, 0.090]：正确答案那格往上推，别的往下压
+     logits = [1000, 0, 0]：直接算 exp(1000) = inf；减掉最大值以后，loss = 0.000
+     65 个字一样可能：loss = 4.174 = ln 65
+   loss 换算成正确答案的概率 e^(−loss)：4.17 -&gt; 0.02，2.5 -&gt; 0.08，1.8 -&gt; 0.17，1.5 -&gt; 0.22
+
+   学习率表：max_lr = 1e-3，warmup = 100，total = 1000，min_lr = 1e-4
+     step            0       49       99      100      325      550      775      999     1000
+     lr       1.00e-05 5.00e-04 1.00e-03 1.00e-03 8.68e-04 5.50e-04 2.32e-04 1.00e-04 1.00e-04
+
+   梯度裁剪：两个参数的梯度 [3, 4] 和 [12]，长度 √(9 + 16 + 144) = 13
+     裁到 1：都乘 1/13 -&gt; [0.231, 0.308] 和 [0.923]，长度 1.000</code></pre>
+
+<ul>
+  <li>就是白板 1.1、1.3、1.4 节的手算，用你写的 <code>cross_entropy</code>、<code>lr_at</code>、<code>clip_grad_norm</code> 跑出来。对不上，就回去看是哪个 TODO 写错了。</li>
+  <li>梯度那一行是 autograd 对你写的 <code>cross_entropy</code> 求出来的，正好是 softmax − one-hot。</li>
+</ul>
+
+<h3>1. 先背下一个 batch</h3>
+
+<pre class="out"><code>1. 先背下一个 batch（设备：mps）：4 段、每段 64 个字，同一个 batch 反复训练，学习率 3e-3
+   step        loss    梯度长度
+   0         4.1665        4.83
+   25        1.9978        1.60
+   50        0.3089        3.76
+   75        0.0971        3.98
+   100       0.0046        0.02
+   125       0.0022        0.01
+   150       0.0016        0.00
+   给它这段的前 8 个字 't, for h'，让它接着写 56 个字：
+     原文：'t, for his purpose in the coronation.\nI have not sounded him, no'
+     接着写：'t, for his purpose in the coronation.\nI have not sounded him, no'
+     一模一样：True
+   可它在验证集上的 loss 是 7.76，比瞎猜（ln 65 = 4.17）还差：只背下了这 4 段</code></pre>
+
+<ul>
+  <li><strong>100 步就背下来了：</strong>loss 从 4.17 降到 0.0046。给它开头 8 个字，它一字不差地接出了后面 56 个字。说明交叉熵、反向传播、优化器这一整套是通的。</li>
+  <li><strong>梯度长度中间又跳上去（第 50、75 步）：</strong>快背完时，剩下几个难记的字，梯度又大起来；裁剪把每一步限制在长度 1 以内。</li>
+  <li><strong>验证集 7.76，比瞎猜（4.17）还差：</strong>它只记住了这 4 段，对别的文本信心满满地猜错。这就是<strong>过拟合</strong>：背下来不等于学会。</li>
+</ul>
+
+<h3>2. 三种归一化放法，叠 8 层</h3>
+
+<pre class="out"><code>2. 叠 8 层（d_model = 64，和 Day 5 一样宽），三种归一化放法。学习率 1e-2（Day 3–5 是 3e-3），不预热
+   最后一列是对照：Post-Norm 用原来的学习率 3e-3
+   验证集 loss（训练了多少步之后）
+   step      Pre-Norm   Post-Norm      OLMo 2  Post，3e-3
+   0            4.191       4.187       4.185       4.187
+   100          2.653       3.349       2.642       2.319
+   200          2.332       3.341       2.277       2.097
+   300          2.200       3.343       2.124       1.983
+   400          2.104       3.341       2.023       1.901
+   500          2.039       3.341       1.948       1.855
+   只按字频猜、完全不看前文，loss 是 3.35
+
+   每一层出口的残差流多大（RMS，平均每个数的大小）：
+                   Pre-Norm   Post-Norm      OLMo 2
+   Embedding           0.18        0.07        0.18
+   第 1 层            44.33        0.97        1.86
+   第 2 层            46.11        1.01        2.26
+   第 3 层            48.65        1.07        2.67
+   第 4 层            59.46        0.95        3.23
+   第 5 层            64.54        0.90        3.74
+   第 6 层            75.50        0.95        4.33
+   第 7 层            77.44        0.99        4.71
+   第 8 层            86.80        0.54        5.33</code></pre>
+<figure class="fig"><svg width="640" viewBox="0 0 640 300" role="img" aria-label="学习率 1e-2 训练 500 步后，三种放法每层出口的残差流 RMS"><line class="grid" x1="56" y1="241.0" x2="490" y2="241.0"/><text class="tm" x="50" y="245.0" text-anchor="end">0.1</text><line class="grid" x1="56" y1="177.7" x2="490" y2="177.7"/><text class="tm" x="50" y="181.7" text-anchor="end">1</text><line class="grid" x1="56" y1="114.4" x2="490" y2="114.4"/><text class="tm" x="50" y="118.4" text-anchor="end">10</text><line class="grid" x1="56" y1="51.1" x2="490" y2="51.1"/><text class="tm" x="50" y="55.1" text-anchor="end">100</text><text class="tm" x="56.0" y="276" text-anchor="middle">Emb</text><text class="tm" x="110.2" y="276" text-anchor="middle">1</text><text class="tm" x="164.5" y="276" text-anchor="middle">2</text><text class="tm" x="218.8" y="276" text-anchor="middle">3</text><text class="tm" x="273.0" y="276" text-anchor="middle">4</text><text class="tm" x="327.2" y="276" text-anchor="middle">5</text><text class="tm" x="381.5" y="276" text-anchor="middle">6</text><text class="tm" x="435.8" y="276" text-anchor="middle">7</text><text class="tm" x="490.0" y="276" text-anchor="middle">8</text><text class="tcm" x="273.0" y="294" text-anchor="middle">第几层的出口（Emb = Embedding 之后）</text><rect class="k1" x="56" y="10" width="14" height="4" rx="2"/><text class="tc" x="76" y="16">Pre-Norm</text><rect class="k2" x="166" y="10" width="14" height="4" rx="2"/><text class="tc" x="186" y="16">Post-Norm</text><rect class="k3" x="276" y="10" width="14" height="4" rx="2"/><text class="tc" x="296" y="16">OLMo 2</text><path class="l1" d="M56.0,224.8 L110.2,73.5 L164.5,72.4 L218.8,70.9 L273.0,65.4 L327.2,63.2 L381.5,58.9 L435.8,58.2 L490.0,55.0"/><circle class="d1" cx="56.0" cy="224.8" r="4.5"><title>Pre-Norm，Embedding：0.18</title></circle><circle class="d1" cx="110.2" cy="73.5" r="4.5"><title>Pre-Norm，第 1 层：44.33</title></circle><circle class="d1" cx="164.5" cy="72.4" r="4.5"><title>Pre-Norm，第 2 层：46.11</title></circle><circle class="d1" cx="218.8" cy="70.9" r="4.5"><title>Pre-Norm，第 3 层：48.65</title></circle><circle class="d1" cx="273.0" cy="65.4" r="4.5"><title>Pre-Norm，第 4 层：59.46</title></circle><circle class="d1" cx="327.2" cy="63.2" r="4.5"><title>Pre-Norm，第 5 层：64.54</title></circle><circle class="d1" cx="381.5" cy="58.9" r="4.5"><title>Pre-Norm，第 6 层：75.50</title></circle><circle class="d1" cx="435.8" cy="58.2" r="4.5"><title>Pre-Norm，第 7 层：77.44</title></circle><circle class="d1" cx="490.0" cy="55.0" r="4.5"><title>Pre-Norm，第 8 层：86.80</title></circle><text class="tc" x="502" y="59.0">Pre-Norm：86.8</text><path class="l2" d="M56.0,250.8 L110.2,178.5 L164.5,177.4 L218.8,175.8 L273.0,179.1 L327.2,180.6 L381.5,179.1 L435.8,178.0 L490.0,194.6"/><circle class="d2" cx="56.0" cy="250.8" r="4.5"><title>Post-Norm，Embedding：0.07</title></circle><circle class="d2" cx="110.2" cy="178.5" r="4.5"><title>Post-Norm，第 1 层：0.97</title></circle><circle class="d2" cx="164.5" cy="177.4" r="4.5"><title>Post-Norm，第 2 层：1.01</title></circle><circle class="d2" cx="218.8" cy="175.8" r="4.5"><title>Post-Norm，第 3 层：1.07</title></circle><circle class="d2" cx="273.0" cy="179.1" r="4.5"><title>Post-Norm，第 4 层：0.95</title></circle><circle class="d2" cx="327.2" cy="180.6" r="4.5"><title>Post-Norm，第 5 层：0.90</title></circle><circle class="d2" cx="381.5" cy="179.1" r="4.5"><title>Post-Norm，第 6 层：0.95</title></circle><circle class="d2" cx="435.8" cy="178.0" r="4.5"><title>Post-Norm，第 7 层：0.99</title></circle><circle class="d2" cx="490.0" cy="194.6" r="4.5"><title>Post-Norm，第 8 层：0.54</title></circle><text class="tc" x="502" y="198.6">Post-Norm：0.54</text><path class="l3" d="M56.0,224.8 L110.2,160.6 L164.5,155.3 L218.8,150.7 L273.0,145.5 L327.2,141.4 L381.5,137.4 L435.8,135.1 L490.0,131.7"/><circle class="d3" cx="56.0" cy="224.8" r="4.5"><title>OLMo 2，Embedding：0.18</title></circle><circle class="d3" cx="110.2" cy="160.6" r="4.5"><title>OLMo 2，第 1 层：1.86</title></circle><circle class="d3" cx="164.5" cy="155.3" r="4.5"><title>OLMo 2，第 2 层：2.26</title></circle><circle class="d3" cx="218.8" cy="150.7" r="4.5"><title>OLMo 2，第 3 层：2.67</title></circle><circle class="d3" cx="273.0" cy="145.5" r="4.5"><title>OLMo 2，第 4 层：3.23</title></circle><circle class="d3" cx="327.2" cy="141.4" r="4.5"><title>OLMo 2，第 5 层：3.74</title></circle><circle class="d3" cx="381.5" cy="137.4" r="4.5"><title>OLMo 2，第 6 层：4.33</title></circle><circle class="d3" cx="435.8" cy="135.1" r="4.5"><title>OLMo 2，第 7 层：4.71</title></circle><circle class="d3" cx="490.0" cy="131.7" r="4.5"><title>OLMo 2，第 8 层：5.33</title></circle><text class="tc" x="502" y="135.7">OLMo 2：5.33</text></svg></figure>
+<div class="cap" style="text-align:center">学习率 1e-2 训练 500 步以后，每一层出口的残差流多大。纵轴是对数刻度：每一格大 10 倍。</div>
+
+<ul>
+  <li><strong>Post-Norm 从第 100 步起就卡在 3.34，</strong>和只按字频猜（3.35）一样：前文一点没用上。对照的那一列，同样的 Post-Norm 用学习率 3e-3，训到 1.855，是四列里最好的。所以代码没写错，是学习率一大它就训不动了（1.2 节算过）。</li>
+  <li><strong>Pre-Norm 训得动（2.039），可残差流从第 1 层的 44.33 长到第 8 层的 86.80。</strong>1e-2 的大步子把权重推大了，每一层加的东西也跟着变大，没人管。</li>
+  <li><strong>OLMo 2 在学习率 1e-2 下最好（1.948），残差流从 1.86 慢慢长到 5.33：</strong>每一半加进去的是 Norm(F(x))，大小被管住了。</li>
+  <li><strong>Post-Norm 每层出口都是 1 左右：</strong>每一半的最后一步就是 Norm。最后一层只有 0.5 左右：它后面没有 <code>norm_f</code>，这个 Norm 的权重直接决定 logits 有多大，模型把它学小了。</li>
+  <li><strong>为什么大模型不用 Post-Norm：</strong>学习率合适时它不差，可太娇气，学习率、预热都要调得刚刚好。大模型训一次要几个月，没人敢冒这个险。</li>
+</ul>
+
+<h3>3. 正式训练</h3>
+
+<pre class="out"><code>3. 正式训练：6 层，d_model = 128，8 个 Q 头、2 个 KV 头，Pre-Norm，参数 1,067,712
+   每步 32 段 × 128 个字 = 4,096 个字；2000 步，学习率预热 100 步到 0.003，再按余弦降到 0.0003；梯度裁到 1.0
+   一共看 8.2M 个字，训练集只有 1.0M 个字：每个字平均看 8.2 遍
+   step      学习率   训练 loss   验证 loss  梯度长度    用时
+   0       3.00e-05           —       4.184         —      1s
+   250     2.96e-03       2.184       1.870      0.78     14s
+   500     2.72e-03       1.558       1.689      0.48     27s
+   750     2.29e-03       1.437       1.633      0.42     39s
+   1000    1.76e-03       1.363       1.586      0.39     52s
+   1250    1.21e-03       1.307       1.561      0.38     65s
+   1500    7.36e-04       1.257       1.538      0.38     77s
+   1750    4.14e-04       1.217       1.530      0.40     90s
+   2000    3.00e-04       1.183       1.535      0.41    103s
+
+   梯度长度超过 1、被裁剪的有 36 步，其中 36 步在前 250 步
+   验证集 loss：每段 64 个字（和前几天比）1.548；每段 128 个字 1.535
+   模型存到了 checkpoints/day6.pt，Day 7 接着用
+
+   生成 400 个字（开头给 "ROMEO:\n"，温度 0.8，每次只看最近 128 个字）：
+
+   ROMEO:
+   Well, share you perform.
+   
+   ISABELLA:
+   We are the worst in this execution
+   of fortune on mine own fair come to be with
+   your counsel three against your company.
+   
+   First Lord:
+   Joints that I think yest thou liest this fair;
+   Such scareless to the holy captain and for me
+   Her true late to criminal as pitched before?
+   But stop thy state, we will have a king'd
+   To too summer tongue on our tribunes;
+   But came I ri</code></pre>
+<figure class="fig"><svg width="640" viewBox="0 0 640 280" role="img" aria-label="正式训练的训练 loss 和验证 loss"><line class="grid" x1="56" y1="223.3" x2="510" y2="223.3"/><text class="tm" x="50" y="227.3" text-anchor="end">1.2</text><line class="grid" x1="56" y1="190.0" x2="510" y2="190.0"/><text class="tm" x="50" y="194.0" text-anchor="end">1.4</text><line class="grid" x1="56" y1="156.7" x2="510" y2="156.7"/><text class="tm" x="50" y="160.7" text-anchor="end">1.6</text><line class="grid" x1="56" y1="123.3" x2="510" y2="123.3"/><text class="tm" x="50" y="127.3" text-anchor="end">1.8</text><line class="grid" x1="56" y1="90.0" x2="510" y2="90.0"/><text class="tm" x="50" y="94.0" text-anchor="end">2.0</text><line class="grid" x1="56" y1="56.7" x2="510" y2="56.7"/><text class="tm" x="50" y="60.7" text-anchor="end">2.2</text><text class="tm" x="56.0" y="256" text-anchor="middle">250</text><text class="tm" x="120.9" y="256" text-anchor="middle">500</text><text class="tm" x="250.6" y="256" text-anchor="middle">1000</text><text class="tm" x="380.3" y="256" text-anchor="middle">1500</text><text class="tm" x="510.0" y="256" text-anchor="middle">2000</text><text class="tcm" x="283.0" y="274" text-anchor="middle">第几步（从第 250 步画起）</text><line class="ref" x1="56" y1="119.3" x2="510" y2="119.3"/><text class="tcm" x="506" y="113.3" text-anchor="end">Day 5 的 1 层模型：1.82</text><rect class="k1" x="56" y="10" width="14" height="4" rx="2"/><text class="tc" x="76" y="16">训练 loss</text><rect class="k2" x="166" y="10" width="14" height="4" rx="2"/><text class="tc" x="186" y="16">验证 loss</text><path class="l1" d="M56.0,59.3 L120.9,163.7 L185.7,183.8 L250.6,196.2 L315.4,205.5 L380.3,213.8 L445.1,220.5 L510.0,226.2"/><circle class="d1" cx="56.0" cy="59.3" r="4.5"><title>训练 loss，第 250 步：2.184</title></circle><circle class="d1" cx="120.9" cy="163.7" r="4.5"><title>训练 loss，第 500 步：1.558</title></circle><circle class="d1" cx="185.7" cy="183.8" r="4.5"><title>训练 loss，第 750 步：1.437</title></circle><circle class="d1" cx="250.6" cy="196.2" r="4.5"><title>训练 loss，第 1000 步：1.363</title></circle><circle class="d1" cx="315.4" cy="205.5" r="4.5"><title>训练 loss，第 1250 步：1.307</title></circle><circle class="d1" cx="380.3" cy="213.8" r="4.5"><title>训练 loss，第 1500 步：1.257</title></circle><circle class="d1" cx="445.1" cy="220.5" r="4.5"><title>训练 loss，第 1750 步：1.217</title></circle><circle class="d1" cx="510.0" cy="226.2" r="4.5"><title>训练 loss，第 2000 步：1.183</title></circle><text class="tc" x="522" y="230.2">训练 loss：1.183</text><path class="l2" d="M56.0,111.7 L120.9,141.8 L185.7,151.2 L250.6,159.0 L315.4,163.2 L380.3,167.0 L445.1,168.3 L510.0,167.5"/><circle class="d2" cx="56.0" cy="111.7" r="4.5"><title>验证 loss，第 250 步：1.870</title></circle><circle class="d2" cx="120.9" cy="141.8" r="4.5"><title>验证 loss，第 500 步：1.689</title></circle><circle class="d2" cx="185.7" cy="151.2" r="4.5"><title>验证 loss，第 750 步：1.633</title></circle><circle class="d2" cx="250.6" cy="159.0" r="4.5"><title>验证 loss，第 1000 步：1.586</title></circle><circle class="d2" cx="315.4" cy="163.2" r="4.5"><title>验证 loss，第 1250 步：1.561</title></circle><circle class="d2" cx="380.3" cy="167.0" r="4.5"><title>验证 loss，第 1500 步：1.538</title></circle><circle class="d2" cx="445.1" cy="168.3" r="4.5"><title>验证 loss，第 1750 步：1.530</title></circle><circle class="d2" cx="510.0" cy="167.5" r="4.5"><title>验证 loss，第 2000 步：1.535</title></circle><text class="tc" x="522" y="171.5">验证 loss：1.535</text></svg></figure>
+<div class="cap" style="text-align:center">正式训练：训练 loss 一直降，验证 loss 在后面不降了。</div>
+
+<ul>
+  <li><strong>验证集 loss 1.548</strong>（每段 64 个字，和前几天比；每段 128 个字是 1.535）。Day 5 的 1 层模型是 1.82，今天又降了 0.28。</li>
+  <li><strong>训练 loss 一直降（1.183），验证 loss 在第 1750 步最低（1.530），之后不降了。</strong>两条线越拉越开：每个字平均看了 8 遍，模型开始背书了。想再好，要更多的数据，或者想办法不让它背（课后第 3 题）。</li>
+  <li><strong>预热和裁剪：</strong>第 0 步梯度长度 4 以上（实验 1），第 250 步还有 0.78，之后稳定在 0.4 左右。超过 1 被裁剪的 36 步，全在前 250 步。</li>
+  <li><strong>生成的文本：</strong>有人名、冒号、换行，两段台词之间空一行；大多数是真的英文单词，偶尔编一个（scareless）；句子读起来像那么回事，可意思接不上。Day 1 的 Bigram 只会生成"字母汤"。</li>
+  <li><strong>为什么生成时只看最近 128 个字：</strong>训练时每段 128 个字，更远的距离模型没见过（Day 5 实验 3）。不截断，过了 128 个字就开始乱。</li>
+</ul>
+
+<h2 id="wrap">五、收尾讨论 <span class="time">2 分钟</span></h2>
+
+<div class="point">
+  <div class="h">今天学到了什么？</div>
+  <ul>
+    <li>交叉熵 = lse − picked：先减最大值，exp 才不会溢出；梯度是 softmax − one-hot。</li>
+    <li>归一化放在哪儿，决定了残差流怎么走：Post-Norm 打断了直通的路，学习率稍大就训不动；Pre-Norm 的残差流越叠越大；OLMo 2 两头都顾上。</li>
+    <li>预热、余弦衰减、梯度裁剪：让训练稳下来的三样东西。</li>
+    <li>正式训练前，先背一个 batch，检查代码是通的。</li>
+    <li>模型完整了：Embedding → 6 × [RMSNorm → 注意力（GQA、QK-Norm、RoPE）→ RMSNorm → SwiGLU] → RMSNorm → LM Head。和 Llama、OLMo 2 的结构一样，只是小。</li>
+  </ul>
+</div>
+
+<div class="point">
+  <div class="h">还差什么？</div>
+  <ul>
+    <li><strong>生成太慢：</strong>每生成一个字，都把整段前文重新算一遍。Day 7 用 KV 缓存，新来一个字只算它自己的 q、k、v。</li>
+    <li><strong>模型里面在干什么：</strong>Day 7 读取、改写残差流（hook），看注入一个向量以后，下一个字的概率怎么变。今天存下的 <code>checkpoints/day6.pt</code> 就是 Day 7 的实验对象。</li>
+    <li><strong>加餐：</strong>把 OLMo 2 1B 的权重装进自己写的模型。<code>norm_pos="olmo2"</code> 就是 OLMo 2 的放法。</li>
+  </ul>
+</div>
+
+<p><strong>loss 阶梯更新：</strong></p>
+
+<table>
+  <tr><th>天</th><th>模型</th><th>val loss</th></tr>
+  <tr><td class="num">—</td><td>Bigram 天花板（直接数数）</td><td class="num">2.48</td></tr>
+  <tr><td class="num">1</td><td>Bigram，共享权重</td><td class="num">3.06</td></tr>
+  <tr><td class="num">1</td><td>Bigram，不共享权重</td><td class="num">2.49</td></tr>
+  <tr><td class="num">2</td><td>+ RMSNorm + SwiGLU（共享权重）</td><td class="num">2.49</td></tr>
+  <tr><td class="num">3</td><td>+ 因果注意力（单头，还没有位置信息）</td><td class="num">2.37</td></tr>
+  <tr><td class="num">4</td><td>+ 多头（8 个 Q 头、2 个 KV 头）+ QK-Norm</td><td class="num">2.35</td></tr>
+  <tr><td class="num">5</td><td>+ RoPE</td><td class="num">1.82</td></tr>
+  <tr class="hl"><td class="num"><strong>6</strong></td><td><strong>6 层、d_model = 128、预热 + 余弦衰减 + 梯度裁剪</strong></td><td class="num"><strong>1.54</strong></td></tr>
+</table>
+
+<hr>
+
+<h2 id="after">课后（可选）</h2>
+
+<ul>
+  <li>《On Layer Normalization in the Transformer Architecture》（Xiong 等, 2020）：为什么 Post-Norm 离不开预热，Pre-Norm 可以不要。</li>
+  <li>《2 OLMo 2 Furious》（Team OLMo, 2024）：OLMo 2 的技术报告，讲了把 Norm 挪到 F 后面、加 QK-Norm 以后，训练怎么稳下来的。</li>
+  <li>《A Recipe for Training Neural Networks》（Karpathy, 2019）：一篇博客，"先背下一个 batch"就出自这里，还有很多查错的办法。</li>
+  <li>《SGDR: Stochastic Gradient Descent with Warm Restarts》（Loshchilov、Hutter, 2017）：余弦衰减的出处。</li>
+  <li><code>day6_guide.html</code>：参考答案逐行精讲。</li>
+</ul>
+
+<p><strong>动手试试：</strong></p>
+
+<ol>
+  <li>正式训练换成 OLMo 2 的放法：<code>train_day6.py</code> 第 3 部分的 <code>big_model()</code> 改成 <code>big_model("olmo2")</code>。loss 差多少？</li>
+  <li>实验 2 里，给学习率 1e-2 的 Post-Norm 加上预热：<code>lr=m.lr_at(step, 1e-2, 100, 500)</code>。还训不动吗？</li>
+  <li>过拟合：<code>python train_day6.py --big-steps 4000</code>。训练 loss 和验证 loss 各怎么变？</li>
+  <li>温度：生成时把温度换成 0.5 和 1.2，文本有什么不同？</li>
+</ol>
+
+<details>
+  <summary>参考结果</summary>
+  <ol>
+    <li>我们试过：验证集 1.539（每段 64 个字），Pre-Norm 是 1.548，差不多。学习率 3e-3 时 OLMo 2 的放法占不了多少便宜，它的长处是学习率大一点也稳（实验 2）。</li>
+    <li>还是卡在 3.34。我们试过预热 100 步、训 1500 步，也一样：只预热不够，学习率得降下来。</li>
+    <li>我们试过 3000 步：训练 loss 一直降，验证 loss 在 2000 步左右最低（约 1.55），到 3000 步回升到 1.58。</li>
+    <li>温度低，文本更保守，常常重复同几个词；温度高，错字和怪名字多起来。</li>
+  </ol>
+</details>
+
+</div>
+
+<script>
+// 代码块加"复制"按钮
+document.querySelectorAll('pre:not(.out)').forEach(pre => {
+  const b = document.createElement('button');
+  b.className = 'copy'; b.textContent = '复制';
+  b.onclick = () => navigator.clipboard.writeText(pre.innerText.replace(/复制$/, '').trim())
+    .then(() => { b.textContent = '已复制'; setTimeout(() => b.textContent = '复制', 1200); });
+  pre.appendChild(b);
+});
+// 目录高亮当前章节
+const links = [...document.querySelectorAll('nav.toc a')];
+const targets = links.map(a => document.querySelector(a.getAttribute('href')));
+const obs = new IntersectionObserver(es => {
+  es.forEach(e => {
+    if (e.isIntersecting) {
+      links.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + e.target.id));
+    }
+  });
+}, { rootMargin: '0px 0px -75% 0px' });
+targets.forEach(t => t && obs.observe(t));
+</script>
+</body>
+</html>
