@@ -484,10 +484,26 @@ K4 = [[2, 0, 0, 0] if c == "o" else [0, 0, 0, 0] for c in CH]
 HK = {(i, 0) for i in (1, 4)}                 # 两个 'o' 的 k
 
 
-def mx_qk():
+X3 = [[0, 0, 1], [1, 0, 0], [0, 0, 1], [0, 0, 1], [1, 0, 0], [0, 1, 0]]
+WQ = [[0, 0, 0, 0], [4, 0, 0, 0], [0, 0, 0, 0]]
+WK = [[2, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]
+WL = ["是 'o'", "是 'u'", "别的字"]
+assert mm(X3, WQ) == Q4 and mm(X3, WK) == K4
+
+
+def mx_xw():
     qa = ["", "", "", "", "", "← 'u' 的 q：我在找 'o'"]
     ka = ["", "← 'o' 的 k：我是 'o'", "", "", "← 'o' 的 k：我是 'o'", ""]
-    return mxrow(mx(Q4, lab="Q = X W<sub>q</sub>：6 × 4", rlab=POS, hl={(5, 0)}, ann=qa), mx(K4, lab="K = X W<sub>k</sub>：6 × 4", hl=HK, ann=ka))
+    return (mxrow(mx(X3, lab="X：6 × 3", rlab=POS, hl={(5, 1)}), "×", mx(WQ, lab="W<sub>q</sub>：3 × 4", rlab=WL, hl={(1, 0)}), "=",
+                  mx(Q4, lab="Q：6 × 4", hl={(5, 0)}, ann=qa)) +
+            mxrow(mx(X3, lab="X：6 × 3", rlab=POS, hl={(1, 0), (4, 0)}), "×", mx(WK, lab="W<sub>k</sub>：3 × 4", rlab=WL, hl={(0, 0)}), "=",
+                  mx(K4, lab="K：6 × 4", hl=HK, ann=ka)))
+
+
+def mx_qkt():
+    KT = [list(r) for r in zip(*K4)]
+    return mxrow(mx(Q4, lab="Q：6 × 4", rlab=POS, hl={(5, 0)}), "×", mx(KT, lab="K<sup>T</sup>：4 × 6，第 n 列是位置 n 的 k", hl={(0, 1), (0, 4)}), "=",
+                 mx(mm(Q4, KT), lab="Q K<sup>T</sup>：6 × 6，第 m 行第 n 列 = 位置 m 的 q · 位置 n 的 k", hl={(5, 1), (5, 4)}))
 
 
 def mx_s():
@@ -605,7 +621,7 @@ flow = flow[: flow.index("\n```")]
 body = open(body_path, encoding="utf-8").read()
 rep = {"{{ROT_SVG}}": ROT_SVG, "{{PREV_SVG}}": PREV_SVG, "{{DIALS_SVG}}": DIALS_SVG, "{{HAND_SVG}}": HAND_SVG,
        "{{POSHEAD_SVG}}": POSHEAD_SVG, "{{STRIP_SVG}}": STRIP_SVG, "{{PAIR_SVG}}": PAIR_SVG, "{{CLOCK_SVG}}": CLOCK_SVG, "{{DIST_SVG}}": DIST_SVG, "{{LEN_SVG}}": LEN_SVG,
-       "{{MX_QK}}": mx_qk(), "{{MX_S}}": mx_s(), "{{MX_RFORM}}": mx_rform(), "{{MX_REL}}": mx_rel(), "{{MX_QROT}}": mx_qrot(),
+       "{{MX_XW}}": mx_xw(), "{{MX_QKT}}": mx_qkt(), "{{MX_S}}": mx_s(), "{{MX_RFORM}}": mx_rform(), "{{MX_REL}}": mx_rel(), "{{MX_QROT}}": mx_qrot(),
        "{{MX_TOYOU_ROPE}}": mx_toyou_rope(), "{{MX_POSHEAD}}": mx_poshead(), "{{MX_BLOCK}}": mx_block(),
        "{{TAB_M8}}": tab_m8(), "{{TAB_SEQ}}": tab_seq(),
        "{{FLOW}}": esc(flow),
