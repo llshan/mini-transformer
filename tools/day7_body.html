@@ -223,7 +223,9 @@ handle.remove()     # 用完摘掉，不然以后每次都调用</code></pre>
 
 <h3 id="steer">1.5 改残差流：加一个方向 <span class="time">2 分钟</span></h3>
 
-<p><strong>找一个方向。</strong>剧本里说话人的名字单独一行，全大写，后面跟冒号：</p>
+<p><strong>为什么会有"方向"。</strong>一个位置的残差流是 128 个数，可以看成 128 维空间里的一个点。模型得知道"我现在在不在人名行里"：在人名行里，下一个字多半是大写字母或冒号；在台词里，多半是小写字母或空格。这件事最简单的记法，是记成沿某个方向的分量：往这个方向走得越远，越像人名行。别的信息（是哪个字母、哪个词）记在别的方向上，互不干扰。</p>
+
+<p><strong>找方向：两组平均值相减。</strong>剧本里说话人的名字单独一行，全大写，后面跟冒号：</p>
 
 <pre><code>ROMEO:
 I do not know what you mean, my good lord.</code></pre>
@@ -235,11 +237,28 @@ I do not know what you mean, my good lord.</code></pre>
   <li>B：台词里的小写字母，204,319 个。</li>
 </ul>
 
-<p><strong>v = A 组的平均 − B 组的平均</strong>，也是 128 维，叫它"人名方向"。</p>
+<p><strong>v = A 组的平均 − B 组的平均</strong>，也是 128 维，叫它"人名方向"。几千个位置一平均，各不相同的东西（是哪个字母、哪个词）就互相抵消了，剩下的是两组一直不一样的地方。</p>
 
-<p><strong>先读：</strong>验证集（训练时没见过）里每个位置的残差流，减掉两组平均值的中点，投影到 v 上（点乘 v 的单位向量）。人名字母 96% 是正的，台词字母 99.9% 是负的。第 2 层的残差流里，"我在人名行里"这件事是看得出来的。</p>
+<p><strong>手算：假设残差流只有 2 个数。</strong></p>
 
-<p><strong>再改：</strong>挂一个 hook，第 2 层出口每个位置都加上 α × v。α = 1 正好把台词字母的平均搬到人名字母的平均那儿。看 "…my good " 的下一个字：</p>
+<table>
+  <tr><th></th><th>点</th><th>平均</th></tr>
+  <tr><td>A 组</td><td>(2, 4)、(4, 2)</td><td>(3, 3)</td></tr>
+  <tr><td>B 组</td><td>(−2, 1)、(0, −1)</td><td>(−1, 0)</td></tr>
+</table>
+
+<ul>
+  <li><strong>方向：</strong>v = (3, 3) − (−1, 0) = (4, 3)，长 5，单位向量 u = v ÷ 5 = (0.8, 0.6)。两组平均的中点 c = (1, 1.5)。</li>
+  <li><strong>读一个新点：先减中点，再点乘 u。</strong>(3, 0)：(2, −1.5) · (0.8, 0.6) = 1.6 − 0.9 = <strong>+0.7</strong>，正的，像 A。(−1, 2)：(−2, 0.5) · (0.8, 0.6) = −1.6 + 0.3 = <strong>−1.3</strong>，负的，像 B。</li>
+  <li><strong>改一个点：加上 α × v。</strong>B 组的平均 (−1, 0) 加上 1 × v，正好到 A 组的平均 (3, 3)。所以 α = 1 的意思是：把台词的平均搬到人名的平均那儿。</li>
+</ul>
+
+<figure class="fig">{{DIRTOY_SVG}}</figure>
+<div class="cap" style="text-align:center">上面手算的 2 维例子。v 从 B 组平均指到 A 组平均；虚线过中点 c、和 v 垂直，是"投影 = 0"的分界线。新点沿点线落到 v 所在的直线上，落在哪儿就是它的投影。</div>
+
+<p><strong>先读：</strong>真的残差流也这么算。验证集（训练时没见过）里每个位置减掉中点、点乘 u：人名字母 96% 是正的，台词字母 99.9% 是负的。第 2 层的残差流里，"我在人名行里"这件事是看得出来的。</p>
+
+<p><strong>再改：</strong>挂一个 hook，第 2 层出口每个位置都加上 α × v。看 "…my good " 的下一个字：</p>
 
 <table>
   <tr><th>α</th><th>P(大写字母)</th><th>最可能的字</th></tr>
@@ -249,7 +268,61 @@ I do not know what you mean, my good lord.</code></pre>
   <tr><td class="num">1.5</td><td class="num">1.00</td><td>I 0.53，O 0.18</td></tr>
 </table>
 
-<p>这叫 <strong>activation steering</strong>（激活引导）：不改参数，只在推理时往残差流里加一个方向，就能改变模型的行为。研究大模型的人就这样找"诚实""拒绝""某个话题"对应的方向。</p>
+<ul>
+  <li><strong>推了多远：</strong>v 长 8.1，一个位置的残差流平均长 16.4。α = 1 加上去的，有残差流本身的一半长。</li>
+  <li><strong>推过头：</strong>α 到 2，就推到了真的人名行都没到过的地方。模型开始一行接一行地编没见过的名字（实验 4："NARUTUS:"、"ROLIXI:"）。</li>
+</ul>
+
+<p>这叫 <strong>activation steering</strong>（激活引导）：不改参数，只在推理时往残差流里加一个方向，就能改变模型的行为。</p>
+
+<div class="point">
+  <div class="h">多讲一点</div>
+  <p>时间够就讲；不够，就在实验脚本跑的那 3 分钟里讲，或者课后看。下面的数来自 <code>tools/day7_extra.py</code>。</p>
+  
+  <p><strong>① 这个方向到底是什么？比一比第 0 层和第 2 层。</strong>用同样的办法，在 Embedding 出口（第 0 层）也找一个方向，A、B 两组也分得开。再拿 A、B 以外的几组字投影上去，就看出不一样了：</p>
+  
+  <table>
+    <tr><th>哪些字（验证集前 5 万个字）</th><th>个数</th><th>第 0 层：正的比例</th><th>第 2 层：正的比例</th></tr>
+    <tr><td>人名行里的大写字母（A 组）</td><td class="num">2,879</td><td class="num">100%</td><td class="num">96%</td></tr>
+    <tr><td>台词里行中间的大写字母（多是人名：Kate、Petruchio、Bianca）</td><td class="num">338</td><td class="num">100%</td><td class="num">82%</td></tr>
+    <tr><td>台词里的 I</td><td class="num">349</td><td class="num">100%</td><td class="num">71%</td></tr>
+    <tr><td>台词里行首的大写字母（每行台词开头那个字）</td><td class="num">890</td><td class="num">100%</td><td class="num">11%</td></tr>
+    <tr><td>台词里的小写字母（B 组）</td><td class="num">33,181</td><td class="num">0.2%</td><td class="num">0.1%</td></tr>
+  </table>
+  
+  <ul>
+    <li><strong>第 0 层只认字：</strong>只要是大写字母就是正的。这一层还没看前文，v 就是"大写减小写"。</li>
+    <li><strong>第 2 层已经看了前文：</strong>同样是大写字母，台词每行开头的那个，89% 跑到了负的一边：模型知道这只是一行台词的开头。台词中间提到的人名（Kate、Petruchio）还留在正的一边。</li>
+    <li><strong>所以第 2 层的 v 更像"名字"，不只是"人名行"。</strong>两组平均值相减，会把所有跟分组有关的东西都带进来；找出来的方向，不一定正好是我们心里想的那个概念。要多拿几组字来验证。</li>
+  </ul>
+  
+  <figure class="fig">{{PROJ_SVG}}</figure>
+  <div class="cap" style="text-align:center">验证集前 5 万个字，每组字投影到 v 上的分布：粗条是中间一半（25%–75%），细线是 10%–90%，白线是中位数。两层各用自己那一层找的方向。悬停看数。</div>
+  
+  <p><strong>② 对照：随便换一个方向行不行？</strong>做实验要有对照。取 100 个随机方向，长度都和 v 一样（8.1），α = 1 加进第 2 层。"my good " 后面是大写字母的概率平均 0.16（不加是 0.15），只有 3 个超过 0.5，最高 0.57。加 v 是 0.90。起作用的是方向，不只是推得多远。</p>
+  
+  <p><strong>③ 删掉这个方向。</strong>不加，而是把它拿掉：第 2 层出口每个位置都改成 x − ((x − c) · u) u，也就是投影设成 0，别的 127 个方向不动。</p>
+  
+  <table>
+    <tr><th>验证集前 5 万个字的 loss</th><th>不删</th><th>删 v</th><th>删一个随机方向</th></tr>
+    <tr><td>全部位置</td><td class="num">1.439</td><td class="num"><strong>1.559</strong></td><td class="num">1.441</td></tr>
+    <tr><td>台词里的小写字母（猜下一个字）</td><td class="num">1.191</td><td class="num"><strong>1.350</strong></td><td class="num">1.195</td></tr>
+  </table>
+  
+  <ul>
+    <li><strong>后面几层确实在用这个方向：</strong>删掉 v，loss 涨了 0.12；删一个随机方向，只涨 0.002。</li>
+    <li><strong>涨得最多的是台词：</strong>模型分不清自己在不在人名行里，台词里开始冒出大写字母（"whence WaoHEunderday"、"There My cousing"）。</li>
+    <li><strong>可"下一行该写人名"它照样知道：</strong>前文以空行结尾时，删掉 v 以后，下一个字是大写的概率还是 1.00，接着写 "LEONTES:"。这件事不只记在这一个方向上。</li>
+  </ul>
+  
+  <p><strong>④ 大模型里也这么做。</strong>读、加、删这三招，研究大模型的人常用：</p>
+  
+  <ul>
+    <li>Turner 等（2023）在 GPT-2-XL 上，用 "Love" 和 "Hate" 两个词的残差流相减，得到一个方向。加进去，写出来的话变得更正面。</li>
+    <li>Arditi 等（2024）发现，很多聊天模型"拒绝回答"都由一个方向控制。找方向的办法和我们一样：有害问题的平均减无害问题的平均。删掉它，模型就不再拒绝；加上它，无害的问题也拒绝。</li>
+    <li>Anthropic（2024）的 "Golden Gate Claude"：把 Claude 3 Sonnet 里一个"金门大桥"特征调大，它说什么都要扯到金门大桥。这个特征不是两组平均相减找的，是用稀疏自编码器（sparse autoencoder）找的。</li>
+  </ul>
+</div>
 
 <h3 id="quiz">1.6 快问快答 <span class="time">1 分钟，挑 2–3 道问</span></h3>
 
@@ -508,6 +581,7 @@ I do not know what you mean, my good lord.</code></pre>
   <li><strong>再改：</strong>α = 0.5 时变化不大（0.15 → 0.25）；α = 1 时跳到 0.90，最可能的 5 个字全是大写；α = 1.5 以后就是 1.00。去掉 hook，又回到 0.15。</li>
   <li><strong>生成：</strong>α = 0 时正常写台词。α = 1 时台词里混进了人名和冒号。α = 2 时一行接一行全是编出来的人名，每个都以冒号结尾：模型以为自己一直在人名行里。</li>
   <li>模型的参数一个没动，只是推理时往第 2 层的残差流里加了一个 128 维的向量。</li>
+  <li>脚本跑着的时候，可以讲白板 1.5 节的"多讲一点"：这个方向到底是什么、换成随机方向行不行、删掉它会怎样。</li>
 </ul>
 
 <hr>
@@ -550,6 +624,7 @@ I do not know what you mean, my good lord.</code></pre>
   <li>《Efficient Memory Management for Large Language Model Serving with PagedAttention》（Kwon 等, 2023）：vLLM 怎么管理很多条序列的 KV 缓存。</li>
   <li>《interpreting GPT: the logit lens》（nostalgebraist, 2020）：一篇博客，logit lens 就出自这里。</li>
   <li>《Steering Language Models With Activation Engineering》（Turner 等, 2023）：往残差流里加一个方向来改变模型的行为。</li>
+  <li>《Refusal in Language Models Is Mediated by a Single Direction》（Arditi 等, 2024）：聊天模型的"拒绝"是一个方向，删掉、加上都试了。</li>
   <li><code>day7_guide.html</code>：参考答案逐行精讲。</li>
 </ul>
 

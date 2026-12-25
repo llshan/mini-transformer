@@ -1,8 +1,10 @@
 """生成 docs/day7.html：样式和脚本取自 docs/day1.html，正文是 tools/day7_body.html，
-图（SVG）在本文件里画，实验输出取自 tools/day7_run_output.txt。
+图（SVG）在本文件里画，实验输出取自 tools/day7_run_output.txt，
+白板 1.5 节"多讲一点"的图取自 tools/day7_extra_output.txt。
 
 用法（在仓库根目录）：
     python run_day7.py --impl solutions.day7_solution > tools/day7_run_output.txt   # 实验输出变了才需要
+    python tools/day7_extra.py > tools/day7_extra_output.txt                         # 同上
     python tools/build_day7_html.py
 """
 import html
@@ -12,6 +14,7 @@ from pathlib import Path
 
 repo = str(Path(__file__).resolve().parent.parent)
 body_path, out_txt = f"{repo}/tools/day7_body.html", f"{repo}/tools/day7_run_output.txt"
+extra_txt = f"{repo}/tools/day7_extra_output.txt"
 d1 = open(f"{repo}/docs/day1.html", encoding="utf-8").read()
 head = d1[: d1.index("</style>")]
 script = d1[d1.index("<script>"):]
@@ -50,6 +53,14 @@ svg .cc{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5}
 svg .ck{fill:var(--code-bg);stroke:var(--faint);stroke-width:1;stroke-dasharray:3 2}
 svg .tk{fill:var(--faint);font:12px "SF Mono",Menlo,Consolas,monospace}
 svg .bar1{fill:var(--s1)} svg .bar2{fill:var(--s2)}
+svg .bar3{fill:var(--s3)}
+svg .pt0{fill:var(--panel);stroke:var(--fg);stroke-width:1.8}
+svg .cdot{fill:var(--fg)}
+svg .drop{stroke:var(--muted);stroke-width:1.3;stroke-dasharray:2 3}
+svg .vec{stroke:var(--fg);stroke-width:2.2;fill:none}
+svg .ahf{fill:var(--fg)}
+svg .w1{stroke:var(--s1);stroke-width:2} svg .w2{stroke:var(--s2);stroke-width:2} svg .w3{stroke:var(--s3);stroke-width:2}
+svg .med{stroke:var(--panel);stroke-width:2.5}
 """
 
 esc = lambda t: html.escape(t, quote=False)
@@ -255,9 +266,120 @@ def steer_svg():
     return f'<svg viewBox="0 0 {W} {H}" role="img" aria-label="注入人名方向前后，下一个字最可能的 5 个">{s}</svg>'
 
 
+# ---------------------------------------------------------------- 图 6：1.5 节手算的 2 维例子
+def dirtoy_svg():
+    S, X0, Y0 = 44, 40 + 3 * 44, 24 + 5 * 44            # 每格 44 像素；原点 (0, 0) 在画布上的位置
+    P = lambda x, y: (X0 + x * S, Y0 - y * S)
+    A, B, ma, mb = [(2, 4), (4, 2)], [(-2, 1), (0, -1)], (3, 3), (-1, 0)
+    c, u, d = (1, 1.5), (0.8, 0.6), (-0.6, 0.8)          # 中点、v 的单位向量、和 v 垂直的方向
+    at = lambda t, base=c, dirn=u: (base[0] + t * dirn[0], base[1] + t * dirn[1])
+    s = f'<defs>{marker("av", "ahf")}</defs>'
+    for x in range(-3, 6):
+        s += f'<line class="grid" x1="{P(x, -2)[0]}" y1="{P(x, -2)[1]}" x2="{P(x, 5)[0]}" y2="{P(x, 5)[1]}"/>'
+        s += f'<text class="tm" x="{P(x, 0)[0]}" y="{Y0 + 14}" text-anchor="middle">{x if x else ""}</text>'
+    for y in range(-2, 6):
+        s += f'<line class="grid" x1="{P(-3, y)[0]}" y1="{P(-3, y)[1]}" x2="{P(5.5, y)[0]}" y2="{P(5.5, y)[1]}"/>'
+        s += f'<text class="tm" x="{X0 - 6}" y="{P(0, y)[1] + 4}" text-anchor="end">{y if y else "0"}</text>'
+    s += f'<line class="axis" x1="{P(-3, 0)[0]}" y1="{Y0}" x2="{P(5.5, 0)[0]}" y2="{Y0}"/>'
+    s += f'<line class="axis" x1="{X0}" y1="{P(0, -2)[1]}" x2="{X0}" y2="{P(0, 5)[1]}"/>'
+    # 投影 = 0 的分界线：过中点、和 v 垂直
+    (x1, y1), (x2, y2) = P(*at(-2.3, c, d)), P(*at(4.2, c, d))
+    s += f'<line class="ref" x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" y2="{y2:.1f}"/>'
+    s += f'<text class="tcm" x="{x2 - 6:.1f}" y="{y2 + 4:.1f}" text-anchor="end">投影 = 0</text>'
+    # 新点到投影轴的垂线
+    for q, t in [((3, 0), 0.7), ((-1, 2), -1.3)]:
+        (qx, qy), (fx, fy) = P(*q), P(*at(t))
+        s += f'<line class="drop" x1="{qx:.1f}" y1="{qy:.1f}" x2="{fx:.1f}" y2="{fy:.1f}"/>'
+    # v：从 B 的平均指到 A 的平均
+    (bx, by), (ax, ay) = P(*mb), P(*ma)
+    s += f'<line class="vec" x1="{bx:.1f}" y1="{by:.1f}" x2="{ax - 8:.1f}" y2="{ay + 6:.1f}" marker-end="url(#av)"/>'
+    vx, vy = P(*at(0.45, at(1.4), d))
+    s += f'<text class="tcb" x="{vx:.1f}" y="{vy:.1f}" text-anchor="middle">v</text>'
+    for pts, k, nm in [(A, 1, "A 组"), (B, 2, "B 组")]:
+        for x, y in pts:
+            px, py = P(x, y)
+            s += f'<circle class="d{k}" cx="{px}" cy="{py}" r="6"><title>{nm}的点 ({x}, {y})</title></circle>'
+    for (x, y), k, nm, dx, dy, anc in [(ma, 1, "A 组平均", 14, 5, "start"), (mb, 2, "B 组平均", -6, 26, "end")]:
+        px, py = P(x, y)
+        s += f'<circle class="l{k}" cx="{px}" cy="{py}" r="9"/><circle class="k{k}" cx="{px}" cy="{py}" r="3"/>'
+        lab = f"{nm} ({x}, {y})".replace("-", "−")
+        s += f'<text class="tc" x="{px + dx}" y="{py + dy}" text-anchor="{anc}">{lab}</text>'
+    cx, cy = P(*c)
+    s += f'<circle class="cdot" cx="{cx}" cy="{cy}" r="3.5"/><text class="tc" x="{cx + 9}" y="{cy + 16}">中点 c</text>'
+    for (x, y), lab, dx, anc in [((3, 0), "(3, 0)：+0.7", 10, "start"), ((-1, 2), "(−1, 2)：−1.3", -10, "end")]:
+        px, py = P(x, y)
+        s += f'<circle class="pt0" cx="{px}" cy="{py}" r="5.5"><title>新点 {lab}</title></circle>'
+        s += f'<text class="tc" x="{px + dx}" y="{py - 9}" text-anchor="{anc}">{lab}</text>'
+    # 右边：图例和算式
+    rx, ry = P(5.5, 0)[0] + 34, 40
+    for i, (cls, nm) in enumerate([("d1", "A 组的点"), ("d2", "B 组的点"), ("pt0", "要读的新点")]):
+        s += f'<circle class="{cls}" cx="{rx + 6}" cy="{ry + i * 24 - 4}" r="5.5"/><text class="tc" x="{rx + 18}" y="{ry + i * 24}">{nm}</text>'
+    lines = ["v = (3, 3) − (−1, 0) = (4, 3)", "u = v ÷ 5 = (0.8, 0.6)", "c = (1, 1.5)", "",
+             "读：(点 − c) · u", "(3, 0)：+0.7，像 A", "(−1, 2)：−1.3，像 B", "", "改：B 组平均 + 1 × v", "= A 组平均"]
+    for i, t in enumerate(lines):
+        s += f'<text class="tc" x="{rx}" y="{ry + 92 + i * 21}">{t}</text>'
+    H = P(0, -2)[1] + 14
+    return f'<svg viewBox="0 0 640 {H}" role="img" aria-label="2 维的例子：两组点、它们的平均、方向 v、中点 c 和投影为 0 的分界线">{s}</svg>'
+
+
+# ---------------------------------------------------------------- 图 7：第 0 层、第 2 层，各组字投影到 v 上
+extra = open(extra_txt, encoding="utf-8").read()
+PROJ = {}
+for layer in (0, 2):
+    blk = extra[extra.index(f"   第 {layer} 层："):]
+    blk = blk[blk.index("\n") + 1:]
+    rows = []
+    for ln in blk.splitlines():
+        mt = re.match(r"\s+(\S.*?)  ([\d,]+)  ([\d.]+)%  ((?:[+-]\d+\.\d+ ?){5})$", ln)
+        if not mt:
+            break
+        rows.append((mt.group(1), mt.group(2), float(mt.group(3)), [float(t) for t in mt.group(4).split()]))
+    assert len(rows) == 5, rows
+    PROJ[layer] = rows
+
+
+def proj_svg():
+    W, LW, PW, GAP, T, RH = 640, 196, 168, 52, 74, 30
+    names = [r[0] for r in PROJ[0]]
+    kind = lambda nm: 1 if "A 组" in nm else 2 if "B 组" in nm else 3
+    s, x = "", LW
+    for nm, k in [("A 组", 1), ("B 组", 2), ("别的字（只拿来投影，不参与找方向）", 3)]:
+        s += f'<rect class="k{k}" x="{x}" y="8" width="14" height="4" rx="2"/><text class="tc" x="{x + 20}" y="14">{nm}</text>'
+        x += 20 + sum(13 if ord(ch) > 255 else 7.5 for ch in nm) + 24
+    for r, nm in enumerate(names):
+        s += f'<text class="tc" x="{LW - 12}" y="{T + r * RH + 5}" text-anchor="end">{esc(nm)}</text>'
+    for p_, (layer, lo, hi, ticks, title) in enumerate([(0, -0.8, 0.8, [-0.5, 0, 0.5], "第 0 层（Embedding）"),
+                                                       (2, -6, 6, [-5, 0, 5], "第 2 层")]):
+        ox = LW + p_ * (PW + GAP)
+        X = lambda v: ox + (v - lo) / (hi - lo) * PW
+        s += f'<text class="tcb" x="{ox + PW / 2}" y="{T - 30}" text-anchor="middle">{title}</text>'
+        s += f'<text class="tcm" x="{ox + PW + 24}" y="{T - 30}" text-anchor="middle">正的</text>'
+        y0, y1 = T - 16, T + 4 * RH + 16
+        s += f'<line class="axis" x1="{ox}" y1="{y1}" x2="{ox + PW}" y2="{y1}"/>'
+        for t in ticks:
+            s += f'<line class="{"ref" if t == 0 else "grid"}" x1="{X(t):.1f}" y1="{y0}" x2="{X(t):.1f}" y2="{y1}"/>'
+            lab = "0" if t == 0 else f"{t:+g}".replace("-", "−")
+            s += f'<text class="tm" x="{X(t):.1f}" y="{y1 + 15}" text-anchor="middle">{lab}</text>'
+        for r, (nm, cnt, pos, q) in enumerate(PROJ[layer]):
+            k, y = kind(nm), T + r * RH
+            q10, q25, q50, q75, q90 = (X(v) for v in q)
+            tip = f"{esc(nm)}，第 {layer} 层：{cnt} 个，{pos:g}% 是正的；10%–90% 分位 {q[0]:+.2f} 到 {q[4]:+.2f}，中位数 {q[2]:+.2f}"
+            s += f'<g><title>{tip}</title><line class="w{k}" x1="{q10:.1f}" y1="{y}" x2="{q90:.1f}" y2="{y}"/>'
+            bw = max(q75 - q25, 4)
+            s += f'<rect class="bar{k}" x="{(q25 + q75) / 2 - bw / 2:.1f}" y="{y - 7}" width="{bw:.1f}" height="14" rx="3"/>'
+            if q75 - q25 > 6:
+                s += f'<line class="med" x1="{q50:.1f}" y1="{y - 7}" x2="{q50:.1f}" y2="{y + 7}"/>'
+            s += "</g>"
+            s += f'<text class="tm" x="{ox + PW + 40}" y="{y + 4}" text-anchor="end">{pos:g}%</text>'
+    H = T + 4 * RH + 16 + 40
+    s += f'<text class="tcm" x="{LW + PW + GAP / 2}" y="{H - 6}" text-anchor="middle">投影：减掉中点 c，再点乘 u。0 的右边像人名，左边像台词</text>'
+    return f'<svg viewBox="0 0 {W} {H}" role="img" aria-label="第 0 层和第 2 层，五组字投影到人名方向上的分布">{s}</svg>'
+
+
 body = open(body_path, encoding="utf-8").read()
 rep = {"{{CACHE_SVG}}": sized(cache_svg()), "{{HOOK_SVG}}": sized(hook_svg()), "{{SPEED_SVG}}": sized(speed_svg()),
-       "{{LENS_SVG}}": sized(lens_svg()), "{{STEER_SVG}}": sized(steer_svg())}
+       "{{LENS_SVG}}": sized(lens_svg()), "{{STEER_SVG}}": sized(steer_svg()),
+       "{{DIRTOY_SVG}}": sized(dirtoy_svg()), "{{PROJ_SVG}}": sized(proj_svg())}
 rep.update({f"{{{{OUT{i}}}}}": esc(o) for i, o in enumerate(OUT)})
 for k, v in rep.items():
     assert k in body, k
