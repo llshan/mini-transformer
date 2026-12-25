@@ -593,10 +593,18 @@ def mx_poshead():
                   mx(softmax_rows(S), nd=3, fixed=True, lab="权重：每一行最大的标出来了", hl=pk)))
 
 
-def mx_block():
-    a, b = R(30), R(3)
-    M = [a[0] + [0, 0], a[1] + [0, 0], [0, 0] + b[0], [0, 0] + b[1]]
-    return mxrow(mx(M, nd=3, lab="位置 1 上的 4 × 4 旋转矩阵", faint0=True, ann=["← 快的一对：R(30°)", "", "← 慢的一对：R(3°)", ""]))
+def block_rot(n):                     # 位置 n 上的 4 × 4 旋转矩阵：快的一对 30°、慢的一对 3°
+    a, b = R(30 * n), R(3 * n)
+    return [a[0] + [0, 0], a[1] + [0, 0], [0, 0] + b[0], [0, 0] + b[1]]
+
+
+def mx_block_mul(n, hl_row=0):
+    M, k = block_rot(n), [[2], [0], [2], [0]]
+    out = mm(M, k)
+    return mxrow(mx(M, nd=3, lab=f"位置 {n} 上的矩阵", faint0=True, hl={(hl_row, j) for j in range(4)},
+                    rlab=[f"快的一对 R({30 * n}°)", "", f"慢的一对 R({3 * n}°)", ""]), "×",
+                 mx(k, lab="'o' 的 k"), "=",
+                 mx(out, nd=2, fixed=True, lab="转完", hl={(hl_row, 0)}))
 
 
 THETA = [10000 ** (-i / 4) for i in range(4)]
@@ -656,7 +664,7 @@ body = open(body_path, encoding="utf-8").read()
 rep = {"{{ROT_SVG}}": ROT_SVG, "{{PREV_SVG}}": PREV_SVG, "{{DIALS_SVG}}": DIALS_SVG, "{{HAND_SVG}}": HAND_SVG,
        "{{POSHEAD_SVG}}": POSHEAD_SVG, "{{STRIP_SVG}}": STRIP_SVG, "{{PAIR_SVG}}": PAIR_SVG, "{{CLOCK_SVG}}": CLOCK_SVG, "{{DIST_SVG}}": DIST_SVG, "{{LEN_SVG}}": LEN_SVG,
        "{{MX_XW}}": mx_xw(), "{{MX_POSQK}}": mx_posqk(), "{{MX_QKT}}": mx_qkt(), "{{MX_S}}": mx_s(), "{{MX_RFORM}}": mx_rform(), "{{MX_REL}}": mx_rel(), "{{MX_QROT}}": mx_qrot(), "{{MX_DOT}}": mx_dot(),
-       "{{MX_TOYOU_ROPE}}": mx_toyou_rope(), "{{MX_POSHEAD}}": mx_poshead(), "{{MX_BLOCK}}": mx_block(),
+       "{{MX_TOYOU_ROPE}}": mx_toyou_rope(), "{{MX_POSHEAD}}": mx_poshead(), "{{MX_BLOCK_MUL}}": mx_block_mul(1), "{{MX_BLOCK7}}": mx_block_mul(7),
        "{{TAB_M8}}": tab_m8(), "{{TAB_SEQ}}": tab_seq(),
        "{{FLOW}}": esc(flow),
        "{{OUT_HAND}}": esc(hand), "{{OUT_MAIN}}": esc(main), "{{OUT_HEADS}}": esc(heads), "{{OUT_ORDER}}": esc(order),
