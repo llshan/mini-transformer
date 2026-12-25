@@ -72,6 +72,7 @@ python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt
 |---|---|
 | `docs/dayN.md`、`docs/dayN.html` | 每天的教程：白板提纲、编码指引、验收、讨论 |
 | `dayN_codelab.ipynb` | 动手版 codelab：每一步填空，运行检查单元即时看到 ✅ / ❌，最后训练和做实验。本地或 Google Colab 都能用 |
+| `dayN_codelab_solution.ipynb` | 完成版 codelab：参考答案已经填好，从头运行过，带全部输出。不用跑就能对答案、看每一步的预期结果 |
 | `dayN_skeleton.py` | 当天要填的骨架 |
 | `test_dayN.py` | 验收测试。默认测骨架；加上 `IMPL=solutions.dayN_solution` 测参考答案 |
 | `train_dayN.py` | 当天的训练脚本 |

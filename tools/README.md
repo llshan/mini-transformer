@@ -12,6 +12,7 @@
 | `build_day3_codelab.py`、`build_day3_html.py`、`day3_body.html`、`day3_train_output.txt` | Day 3 的同一套，用法和 Day 2 一样 |
 | `build_day4_codelab.py`、`build_day4_html.py`、`day4_body.html`、`day4_train_output.txt` | Day 4 的同一套，用法和 Day 2 一样 |
 | `build_day5_codelab.py`、`build_day5_html.py`、`day5_body.html`、`day5_train_output.txt` | Day 5 的同一套，用法和 Day 2 一样 |
+| `build_codelab_solutions.py` | 生成完成版 `dayN_codelab_solution.ipynb`：填好参考答案，从头运行一遍，检查没有报错、❌、⏳，去掉输出里的本机路径。`python tools/build_codelab_solutions.py 2` 只做 Day 2，不加数字就做全部 |
 
 ## 改 Day 2 的步骤（其他天把文件名里的 2 换成对应的数字）
 
@@ -27,13 +28,14 @@
 
    ```bash
    python tools/build_day2_html.py
-   python tools/build_day2_codelab.py --filled /tmp/day2_filled.ipynb
+   python tools/build_codelab_solutions.py 2   # 学生版 day2_codelab.ipynb 和完成版 day2_codelab_solution.ipynb 一起生成
    ```
 
-4. 验证：填好答案的 notebook 应该能从头跑完，没有 ❌；测试应该全部通过。
+   完成版会从头跑一遍，Day 2 约几分钟。只想改学生版、先不跑，用 `python tools/build_day2_codelab.py`。
+
+4. 验证：上一步没有报错，就说明完成版从头跑完了，没有 ❌、⏳。测试也应该全部通过：
 
    ```bash
-   jupyter nbconvert --to notebook --execute /tmp/day2_filled.ipynb --output /tmp/day2_run.ipynb
    IMPL=solutions.day2_solution pytest -q test_day2.py
    ```
 
