@@ -1,0 +1,2975 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Mini-Transformer Day 4 逐行代码精讲（带具体举例）</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --surface-2: #f1f5f9;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #475569;
+    --subtle: #64748b;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+    --accent-border: #bfdbfe;
+    --warn-bg: #fffbeb;
+    --warn-border: #fcd34d;
+    --warn-text: #92400e;
+    --good-bg: #ecfdf5;
+    --good-border: #6ee7b7;
+    --good-text: #065f46;
+    --ex-bg: #f0f9ff;
+    --ex-border: #38bdf8;
+    --ex-label: #0369a1;
+    --code-bg: #0f172a;
+    --code-text: #e2e8f0;
+    --code-ln: #64748b;
+    --kw: #c084fc;
+    --fn: #60a5fa;
+    --str: #86efac;
+    --num: #fbbf24;
+    --cmt: #64748b;
+    --cls: #38bdf8;
+    --dec: #f472b6;
+    --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 4px 14px rgba(15, 23, 42, 0.04);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.65;
+  }
+
+  body.hide-ex .ex { display: none; }
+
+  .container {
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 28px 20px 64px;
+  }
+
+  header {
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+    color: #fff;
+    border-radius: 16px;
+    padding: 28px 32px;
+    margin-bottom: 24px;
+    box-shadow: var(--shadow);
+  }
+
+  header h1 {
+    margin: 0 0 8px;
+    font-size: 26px;
+    letter-spacing: -0.01em;
+  }
+
+  header p {
+    margin: 0;
+    color: #cbd5e1;
+    font-size: 15px;
+  }
+
+  .pipeline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+  }
+
+  .pipe-node {
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 10px;
+    padding: 7px 12px;
+    font-size: 13px;
+  }
+
+  .pipe-node strong {
+    display: block;
+    color: #fff;
+    font-size: 13px;
+  }
+
+  .pipe-node span {
+    color: #93c5fd;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+  }
+
+  .pipe-arrow {
+    color: #93c5fd;
+    font-weight: 700;
+    font-size: 16px;
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 18px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 4px 12px;
+  }
+
+  .pill code {
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 20px;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: rgba(248, 250, 252, 0.94);
+    backdrop-filter: blur(8px);
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tab-btn {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    padding: 9px 15px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .tab-btn:hover {
+    border-color: var(--accent-border);
+    color: var(--accent);
+  }
+
+  .tab-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.28);
+  }
+
+  .toggle-ex-btn {
+    margin-left: auto;
+    border: 1px solid var(--ex-border);
+    background: var(--ex-bg);
+    color: var(--ex-label);
+    padding: 8px 13px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .toggle-ex-btn:hover {
+    background: #e0f2fe;
+  }
+
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  .section-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    margin-bottom: 22px;
+    overflow: hidden;
+    box-shadow: var(--shadow);
+  }
+
+  .section-head {
+    padding: 16px 22px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-2);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .section-head h2 {
+    margin: 0;
+    font-size: 17px;
+    color: var(--text);
+  }
+
+  .section-head .range {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    color: var(--accent);
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    padding: 2px 9px;
+    border-radius: 999px;
+  }
+
+  .section-summary {
+    padding: 12px 22px;
+    font-size: 14px;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+    background: #fcfdff;
+  }
+
+  .line-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .line-row {
+    border-bottom: 1px solid var(--border);
+    transition: background 0.12s ease;
+  }
+
+  .line-row:last-child { border-bottom: none; }
+
+  .line-row.blank-row td.code-cell {
+    padding-top: 3px;
+    padding-bottom: 3px;
+  }
+
+  .line-row.blank-row td.note-cell {
+    padding-top: 3px;
+    padding-bottom: 3px;
+    color: #cbd5e1;
+    font-size: 12px;
+  }
+
+  .line-row:not(.blank-row):hover td.note-cell { background: #f8fbff; }
+  .line-row:not(.blank-row):hover td.code-cell { background: #172554; }
+  .line-row.selected td.note-cell { background: #dbeafe; }
+  .line-row.selected td.code-cell { background: #1e3a8a; }
+
+  td.code-cell {
+    width: 47%;
+    background: var(--code-bg);
+    color: var(--code-text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    font-size: 13px;
+    line-height: 1.55;
+    padding: 8px 14px 8px 0;
+    vertical-align: top;
+    white-space: pre;
+    overflow-x: auto;
+    border-right: 1px solid #1e293b;
+  }
+
+  .code-inner {
+    display: flex;
+    align-items: flex-start;
+  }
+
+  .ln {
+    display: inline-block;
+    width: 44px;
+    flex-shrink: 0;
+    text-align: right;
+    padding-right: 12px;
+    color: var(--code-ln);
+    user-select: none;
+  }
+
+  .src {
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  td.note-cell {
+    width: 53%;
+    padding: 9px 18px;
+    vertical-align: top;
+    font-size: 14px;
+    color: var(--text);
+  }
+
+  .note-cell code, .callout code, .lab-card code, .section-summary code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12.5px;
+    background: #eef2ff;
+    color: #1e40af;
+    padding: 1px 5px;
+    border-radius: 5px;
+  }
+
+  .ex {
+    margin-top: 7px;
+    padding: 7px 11px;
+    background: var(--ex-bg);
+    border-left: 3px solid var(--ex-border);
+    border-radius: 0 8px 8px 0;
+    font-size: 13px;
+    color: #1e293b;
+    line-height: 1.55;
+  }
+
+  .ex-tag {
+    display: inline-block;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--ex-label);
+    background: #e0f2fe;
+    padding: 0 6px;
+    border-radius: 4px;
+    margin-right: 6px;
+  }
+
+  .ex pre {
+    margin: 5px 0 0;
+    padding: 6px 9px;
+    background: #ffffff;
+    border: 1px solid #bae6fd;
+    border-radius: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.45;
+    overflow-x: auto;
+    color: #0f172a;
+  }
+
+  .shape-tag {
+    display: inline-block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11.5px;
+    font-weight: 600;
+    background: var(--good-bg);
+    color: var(--good-text);
+    border: 1px solid var(--good-border);
+    padding: 0 6px;
+    border-radius: 6px;
+    margin-left: 4px;
+  }
+
+  .callout {
+    margin: 0;
+    padding: 13px 22px;
+    font-size: 13.5px;
+    border-top: 1px solid var(--border);
+  }
+
+  .callout.warn {
+    background: var(--warn-bg);
+    color: var(--warn-text);
+    border-top-color: var(--warn-border);
+  }
+
+  .callout.info {
+    background: var(--accent-soft);
+    color: #1e3a8a;
+    border-top-color: var(--accent-border);
+  }
+
+  /* Syntax colors */
+  .tok-kw { color: var(--kw); font-weight: 600; }
+  .tok-fn { color: var(--fn); }
+  .tok-cls { color: var(--cls); font-weight: 600; }
+  .tok-str { color: var(--str); }
+  .tok-num { color: var(--num); }
+  .tok-cmt { color: var(--cmt); font-style: italic; }
+  .tok-dec { color: var(--dec); }
+
+  /* Interactive Labs */
+  .lab-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+    gap: 20px;
+  }
+
+  .lab-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px 22px;
+    box-shadow: var(--shadow);
+  }
+
+  .lab-card h3 { margin: 0 0 8px; font-size: 17px; }
+  .lab-card p.desc { margin: 0 0 16px; font-size: 13.5px; color: var(--muted); }
+
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  .slider-row input[type="range"] { flex: 1; accent-color: var(--accent); }
+
+  .temp-badge {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-weight: 700;
+    font-size: 15px;
+    color: var(--accent);
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    padding: 3px 10px;
+    border-radius: 8px;
+    min-width: 78px;
+    text-align: center;
+  }
+
+  .bar-list { display: flex; flex-direction: column; gap: 9px; margin-bottom: 14px; }
+
+  .bar-item {
+    display: grid;
+    grid-template-columns: 44px 1fr 56px;
+    align-items: center;
+    gap: 10px;
+    font-size: 13.5px;
+  }
+
+  .char-box {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-weight: 700;
+    text-align: center;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 3px 0;
+  }
+
+  .bar-track { height: 22px; background: var(--surface-2); border-radius: 6px; overflow: hidden; }
+  .bar-fill { height: 100%; background: linear-gradient(90deg, #3b82f6, #2563eb); border-radius: 6px; transition: width 0.12s ease; }
+  .bar-pct { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; text-align: right; color: var(--muted); font-size: 13px; }
+
+  .stat-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 12px;
+    background: var(--surface-2);
+    border-radius: 10px;
+    font-size: 13.5px;
+  }
+
+  .shift-demo { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow-x: auto; }
+  .char-strip { display: flex; gap: 4px; margin: 8px 0; flex-wrap: wrap; }
+
+  .ch-cell {
+    width: 30px;
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.12s ease;
+  }
+
+  .ch-cell.in-x { background: #dbeafe; border-color: #60a5fa; color: #1e40af; }
+  .ch-cell.in-y { background: #dcfce7; border-color: #4ade80; color: #166534; }
+  .ch-cell.active-pair { transform: translateY(-2px); box-shadow: 0 2px 6px rgba(37, 99, 235, 0.3); border-width: 2px; }
+
+  .btn-group { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+  .mini-btn { border: 1px solid var(--border); background: var(--surface); padding: 4px 10px; border-radius: 7px; font-size: 12.5px; cursor: pointer; }
+  .mini-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  footer { margin-top: 28px; text-align: center; font-size: 13px; color: var(--subtle); }
+
+  @media (max-width: 860px) {
+    .line-table, .line-table tbody, .line-row, td.code-cell, td.note-cell { display: block; width: 100%; }
+    td.code-cell { border-right: none; border-bottom: 1px dashed #334155; }
+    td.note-cell { padding: 8px 14px 12px; }
+    .line-row.blank-row { display: none; }
+    .toggle-ex-btn { margin-left: 0; }
+  }
+
+  /* Day 2 additions */
+  .line-table { table-layout: fixed; }
+  .mini-table { border-collapse: collapse; margin: 8px 0 6px; font-size: 13px; background: #fff; color: var(--text); }
+  .mini-table th, .mini-table td { border: 1px solid var(--border); padding: 4px 10px; text-align: left; vertical-align: top; }
+  .mini-table th { background: var(--surface-2); font-weight: 600; }
+  .mini-table td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; white-space: nowrap; }
+  .mini-table tr.hit td { background: #dbeafe; }
+  .lab-card .mini-table { width: 100%; }
+
+  .calc-grid {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 6px 14px;
+    align-items: baseline;
+    padding: 12px 14px;
+    background: var(--surface-2);
+    border-radius: 10px;
+    font-size: 13.5px;
+    margin-bottom: 12px;
+  }
+  .calc-grid .k { color: var(--muted); }
+  .calc-grid .v { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+
+  .lab-note { padding: 9px 12px; border-radius: 10px; font-size: 13px; border: 1px solid; }
+  .lab-note.warn { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn-text); }
+  .lab-note.good { background: var(--good-bg); border-color: var(--good-border); color: var(--good-text); }
+  .lab-note code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; }
+
+  .mini-btn.on, .mini-btn.on:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  /* Day 3 additions */
+  .lab-card.lab-wide { grid-column: 1 / -1; }
+  .grp-label { font-size: 12.5px; color: var(--muted); font-weight: 600; align-self: center; margin-right: 2px; }
+
+  .mask-wrap { overflow-x: auto; }
+  .mask-table { border-collapse: separate; border-spacing: 3px; margin: 2px 0 12px; font-size: 12.5px; }
+  .mask-table th { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-weight: 600; color: var(--muted); padding: 0 4px; }
+  .mask-table th.row-head { text-align: right; white-space: nowrap; cursor: pointer; }
+  .mask-table th.row-sel, .mask-table th.col-sel { color: var(--accent); }
+  .mcell { width: 30px; height: 28px; text-align: center; border-radius: 6px; border: 1px solid var(--border); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-weight: 700; cursor: pointer; transition: all 0.12s ease; }
+  .mcell.on { background: #dbeafe; border-color: #93c5fd; color: #1e40af; }
+  .mcell.off { background: var(--surface-2); color: #94a3b8; }
+  .mcell.in-row { box-shadow: inset 0 0 0 1px var(--accent); }
+  .mcell.picked { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  .att-io { overflow-x: auto; margin-bottom: 10px; }
+  .att-in td, .att-in th { text-align: center; }
+  .att-in td { padding: 3px 4px; }
+  .num-in { width: 48px; padding: 3px 4px; border: 1px solid var(--border); border-radius: 6px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; text-align: right; }
+  .num-in:focus { outline: 2px solid var(--accent-border); border-color: var(--accent); }
+  .mat-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+  .mat-box { background: var(--surface-2); border-radius: 10px; padding: 8px 10px; }
+  .mat-title { font-size: 12.5px; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+  .mat { border-collapse: collapse; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; }
+  .mat td { padding: 3px 7px; text-align: right; border: 1px solid var(--border); background: #fff; min-width: 48px; }
+  .mat th { padding: 2px 6px; color: var(--muted); font-weight: 600; font-size: 11.5px; text-align: right; }
+  .mat td.ninf { color: #94a3b8; }
+  .mat td.leak { box-shadow: inset 0 0 0 2px #f59e0b; }
+  .mat td.sum { background: transparent; border: none; color: var(--muted); }
+
+  .spark { display: flex; align-items: flex-end; gap: 1px; height: 90px; padding: 4px; background: var(--surface-2); border-radius: 8px; }
+  .spark-bar { flex: 1; min-height: 1px; background: linear-gradient(180deg, #3b82f6, #2563eb); border-radius: 2px 2px 0 0; }
+  .spark-cap { font-size: 12px; color: var(--subtle); margin: 4px 0 12px; }
+
+  .cc-cols { display: flex; gap: 3px; flex-wrap: wrap; margin: 4px 0 12px; }
+  .cc-col { width: 24px; display: flex; flex-direction: column; align-items: center; }
+  .cc-track { width: 100%; height: 60px; background: var(--surface-2); border-radius: 6px; display: flex; align-items: flex-end; overflow: hidden; }
+  .cc-fill { width: 100%; background: linear-gradient(180deg, #f59e0b, #d97706); }
+  .cc-val { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 10px; color: var(--muted); margin-top: 2px; white-space: nowrap; }
+  .ch-cell.changed { background: #fef3c7; border-color: #f59e0b; color: #92400e; }
+  #cc-base, #cc-mod { gap: 3px; }
+  #cc-base .ch-cell, #cc-mod .ch-cell { width: 24px; }
+
+  /* Day 4 additions */
+  .nc { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 26px; padding: 0 3px; border-radius: 5px; border: 1px solid var(--border); background: var(--surface-2); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; font-weight: 600; }
+  .nc.p0 { background: #dbeafe; border-color: #93c5fd; color: #1e40af; }
+  .nc.p1 { background: #dcfce7; border-color: #86efac; color: #166534; }
+  .nc.p2 { background: #fef3c7; border-color: #fcd34d; color: #92400e; }
+  .nc.p3 { background: #ede9fe; border-color: #c4b5fd; color: #5b21b6; }
+  .nc.bad { box-shadow: inset 0 0 0 2px #f97316; }
+  .nc.future { box-shadow: inset 0 0 0 2px #dc2626; }
+  .sm-wrap { overflow-x: auto; margin-bottom: 10px; }
+  .sm-block { background: var(--surface-2); border-radius: 10px; padding: 8px 10px; margin-bottom: 10px; display: inline-block; min-width: 100%; }
+  .sm-title { font-size: 12.5px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+  .sm-row { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
+  .sm-lab { width: 46px; flex: none; font-size: 12px; color: var(--muted); text-align: right; white-space: nowrap; }
+  .sm-grp { display: inline-flex; gap: 2px; padding: 2px; border-radius: 6px; }
+  .sm-grp.g-on { background: #fff; box-shadow: inset 0 0 0 1px var(--border); }
+  .sm-gl { display: inline-flex; justify-content: center; font-size: 11px; color: var(--subtle); }
+  .sm-heads { display: flex; flex-wrap: wrap; gap: 10px; }
+  .sm-head { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; }
+  .sm-legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; color: var(--muted); margin: 2px 0 10px; align-items: center; }
+  .sm-legend .nc { min-width: 22px; height: 20px; }
+
+  .kv-rows { overflow-x: auto; margin-bottom: 10px; }
+  .kv-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+  .kv-lab { width: 150px; flex: none; font-size: 12.5px; color: var(--muted); }
+  .kv-cells { display: flex; flex-wrap: wrap; gap: 3px; }
+  .kvc { width: 30px; height: 34px; border-radius: 6px; border: 1px solid rgba(15, 23, 42, 0.12); display: inline-flex; flex-direction: column; align-items: center; justify-content: center; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; cursor: pointer; line-height: 1.1; }
+  .kvc small { font-size: 9px; opacity: 0.75; }
+  .kvc b { font-size: 12px; }
+  .kvc.sel { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .kvc.dim { opacity: 0.35; }
+
+  .kvcalc-in { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 14px; margin-bottom: 12px; font-size: 13px; }
+  .kvcalc-in label { display: flex; flex-direction: column; gap: 3px; color: var(--muted); }
+  .kvcalc-in .num-in { width: 100%; }
+  .big-num { font-size: 20px; font-weight: 700; color: var(--accent); }
+
+  .qk-table td, .qk-table th { text-align: center; vertical-align: middle; }
+  .qk-table .bar-track { width: 110px; height: 14px; display: inline-block; vertical-align: middle; }
+  .qk-table .bar-fill { display: block; }
+  .qk-table td.lbl { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Mini-Transformer Day 4 逐行代码精讲（带具体举例）</h1>
+    <p>左代码、右精讲 + 蓝色“举例”块，完整覆盖 <code>solutions/day4_solution.py</code>，并对照 <code>day4_skeleton.py</code> 的 4 个 TODO。页面上的计算结果都是用 PyTorch 实际跑出来的；loss 等训练结果引自教程里的实际输出（换一台机器，第三位小数可能不一样）。点击任意行可锁定高亮。</p>
+    <div class="pipeline">
+      <div class="pipe-node"><strong>idx</strong><span>[32, 64]</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>embed → attn_norm</strong><span>[32, 64, 64]</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>q_proj → q_norm</strong><span>[32, 64, 64]</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>k_proj → k_norm，v_proj</strong><span>[32, 64, 16] 各一份</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>split_heads</strong><span>q [32, 8, 64, 8]，k、v [32, 2, 64, 8]</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>repeat_kv</strong><span>k、v [32, 8, 64, 8]</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>attention（Day 3）</strong><span>打分 [32, 8, 64, 64]</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>merge_heads → o_proj</strong><span>[32, 64, 64]</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>x + 增量 → MLP，x + 增量</strong><span>[32, 64, 64]</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>norm_f → x @ w.T</strong><span>[32, 64, 65]</span></div>
+    </div>
+  </header>
+
+  <div class="legend">
+    <span class="pill"><code>B</code> batch：一次喂几段文字（32）</span>
+    <span class="pill"><code>T</code> 每段几个字符（64）</span>
+    <span class="pill"><code>D</code> 残差流宽度 <code>d_model</code>（64）</span>
+    <span class="pill"><code>H</code> Q 头数 <code>n_heads</code>（8）</span>
+    <span class="pill"><code>n_kv</code> KV 头数 <code>n_kv_heads</code>（GQA 时 2）</span>
+    <span class="pill"><code>hd</code> 每个头的维数 <code>head_dim</code> = D / H（8，√8 ≈ 2.83）</span>
+    <span class="pill"><code>V</code> 词表大小（65）</span>
+    <span class="pill"><code>hidden_dim</code> SwiGLU 中间层宽度（176）</span>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab-btn active" data-tab="sol">1. solutions/day4_solution.py（74 行）</button>
+    <button class="tab-btn" data-tab="todo">2. day4_skeleton.py 的 4 个 TODO</button>
+    <button class="tab-btn" data-tab="pit">3. 常见坑（错误写法实测）</button>
+    <button class="tab-btn" data-tab="shape">4. 形状、参数量、KV 缓存</button>
+    <button class="tab-btn" data-tab="lab">5. 互动图解（拆头 / GQA / KV 缓存 / QK-Norm）</button>
+    <button class="toggle-ex-btn" id="toggle-ex" type="button">隐藏举例</button>
+  </div>
+
+  <div id="tab-sol" class="tab-panel active"></div>
+  <div id="tab-todo" class="tab-panel"></div>
+  <div id="tab-pit" class="tab-panel"></div>
+  <div id="tab-shape" class="tab-panel"></div>
+
+  <div id="tab-lab" class="tab-panel">
+    <div class="lab-grid">
+      <div class="lab-card lab-wide">
+        <h3>实验 A：拆头与合头，每个数去了哪儿</h3>
+        <p class="desc">x 里的数就是 0、1、2……按顺序排的，颜色表示它原来属于哪个位置。拆头、合头只是在搬这些数，中间不做计算（真实模型里，拆头和合头之间还有一次 attention）。换成错误写法，看数字怎么混进别的位置：橙色框是放错了位置的数；红色框更糟：后面位置的数跑到了<strong>前面</strong>的位置（等于偷看）。</p>
+        <div class="btn-group">
+          <span class="grp-label">预设</span>
+          <button class="mini-btn" onclick="setSm(6, 3, 2)">教程例子：D = 6，3 个头，2 个位置</button>
+          <button class="mini-btn" onclick="setSm(8, 4, 3)">D = 8，4 个头，3 个位置</button>
+          <button class="mini-btn" onclick="setSm(12, 1, 3)">只有 1 个头</button>
+        </div>
+        <div class="slider-row">
+          <label for="sm-d"><strong>D</strong></label>
+          <input id="sm-d" type="range" min="2" max="12" step="1" value="6" />
+          <span class="temp-badge" id="sm-d-val">D = 6</span>
+          <label for="sm-t"><strong>T</strong></label>
+          <input id="sm-t" type="range" min="1" max="4" step="1" value="2" />
+          <span class="temp-badge" id="sm-t-val">T = 2</span>
+        </div>
+        <div class="btn-group" id="sm-h-btns"></div>
+        <div class="btn-group">
+          <span class="grp-label">拆头</span>
+          <button class="mini-btn sm-split" data-mode="right">view(B, T, H, hd).transpose(1, 2)（参考答案）</button>
+          <button class="mini-btn sm-split" data-mode="wrong">view(B, H, T, hd)（坑 1）</button>
+        </div>
+        <div class="btn-group">
+          <span class="grp-label">合头</span>
+          <button class="mini-btn sm-merge" data-mode="right">transpose(1, 2).reshape(B, T, D)（参考答案）</button>
+          <button class="mini-btn sm-merge" data-mode="wrong">直接 reshape(B, T, D)（坑 2）</button>
+        </div>
+        <div class="sm-legend" id="sm-legend"></div>
+        <div class="sm-wrap" id="sm-view"></div>
+        <div class="calc-grid" id="sm-calc"></div>
+        <div class="lab-note good" id="sm-note"></div>
+      </div>
+
+      <div class="lab-card">
+        <h3>实验 B：repeat_kv，哪个 Q 头用哪个 KV 头</h3>
+        <p class="desc">每个格子是一个 Q 头，下面的大数字是它用的 KV 头，颜色也按 KV 头分。点一个 Q 头，看它在两种排法下分别去找谁。</p>
+        <div class="btn-group">
+          <span class="grp-label">预设</span>
+          <button class="mini-btn" onclick="setRep(8, 2)">今天（8 / 2）</button>
+          <button class="mini-btn" onclick="setRep(8, 8)">普通多头（8 / 8）</button>
+          <button class="mini-btn" onclick="setRep(8, 1)">MQA（8 / 1）</button>
+          <button class="mini-btn" onclick="setRep(32, 8)">Llama 3.1 8B（32 / 8）</button>
+          <button class="mini-btn" onclick="setRep(40, 8)">OLMo 2 32B（40 / 8）</button>
+        </div>
+        <div class="slider-row">
+          <label for="rep-q"><strong>Q 头</strong></label>
+          <input id="rep-q" type="range" min="1" max="40" step="1" value="8" />
+          <span class="temp-badge" id="rep-q-val">8 个</span>
+        </div>
+        <div class="btn-group" id="rep-kv-btns"></div>
+        <div class="kv-rows" id="rep-view"></div>
+        <div class="calc-grid" id="rep-calc"></div>
+        <div class="lab-note good" id="rep-note"></div>
+      </div>
+
+      <div class="lab-card">
+        <h3>实验 C：KV 缓存计算器</h3>
+        <p class="desc">2 × 层数 × KV 头数 × head_dim × 长度 × batch × 每个数的字节数，和 <code>kv_cache_bytes</code> 一样。“Q 头数”只用来算“假如每个 Q 头都有自己的 K、V”要多少。</p>
+        <div class="btn-group">
+          <span class="grp-label">预设</span>
+          <button class="mini-btn kv-preset" data-p="llama">Llama 3.1 8B，128K</button>
+          <button class="mini-btn kv-preset" data-p="olmo7">OLMo 2 7B</button>
+          <button class="mini-btn kv-preset" data-p="olmo32">OLMo 2 32B</button>
+          <button class="mini-btn kv-preset" data-p="test1">测试第一题</button>
+          <button class="mini-btn kv-preset" data-p="today">今天的模型（一个 batch）</button>
+        </div>
+        <div class="kvcalc-in">
+          <label>层数<input class="num-in" id="kv-L" type="number" min="1" max="128" step="1" /></label>
+          <label>Q 头数<input class="num-in" id="kv-nq" type="number" min="1" max="128" step="1" /></label>
+          <label>KV 头数<input class="num-in" id="kv-nkv" type="number" min="1" max="128" step="1" /></label>
+          <label>head_dim<input class="num-in" id="kv-hd" type="number" min="1" max="256" step="1" /></label>
+          <label>batch（几条序列）<input class="num-in" id="kv-b" type="number" min="1" max="64" step="1" /></label>
+        </div>
+        <div class="slider-row">
+          <label for="kv-T"><strong>长度</strong></label>
+          <input id="kv-T" type="range" min="0" max="20" step="1" value="17" />
+          <span class="temp-badge" id="kv-T-val">131,072</span>
+        </div>
+        <div class="btn-group">
+          <span class="grp-label">每个数</span>
+          <button class="mini-btn kv-bpv" data-b="4">4 字节（fp32）</button>
+          <button class="mini-btn kv-bpv" data-b="2">2 字节（bf16）</button>
+          <button class="mini-btn kv-bpv" data-b="1">1 字节（8 位）</button>
+        </div>
+        <div class="calc-grid" id="kv-calc"></div>
+        <div class="lab-note good" id="kv-note"></div>
+      </div>
+
+      <div class="lab-card lab-wide">
+        <h3>实验 D：QK-Norm，把 W_q 放大 c 倍</h3>
+        <p class="desc">一个手算大小的单头例子：hd = 4（打分除以 √4 = 2），4 个位置的字依次是 q、o、e、u，看最后一位 'u' 的注意力。它的 q 在 c = 1 时是 [1, 0.5, 0, 0]；4 个 k 是 [1, 0, 0.5, 0]、[0, 1, 0, 0.5]、[0, 0, 1, 0]、[0, 0, 0, 1]。<code>W_q</code> 放大 c 倍，q 就放大 c 倍。右边加了 QK-Norm：q、k 先过 RMSNorm（eps = 1e-6），再乘上权重 g（q_norm、k_norm 的权重这里都取同一个数 g）。</p>
+        <div class="btn-group">
+          <span class="grp-label">放大谁</span>
+          <button class="mini-btn qk-both" data-both="0">只放大 W_q</button>
+          <button class="mini-btn qk-both" data-both="1">W_q、W_k 一起放大（测试的做法）</button>
+        </div>
+        <div class="slider-row">
+          <label for="qk-c"><strong>c</strong></label>
+          <input id="qk-c" type="range" min="0" max="12" step="1" value="0" />
+          <span class="temp-badge" id="qk-c-val">c = 1</span>
+        </div>
+        <div class="slider-row">
+          <label for="qk-g"><strong>g</strong></label>
+          <input id="qk-g" type="range" min="2" max="12" step="1" value="4" />
+          <span class="temp-badge" id="qk-g-val">g = 1</span>
+        </div>
+        <div class="att-io"><table class="mini-table qk-table" id="qk-table"></table></div>
+        <div class="calc-grid" id="qk-calc"></div>
+        <div class="lab-note good" id="qk-note"></div>
+      </div>
+    </div>
+
+    <div class="section-card" style="margin-top:20px;">
+      <div class="section-head">
+        <h2>多头、GQA、QK-Norm：一页纸</h2>
+        <span class="range">核心直觉</span>
+      </div>
+      <div style="padding:16px 22px;font-size:14px;color:var(--text);">
+        <p style="margin-top:0;"><strong>多头：</strong>一次 softmax 只能得到一种加权平均。把 D = 64 维切成 8 段，每段各做一次 Day 3 的注意力，同时按 8 种标准去找，再拼回 64 维、过 <code>o_proj</code>：</p>
+        <p style="font-family:ui-monospace,Menlo,monospace;background:var(--surface-2);padding:10px 14px;border-radius:8px;margin:10px 0;">
+          head<sub>h</sub> = softmax( q<sub>h</sub> k<sub>g(h)</sub><sup>T</sup> / √hd + mask ) v<sub>g(h)</sub>，　out = concat(head<sub>0</sub>, …, head<sub>7</sub>) · W<sub>o</sub><sup>T</sup>
+        </p>
+        <p>普通多头 g(h) = h；GQA 时 g(h) = h // n_rep，相邻的 n_rep 个 Q 头共用一份 K、V（<code>repeat_interleave</code>）。参数量还是 4D²，GQA 让 <code>k_proj</code>、<code>v_proj</code> 变小，生成时的 KV 缓存按 n_kv / H 的比例变小。</p>
+        <p><strong>QK-Norm：</strong>q = RMSNorm(x W<sub>q</sub><sup>T</sup>)，k 同样。<code>W_q</code>、<code>W_k</code> 再大，打分的大小也只由 <code>q_norm</code>、<code>k_norm</code> 的权重决定。OLMo 2 在拆头之前对所有头一起做；Qwen3、Gemma 3 每个头单独做。</p>
+        <p><strong>训练结果（教程第四部分）：</strong>1 层、学习率 3e-3、2000 步，Day 3 单头 2.365，8 头 2.341，8 头 GQA（2 个 KV 头）2.345，GQA 每个字每层只存 32 个数（另外两个是 128 个）。8 个头确实分了工：头 4 专找 'q'，头 1 在空格处专找标点。学习率调到 3e-2，不加 QK-Norm 的打分涨到 5,672（单头）和 1,073（8 头），加了以后是 10 和 13。</p>
+        <p style="margin-bottom:0;"><strong>还缺什么：顺序。</strong>每个头都只能按“是什么字”去找，不知道“在哪儿”，所以分了工，loss 也只好了 0.02。教程的课后思考题里，提前加上 Day 5 的 RoPE（同样训练 2000 步）：1 个头 1.91，8 个头 1.81，差距变成 0.1。</p>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    Mini-Transformer Day 4 逐行精讲（带具体举例）· 源码路径：<code>solutions/day4_solution.py</code> &amp; <code>day4_skeleton.py</code> · 教程：<code>docs/day4.md</code>
+  </footer>
+</div>
+
+<script>
+// Tuple format: [lineNumber, sourceCode, explanationHtml, optionalExampleHtml]
+
+const SOL_SECTIONS = [
+ {
+  "title": "1. 模块说明与导入",
+  "range": "L1 – L10",
+  "summary": "Day 1–3 的部件全部从参考答案导入。今天新写的只有 4 样：拆头与合头、<code>repeat_kv<\/code>、多头注意力、KV 缓存公式。",
+  "lines": [
+   [
+    1,
+    "\"\"\"Day 4 参考答案。先自己写，写完或卡住再看。\"\"\"",
+    "模块 docstring。和前几天一样：先自己写，写完或卡住再看。"
+   ],
+   [
+    2,
+    "import torch",
+    "导入 PyTorch。今天新用到的张量操作是 <code>view<\/code>、<code>transpose<\/code>、<code>reshape<\/code>、<code>repeat_interleave<\/code>。"
+   ],
+   [
+    3,
+    "import torch.nn as nn",
+    "导入 <code>nn<\/code>。今天新用到 <code>nn.Identity<\/code>：不加 QK-Norm 时拿它占位，原样输出，没有参数。"
+   ],
+   [
+    4,
+    "",
+    ""
+   ],
+   [
+    5,
+    "from solutions.day1_solution import CharTokenizer, ManualEmbedding, stable_softmax  # noqa: F401",
+    "从 Day 1 导入三个部件。这个文件里一个都没直接用，是给训练脚本用的：它写的是 <code>m.CharTokenizer<\/code>。<code># noqa: F401<\/code> 告诉代码检查工具“导入了没用到”是故意的。"
+   ],
+   [
+    6,
+    "from solutions.day2_solution import ManualLinear, RMSNorm, SwiGLU, swiglu_hidden_dim  # noqa: F401",
+    "从 Day 2 导入，四个都用得到：4 个投影是 <code>ManualLinear<\/code>；<code>q_norm<\/code>、<code>k_norm<\/code> 和 block 里的两个归一化都是 <code>RMSNorm<\/code>；MLP 是 <code>SwiGLU<\/code>；<code>swiglu_hidden_dim<\/code> 算 MLP 的宽度。",
+    "测试也从这里取：<code>test_day4.py<\/code> 第 20 行写的是 <code>_m.ManualLinear, _m.RMSNorm<\/code>，用来检查 4 个投影是不是 <code>ManualLinear<\/code>、<code>q_norm<\/code> 是不是 <code>RMSNorm<\/code>。"
+   ],
+   [
+    7,
+    "from solutions.day3_solution import attention, causal_mask  # noqa: F401",
+    "Day 3 的 <code>attention<\/code>，今天一行都不用改，直接拿来算多头。<code>causal_mask<\/code> 这里没用到，留给别的脚本取。",
+    "Day 3 的 <code>attention<\/code> 只在最后两维 <code>[T, d]<\/code> 上算，前面有几维都当成 batch。实测：传进 <code>[32, 8, 64, 8]<\/code> 的 q、k、v，打分是 <code>[32, 8, 64, 64]<\/code>，输出是 <code>[32, 8, 64, 8]<\/code>；<code>causal_mask(64)<\/code> 是 <code>[64, 64]<\/code>，自动广播到 32 × 8 张表上。"
+   ],
+   [
+    8,
+    "from solutions.day3_solution import MinimalLM as Day3LM",
+    "把 Day 3 的模型改名成 <code>Day3LM<\/code> 导入。L67 继承它，只换掉 <code>blocks<\/code>。训练脚本也拿 Day 3 的模型当单头的对照组。"
+   ],
+   [
+    9,
+    "",
+    ""
+   ],
+   [
+    10,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "2. split_heads：拆头",
+  "range": "L11 – L15 · TODO 1",
+  "summary": "<span class='shape-tag'>[B, T, H·hd]<\/span> → <span class='shape-tag'>[B, H, T, hd]<\/span>。不新增参数，也不搬数据：只是把每个位置的 D 个数<strong>看成<\/strong> H 段，再把“头”这一维挪到 T 前面。",
+  "callout": [
+   {
+    "type": "info",
+    "html": "<strong>手算例子（教程 1.2 节，训练脚本第 0 步实测）：<\/strong>D = 6，拆成 3 个头，每个头 2 维。<code>x = torch.arange(12.0).view(1, 2, 6)<\/code>，两个位置的向量是 [0..5] 和 [6..11]：<table class='mini-table'><tr><th><\/th><th>位置 0 的向量<\/th><th>位置 1 的向量<\/th><\/tr><tr><td>拆头之前<\/td><td class='mono'>[0, 1, 2, 3, 4, 5]<\/td><td class='mono'>[6, 7, 8, 9, 10, 11]<\/td><\/tr><tr><td>头 0<\/td><td class='mono'>[0, 1]<\/td><td class='mono'>[6, 7]<\/td><\/tr><tr><td>头 1<\/td><td class='mono'>[2, 3]<\/td><td class='mono'>[8, 9]<\/td><\/tr><tr><td>头 2<\/td><td class='mono'>[4, 5]<\/td><td class='mono'>[10, 11]<\/td><\/tr><\/table>每个位置的 6 个数切成三段 [0, 1] [2, 3] [4, 5]，头 h 拿第 h 段。同一个头里，两个位置拿的是同一段：头 1 拿位置 0 的 [2, 3] 和位置 1 的 [8, 9]。“互动图解”实验 A 可以改 D 和 H 看。"
+   },
+   {
+    "type": "warn",
+    "html": "<strong>坑：<\/strong>直接写 <code>x.view(B, n_heads, T, -1)<\/code>。形状一样是 <code>[B, H, T, hd]<\/code>，但 PyTorch 只会按存储顺序每 hd 个数切一段，依次填进去：上面的例子里，头 0 拿到 [0, 1] 和 [2, 3]，全是位置 0 的数；头 2 拿到 [8, 9] 和 [10, 11]，全是位置 1 的数。实测挂 5 个测试，见“常见坑”第 1 条。"
+   }
+  ],
+  "lines": [
+   [
+    11,
+    "def split_heads(x: torch.Tensor, n_heads: int) -> torch.Tensor:",
+    "输入 <span class='shape-tag'>[B, T, D]<\/span> 和头数 H，输出 <span class='shape-tag'>[B, H, T, hd]<\/span>，hd = D / H。q、k、v 都用它拆：q 拆成 <code>n_heads<\/code> 个头，k、v 拆成 <code>n_kv_heads<\/code> 个。"
+   ],
+   [
+    12,
+    "    B, T, _ = x.shape",
+    "取出 B 和 T。最后一维 D 用不上（下一行的 <code>-1<\/code> 会自己算出 hd），用 <code>_<\/code> 接住扔掉。",
+    "模型里 q 是 <code>[32, 64, 64]<\/code>：B = 32，T = 64。"
+   ],
+   [
+    13,
+    "    return x.view(B, T, n_heads, -1).transpose(1, 2)",
+    "两步。① <code>view(B, T, n_heads, -1)<\/code>：最后一维切成 <code>n_heads<\/code> 段，<code>-1<\/code> 让 PyTorch 自己算出每段几个数，得 <span class='shape-tag'>[B, T, H, hd]<\/span>。② <code>transpose(1, 2)<\/code>：交换第 1、2 维，得 <span class='shape-tag'>[B, H, T, hd]<\/span>。这样 Day 3 的 <code>attention<\/code> 把 B、H 都当成 batch，每个头各算各的。",
+    "D = 6 的例子逐步实测：<pre>x            (1, 2, 6)     位置 0 [0..5]，位置 1 [6..11]\nview         (1, 2, 3, 2)  位置 0：[[0,1], [2,3], [4,5]]\ntranspose    (1, 3, 2, 2)  头 0：[[0,1], [6,7]]\n                           头 1：[[2,3], [8,9]]\n                           头 2：[[4,5], [10,11]]<\/pre>两步都不复制数据：结果和 x 用的是同一块内存（<code>data_ptr()<\/code> 相同）。变的只是“读法”：view 以后步长（stride，每一维走一步要跳过几个数）是 <code>(12, 6, 2, 1)<\/code>，transpose 只是把中间两个对调成 <code>(12, 2, 6, 1)<\/code>。所以 transpose 以后张量“不连续”，<code>is_contiguous()<\/code> 是 <code>False<\/code>。<br>模型里：<code>[32, 64, 64]<\/code> → <code>[32, 64, 8, 8]<\/code> → <code>[32, 8, 64, 8]<\/code>。<br>D 不能被 H 整除时，<code>view<\/code> 直接报错：<code>split_heads(torch.zeros(1, 2, 6), 4)<\/code> 实测 <code>RuntimeError: shape '[1, 2, 4, -1]' is invalid for input of size 12<\/code>。不过 L29 的 assert 会先拦住。"
+   ],
+   [
+    14,
+    "",
+    ""
+   ],
+   [
+    15,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "3. merge_heads：合头",
+  "range": "L16 – L20 · TODO 1",
+  "summary": "<span class='shape-tag'>[B, H, T, hd]<\/span> → <span class='shape-tag'>[B, T, H·hd]<\/span>，split_heads 倒过来：先把“头”换回 T 后面，再把 H 段拼回一个 D 维向量。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong>两个坑（实测见“常见坑”第 2 条）：<\/strong>① 最后一步用 <code>view<\/code>：attention 的输出是连续存放的，transpose 以后就不连续了，<code>view<\/code> 报错，挂 6 个测试。② 忘了先 transpose，直接 <code>reshape(B, T, H * hd)<\/code>：不报错，但不同位置的数混在了一起，挂 5 个。"
+  },
+  "lines": [
+   [
+    16,
+    "def merge_heads(x: torch.Tensor) -> torch.Tensor:",
+    "输入 <span class='shape-tag'>[B, H, T, hd]<\/span>，也就是 <code>attention<\/code> 的输出。"
+   ],
+   [
+    17,
+    "    B, H, T, hd = x.shape",
+    "四个维度都取出来，下一行要用 H × hd 拼回 D。",
+    "模型里：B = 32，H = 8，T = 64，hd = 8。"
+   ],
+   [
+    18,
+    "    return x.transpose(1, 2).reshape(B, T, H * hd)",
+    "<code>transpose(1, 2)<\/code> 换回 <span class='shape-tag'>[B, T, H, hd]<\/span>，<code>reshape(B, T, H * hd)<\/code> 把每个位置的 H 段首尾相接。transpose 以后张量不连续，<code>view<\/code> 会报错，所以用 <code>reshape<\/code>：能不复制就不复制，不行就复制一份。",
+    "attention 的输出 <code>[32, 8, 64, 8]<\/code> 实测是连续的；transpose 以后不连续，<code>reshape<\/code> 复制了一份（结果的 <code>data_ptr()<\/code> 和输入不同），得 <code>[32, 64, 64]<\/code>。换成 <code>view<\/code> 实测报<pre>RuntimeError: view size is not compatible with input tensor's\nsize and stride (at least one dimension spans across two\ncontiguous subspaces). Use .reshape(...) instead.<\/pre>D = 6 的例子：<code>merge_heads(split_heads(x, 3))<\/code> 和 x 一模一样（<code>torch.equal<\/code> 为 <code>True<\/code>）。"
+   ],
+   [
+    19,
+    "",
+    ""
+   ],
+   [
+    20,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "4. repeat_kv：几个 Q 头共用一份 K、V",
+  "range": "L21 – L24 · TODO 2",
+  "summary": "GQA 的 k、v 只有 <code>n_kv_heads<\/code> 个头，q 有 <code>n_heads<\/code> 个。把每个 KV 头连续复制 n_rep 份，凑够 <code>n_heads<\/code> 个，再交给 Day 3 的 <code>attention<\/code>。相邻的 Q 头一组，共用同一个 KV 头。",
+  "callout": {
+   "type": "info",
+   "html": "<strong>分组（教程 1.3 节）：<\/strong>8 个 Q 头、2 个 KV 头，n_rep = 4。Q 头 i 用的是 KV 头 i // 4：<pre>Q 头    0  1  2  3     4  5  6  7\nKV 头   0  0  0  0     1  1  1  1<\/pre>Llama 3.1 8B 是 32 个 Q 头、8 个 KV 头，n_rep 也是 4：Q 头 0–3 用 KV 头 0，Q 头 28–31 用 KV 头 7。<br><strong>坑：<\/strong><code>x.repeat(1, n_rep, 1, 1)<\/code> 排成 0 1 0 1 0 1 0 1。形状一样，分组错了，实测挂 2 个测试，见“常见坑”第 3 条。“互动图解”实验 B 可以并排看两种排法。"
+  },
+  "lines": [
+   [
+    21,
+    "def repeat_kv(x: torch.Tensor, n_rep: int) -> torch.Tensor:",
+    "输入 <span class='shape-tag'>[B, n_kv, T, hd]<\/span>，输出 <span class='shape-tag'>[B, n_kv × n_rep, T, hd]<\/span>。"
+   ],
+   [
+    22,
+    "    return x.repeat_interleave(n_rep, dim=1)",
+    "<code>repeat_interleave(n_rep, dim=1)<\/code>：沿第 1 维（头），每个元素连续重复 n_rep 次。",
+    "训练脚本第 0 步：两个 KV 头的内容分别是 10 和 20，<code>repeat_kv(kv, 4)<\/code> 实测得 <code>[10, 10, 10, 10, 20, 20, 20, 20]<\/code>。3 个 KV 头复制 2 份：<code>[10, 10, 20, 20, 30, 30]<\/code>。<br>Hugging Face 写成 <code>x[:, :, None].expand(B, n_kv, n_rep, T, hd).reshape(B, n_kv * n_rep, T, hd)<\/code>，结果完全一样（<code>test_repeat_kv<\/code> 就拿它比）。<br>这是真的复制：模型里 k 是 <code>[32, 2, 64, 8]<\/code>，32,768 个数，复制后 <code>[32, 8, 64, 8]<\/code>，131,072 个数。Day 7 的 KV 缓存存的是复制之前的那 32,768 个，GQA 省的就是这一块。<br>n_rep = 1（普通多头）时结果和输入相等。"
+   ],
+   [
+    23,
+    "",
+    ""
+   ],
+   [
+    24,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "5. MultiHeadAttention.__init__：4 个投影、2 个归一化",
+  "range": "L25 – L38 · TODO 3",
+  "summary": "和 Day 3 一样是 4 个线性层，名字也一样（和 Hugging Face 一致）。区别只有两处：<code>k_proj<\/code>、<code>v_proj<\/code> 只输出 <code>n_kv_heads × head_dim<\/code> 维；多了 <code>q_norm<\/code>、<code>k_norm<\/code>。",
+  "callout": [
+   {
+    "type": "info",
+    "html": "<strong>各部件的形状（实测 <code>named_parameters()<\/code>）：<\/strong><table class='mini-table'><tr><th>名字<\/th><th>D = 64、8 个 Q 头、2 个 KV 头<\/th><th>参数<\/th><\/tr><tr><td><code>q_proj<\/code><\/td><td class='mono'>[64, 64]<\/td><td class='mono'>4,096<\/td><\/tr><tr><td><code>k_proj<\/code>、<code>v_proj<\/code><\/td><td class='mono'>[16, 64]<\/td><td class='mono'>各 1,024<\/td><\/tr><tr><td><code>o_proj<\/code><\/td><td class='mono'>[64, 64]<\/td><td class='mono'>4,096<\/td><\/tr><tr><td><code>q_norm<\/code><\/td><td class='mono'>[64]<\/td><td class='mono'>64<\/td><\/tr><tr><td><code>k_norm<\/code><\/td><td class='mono'>[16]<\/td><td class='mono'>16<\/td><\/tr><tr class='hit'><td>合计<\/td><td><\/td><td class='mono'>10,320<\/td><\/tr><\/table>普通多头（<code>MultiHeadAttention(64, 8)<\/code>）是 16,512 个 = 4 × 64² + 64 + 64；不加 QK-Norm 时 16,384 = 4D²，和 Day 3 的单头一样：拆头不增加参数。"
+   },
+   {
+    "type": "info",
+    "html": "<strong>为什么 q、k 要归一化：<\/strong>打分 = q·k / √hd。训练中 <code>W_q<\/code>、<code>W_k<\/code> 越变越大，打分就会涨到几千，softmax 几乎只选一个位置，梯度几乎为 0。加了 RMSNorm，不管 <code>W_q<\/code> 多大，q 都回到同样的大小。教程第四部分的实验 3，学习率调大 10 倍：<table class='mini-table'><tr><th>学习率 3e-2，训练 300 步<\/th><th>val loss<\/th><th>最大的打分<\/th><th>最后一位只盯一个字<\/th><\/tr><tr><td>1 头（就是 Day 3 的模型）<\/td><td class='mono'>3.137<\/td><td class='mono'>5,672<\/td><td class='mono'>16%<\/td><\/tr><tr class='hit'><td>1 头 + QK-Norm<\/td><td class='mono'>2.622<\/td><td class='mono'>10<\/td><td class='mono'>0%<\/td><\/tr><tr><td>8 头<\/td><td class='mono'>2.558<\/td><td class='mono'>1,073<\/td><td class='mono'>29%<\/td><\/tr><tr class='hit'><td>8 头 + QK-Norm<\/td><td class='mono'>2.480<\/td><td class='mono'>13<\/td><td class='mono'>0%<\/td><\/tr><\/table>“最后一位只盯一个字”：最后一位（能看 64 个字）把 99% 以上的注意力给了同一个字的比例。“互动图解”实验 D 可以拖动滑块看这件事。"
+   }
+  ],
+  "lines": [
+   [
+    25,
+    "class MultiHeadAttention(nn.Module):",
+    "多头因果自注意力。<code>n_kv_heads<\/code> 等于 <code>n_heads<\/code> 时是普通多头，小于时是 GQA，等于 1 时是 MQA。"
+   ],
+   [
+    26,
+    "    def __init__(self, d_model: int, n_heads: int, n_kv_heads: int | None = None, qk_norm: bool = True):",
+    "四个参数。<code>n_kv_heads<\/code> 默认 <code>None<\/code>，表示普通多头；<code>qk_norm<\/code> 默认 <code>True<\/code>，今天的模型默认带 QK-Norm。"
+   ],
+   [
+    27,
+    "        super().__init__()",
+    "初始化父类，后面的线性层和归一化才能登记成子模块。"
+   ],
+   [
+    28,
+    "        n_kv_heads = n_kv_heads or n_heads",
+    "没传 <code>n_kv_heads<\/code>，就让每个 Q 头都有自己的 K、V。<code>a or b<\/code>：a 是 <code>None<\/code>（或 0）时取 b。",
+    "<code>MultiHeadAttention(64, 8)<\/code> 实测 <code>n_kv_heads<\/code> 是 8；传 0 也是 8。"
+   ],
+   [
+    29,
+    "        assert d_model % n_heads == 0 and n_heads % n_kv_heads == 0",
+    "两个条件：D 能被头数整除（每个头的维数是整数）；Q 头能平均分给 KV 头（每组一样多）。",
+    "<code>MultiHeadAttention(64, 6)<\/code>：64 / 6 不是整数，实测 <code>AssertionError<\/code>。<code>MultiHeadAttention(64, 8, 3)<\/code>：8 个 Q 头分不成 3 组，也是 <code>AssertionError<\/code>。这个 assert 没写提示，报错只有一行 <code>AssertionError<\/code>。"
+   ],
+   [
+    30,
+    "        self.n_heads, self.n_kv_heads = n_heads, n_kv_heads",
+    "存下两个头数，<code>forward<\/code> 和训练脚本都要用。"
+   ],
+   [
+    31,
+    "        self.head_dim = d_model // n_heads",
+    "每个头的维数。q、k、v 的头都是这么宽。",
+    "64 // 8 = 8。单头时是 64。打分除以 √hd = √8 ≈ 2.83。"
+   ],
+   [
+    32,
+    "        self.q_proj = ManualLinear(d_model, n_heads * self.head_dim)",
+    "q：我在找什么。输出 <code>n_heads × head_dim<\/code> 维，其实就是 D。",
+    "<code>q_proj.weight<\/code> 形状 <code>[64, 64]<\/code>，4,096 个参数。"
+   ],
+   [
+    33,
+    "        self.k_proj = ManualLinear(d_model, n_kv_heads * self.head_dim)",
+    "k：我是什么。只输出 <code>n_kv_heads × head_dim<\/code> 维：GQA 省下的就是这个。",
+    "2 个 KV 头时是 2 × 8 = 16 维，<code>k_proj.weight<\/code> 形状 <code>[16, 64]<\/code>，1,024 个参数。<code>ManualLinear(in, out)<\/code> 的 weight 是 <code>[out, in]<\/code>。"
+   ],
+   [
+    34,
+    "        self.v_proj = ManualLinear(d_model, n_kv_heads * self.head_dim)",
+    "v：被看中以后交出去的内容。和 k 一样宽。"
+   ],
+   [
+    35,
+    "        self.o_proj = ManualLinear(n_heads * self.head_dim, d_model)",
+    "o：把 8 个头取回来的东西混合一下，变回 D 维，加回残差流。",
+    "<code>[64, 64]<\/code>。拆头以后，每个头只在自己的 8 维里找、取回自己的 8 维；靠 <code>o_proj<\/code> 把 8 个头的结果混在一起。"
+   ],
+   [
+    36,
+    "        self.q_norm = RMSNorm(n_heads * self.head_dim) if qk_norm else nn.Identity()",
+    "<code>qk_norm<\/code> 为 True 时，q 的归一化宽度是 <code>n_heads × head_dim<\/code>：拆头之前，所有头一起做一次 RMSNorm。这是 OLMo 2 的做法；Qwen3、Gemma 3 是拆头以后每个头单独做。为 False 时用 <code>nn.Identity()<\/code>：原样输出，没有参数。",
+    "宽度 64，64 个可学习的权重，初值都是 1。<code>nn.Identity()<\/code> 的参数量实测是 0，所以 <code>qk_norm=False<\/code> 时注意力正好 4D²。"
+   ],
+   [
+    37,
+    "        self.k_norm = RMSNorm(n_kv_heads * self.head_dim) if qk_norm else nn.Identity()",
+    "k 的归一化，宽度和 <code>k_proj<\/code> 的输出一样。",
+    "GQA 时宽度 16。<br>一个巧合：普通多头时 <code>q_norm<\/code>、<code>k_norm<\/code> 一样宽，初值都是 1，打分里两组权重的地位完全对称，梯度也一样，训练中就一直相等。主实验的“8 头”模型训练 2000 步，两者实测最多差 4.8e-07（只是浮点舍入），平均值都是 0.93。GQA 时两者宽度不同（64 和 16），训练后平均分别是 0.97 和 0.99。"
+   ],
+   [
+    38,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "6. forward：投影 → 归一化 → 拆头 → 复制 → 注意力 → 合头",
+  "range": "L39 – L47 · TODO 3",
+  "summary": "六行。形状一路是 <span class='shape-tag'>[B, T, D]<\/span> → <span class='shape-tag'>[B, H, T, hd]<\/span> → <span class='shape-tag'>[B, T, D]<\/span>。下面的举例都按 B = 32、T = 64、D = 64、8 个 Q 头、2 个 KV 头。",
+  "callout": [
+   {
+    "type": "info",
+    "html": "<strong>QK-Norm 在刚初始化时就起作用了。<\/strong><code>torch.manual_seed(0)<\/code> 建 <code>MinimalLM(65, 64, n_kv_heads=2)<\/code>，喂 <code>[32, 64]<\/code> 的随机输入，看第一层：<code>q_proj<\/code> 的输出 RMS 只有 0.161（权重的标准差是 0.02），过了 <code>q_norm<\/code> 变成 1.000。于是打分的标准差，加 QK-Norm 是 1.01，不加只有 0.026。最后一位（能看 64 个字）的最大权重，32 段 × 8 个头平均：加 QK-Norm 0.079，不加 0.0165，几乎就是平均分（1/64 = 0.0156）。Day 3 说刚初始化的注意力接近平均分，那是没有 QK-Norm 的情况。"
+   },
+   {
+    "type": "warn",
+    "html": "<strong>三个常见错误（实测见“常见坑”）：<\/strong>① L44 忘了 <code>repeat_kv<\/code>：q 有 8 个头，k 只有 2 个，报 <code>RuntimeError<\/code>，挂 4 个。② L40–L41 改成拆头以后每个头单独归一化：挂 2 个，测试按 OLMo 2 检查。③ L42 给 v 也做了归一化：只挂 1 个，<code>test_qk_norm_fixes_the_scale<\/code> 查不出来。"
+   }
+  ],
+  "lines": [
+   [
+    39,
+    "    def forward(self, x: torch.Tensor) -> torch.Tensor:",
+    "<span class='shape-tag'>[B, T, D]<\/span> → <span class='shape-tag'>[B, T, D]<\/span>。进出形状一样，才能加回残差流。"
+   ],
+   [
+    40,
+    "        q = split_heads(self.q_norm(self.q_proj(x)), self.n_heads)",
+    "从里往外读：<code>q_proj<\/code> 投影，<code>q_norm<\/code> 对整个 64 维做 RMSNorm，再拆成 <code>n_heads<\/code> 个头。顺序是“先投影、再归一化、再拆头”。",
+    "<code>[32, 64, 64]<\/code> → <code>[32, 64, 64]<\/code>（RMS 变成 1）→ <code>[32, 8, 64, 8]<\/code>。<br>因为是 64 维一起归一化，单个头的 RMS 不一定是 1：上面那个例子里，8 个头实测在 0.94 到 1.07 之间。"
+   ],
+   [
+    41,
+    "        k = split_heads(self.k_norm(self.k_proj(x)), self.n_kv_heads)",
+    "k 同样三步，只是拆成 <code>n_kv_heads<\/code> 个头。",
+    "<code>[32, 64, 16]<\/code> → 16 维一起归一化 → <code>[32, 2, 64, 8]<\/code>。"
+   ],
+   [
+    42,
+    "        v = split_heads(self.v_proj(x), self.n_kv_heads)",
+    "v 只投影、拆头，不做归一化。QK-Norm 只管打分；v 是取回来的内容，大小要靠 <code>W_v<\/code> 学。",
+    "<code>[32, 64, 16]<\/code> → <code>[32, 2, 64, 8]<\/code>。"
+   ],
+   [
+    43,
+    "        n_rep = self.n_heads // self.n_kv_heads",
+    "每个 KV 头要复制几份。",
+    "8 // 2 = 4。普通多头时 8 // 8 = 1，<code>repeat_kv<\/code> 原样返回。"
+   ],
+   [
+    44,
+    "        out, _ = attention(q, repeat_kv(k, n_rep), repeat_kv(v, n_rep))",
+    "k、v 复制成 <code>n_heads<\/code> 个头，和 q 一起交给 Day 3 的 <code>attention<\/code>。它返回输出和权重，权重这里用不上，用 <code>_<\/code> 扔掉。除以 √hd 也不用操心：Day 3 用的是 <code>q.shape[-1]<\/code>，现在就是 hd = 8。",
+    "k、v：<code>[32, 2, 64, 8]<\/code> → <code>[32, 8, 64, 8]<\/code>。打分 <code>[32, 8, 64, 64]<\/code>，共 1,048,576 个数，是 Day 3 单头 <code>[32, 64, 64]<\/code> 的 8 倍：每个头一张 64 × 64 的表。所以 CPU 上 8 个头每步约 11 毫秒，单头约 5 毫秒。输出 <code>[32, 8, 64, 8]<\/code>。"
+   ],
+   [
+    45,
+    "        return self.o_proj(merge_heads(out))",
+    "合头，再过 <code>o_proj<\/code>。",
+    "<code>[32, 8, 64, 8]<\/code> → <code>[32, 64, 64]<\/code> → <code>[32, 64, 64]<\/code>。和直接调用 <code>attn(x)<\/code> 相比，实测最大差 0。"
+   ],
+   [
+    46,
+    "",
+    ""
+   ],
+   [
+    47,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "7. kv_cache_bytes：生成时要存多少 K、V",
+  "range": "L48 – L52 · TODO 4",
+  "summary": "Day 7 生成时，每一层、每个位置的 k、v 算出来以后都存着，新来一个字只算它自己的。这里只算一下要存多少字节。q 不用存：以前位置的 q 已经用完了。",
+  "callout": {
+   "type": "info",
+   "html": "<strong>算一算（今天的验收）：<\/strong>bf16，每个数 2 字节，一条序列。<table class='mini-table'><tr><th>模型<\/th><th>层<\/th><th>Q 头<\/th><th>KV 头<\/th><th>head_dim<\/th><th>上下文<\/th><th>KV 缓存<\/th><th>每个 Q 头都有自己的 KV<\/th><\/tr><tr class='hit'><td>Llama 3.1 8B<\/td><td class='mono'>32<\/td><td class='mono'>32<\/td><td class='mono'>8<\/td><td class='mono'>128<\/td><td class='mono'>131,072<\/td><td class='mono'><strong>16 GiB<\/strong><\/td><td class='mono'>64 GiB<\/td><\/tr><tr><td>OLMo 2 7B<\/td><td class='mono'>32<\/td><td class='mono'>32<\/td><td class='mono'>32<\/td><td class='mono'>128<\/td><td class='mono'>4,096<\/td><td class='mono'>2 GiB<\/td><td class='mono'>2 GiB<\/td><\/tr><tr><td>OLMo 2 32B<\/td><td class='mono'>64<\/td><td class='mono'>40<\/td><td class='mono'>8<\/td><td class='mono'>128<\/td><td class='mono'>4,096<\/td><td class='mono'>1 GiB<\/td><td class='mono'>5 GiB<\/td><\/tr><\/table>Llama 3.1 8B 的权重本身约 15 GiB：上下文拉满时，光一条序列的 KV 缓存就和整个模型差不多大。“互动图解”实验 C 是一个计算器，可以改层数、头数、长度。"
+  },
+  "lines": [
+   [
+    48,
+    "def kv_cache_bytes(n_layers: int, n_kv_heads: int, head_dim: int, seq_len: int,",
+    "前四个参数决定模型和长度：层数、KV 头数、每个头的维数、序列长度。"
+   ],
+   [
+    49,
+    "                   batch: int = 1, bytes_per_value: int = 2) -> int:",
+    "<code>batch<\/code> 默认 1 条序列；<code>bytes_per_value<\/code> 默认 2，也就是 bf16。fp32 是 4。"
+   ],
+   [
+    50,
+    "    return 2 * n_layers * n_kv_heads * head_dim * seq_len * batch * bytes_per_value",
+    "前面的 2 是 K 和 V 两份。剩下的就是一路乘下去。注意是 <code>n_kv_heads<\/code>，不是 <code>n_heads<\/code>：GQA 省的就是这个。",
+    "Llama 3.1 8B 存 8,192 个字：2 × 32 × 8 × 128 × 8192 × 1 × 2 = 1,073,741,824 字节，正好 1 GiB。每个字 131,072 字节（128 KiB）；存满 131,072 个字是 16 GiB。<br>今天的模型：<code>kv_cache_bytes(1, 2, 8, 64, batch=32, bytes_per_value=4)<\/code> = 262,144 字节（256 KiB）；8 个 KV 头时是 1,048,576 字节（1 MiB），4 倍。"
+   ],
+   [
+    51,
+    "",
+    ""
+   ],
+   [
+    52,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "8. Block：注意力换成多头（现成的）",
+  "range": "L53 – L66",
+  "summary": "和 Day 3 一样的两次 Pre-Norm 残差，只是注意力换成了今天的 <code>MultiHeadAttention<\/code>，多了三个参数一路传进去。骨架里这一段已经写好。",
+  "lines": [
+   [
+    53,
+    "class Block(nn.Module):",
+    "一个完整的 Transformer block。"
+   ],
+   [
+    54,
+    "    def __init__(self, d_model: int, hidden_dim: int, n_heads: int, n_kv_heads: int | None = None,",
+    "比 Day 3 多了 <code>n_heads<\/code>、<code>n_kv_heads<\/code>。"
+   ],
+   [
+    55,
+    "                 qk_norm: bool = True):",
+    "和 <code>qk_norm<\/code>，都原样交给注意力。"
+   ],
+   [
+    56,
+    "        super().__init__()",
+    "初始化父类。"
+   ],
+   [
+    57,
+    "        self.attn_norm = RMSNorm(d_model)",
+    "注意力前面的 RMSNorm，和 Day 3 一样。它归一化的是残差流（64 维），和注意力里面的 <code>q_norm<\/code>、<code>k_norm<\/code> 是两回事。"
+   ],
+   [
+    58,
+    "        self.attn = MultiHeadAttention(d_model, n_heads, n_kv_heads, qk_norm)",
+    "唯一的改动：单头的 <code>CausalSelfAttention<\/code> 换成多头。",
+    "GQA 时 10,320 个参数，8 头普通多头时 16,512 个。"
+   ],
+   [
+    59,
+    "        self.mlp_norm = RMSNorm(d_model)",
+    "MLP 前面的 RMSNorm。"
+   ],
+   [
+    60,
+    "        self.mlp = SwiGLU(d_model, hidden_dim)",
+    "Day 2 的 SwiGLU。",
+    "<code>Block(64, 176, 8, 2)<\/code> 实测 44,240 个参数 = 10,320（注意力）+ 33,792（SwiGLU）+ 2 × 64（两个 RMSNorm）。<code>test_model_matches_day3_and_generates<\/code> 里的 <code>per_block<\/code> 就是这个数。<code>Block(64, 176, 8)<\/code> 是 50,432。"
+   ],
+   [
+    61,
+    "",
+    ""
+   ],
+   [
+    62,
+    "    def forward(self, x: torch.Tensor) -> torch.Tensor:",
+    "<span class='shape-tag'>[B, T, D]<\/span> → <span class='shape-tag'>[B, T, D]<\/span>。"
+   ],
+   [
+    63,
+    "        x = x + self.attn(self.attn_norm(x))",
+    "第一次残差：多头注意力的结果加回 x。"
+   ],
+   [
+    64,
+    "        return x + self.mlp(self.mlp_norm(x))",
+    "第二次残差：MLP 读的是加过注意力以后的 x。"
+   ],
+   [
+    65,
+    "",
+    ""
+   ],
+   [
+    66,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "9. MinimalLM：Day 3 的模型换上新 block（现成的）",
+  "range": "L67 – L74",
+  "summary": "继承 Day 3 的 <code>MinimalLM<\/code>，只把 <code>blocks<\/code> 换成今天的 Block。<code>forward<\/code>、<code>generate<\/code> 一行没写。骨架里这一段已经写好。",
+  "callout": {
+   "type": "info",
+   "html": "<strong>几种建法的参数量（实测）：<\/strong><table class='mini-table'><tr><th>建法（V = 65，D = 64，1 层）<\/th><th>参数<\/th><th>说明<\/th><\/tr><tr><td class='mono'>Day3LM(65, 64)<\/td><td class='mono'>54,528<\/td><td>Day 3 的单头模型<\/td><\/tr><tr><td class='mono'>MinimalLM(65, 64, n_heads=1, qk_norm=False)<\/td><td class='mono'>54,528<\/td><td>和 Day 3 一模一样<\/td><\/tr><tr><td class='mono'>MinimalLM(65, 64)<\/td><td class='mono'>54,656<\/td><td>默认：8 头、QK-Norm。多出的 128 是 <code>q_norm<\/code>、<code>k_norm<\/code><\/td><\/tr><tr class='hit'><td class='mono'>MinimalLM(65, 64, n_kv_heads=2)<\/td><td class='mono'>48,464<\/td><td>GQA：<code>k_proj<\/code>、<code>v_proj<\/code> 变小，少 6,192<\/td><\/tr><tr><td class='mono'>MinimalLM(65, 64, n_kv_heads=1)<\/td><td class='mono'>47,432<\/td><td>MQA：所有 Q 头共用 1 份 K、V<\/td><\/tr><\/table>1 个头、不加 QK-Norm 时，参数的名字和形状都和 Day 3 一样，<code>load_state_dict<\/code> 能直接装进去，装完输出实测最大差 0。这就是 <code>test_model_matches_day3_and_generates<\/code> 的第一步。"
+  },
+  "lines": [
+   [
+    67,
+    "class MinimalLM(Day3LM):",
+    "继承 Day 3 的模型。方法查找顺序实测：Day 4 → Day 3 → Day 2 → Day 1 的 <code>MinimalLM<\/code> → <code>nn.Module<\/code>。",
+    "<code>MinimalLM.forward is Day3LM.forward<\/code> 和 <code>MinimalLM.generate is Day3LM.generate<\/code> 实测都是 <code>True<\/code>：都是 Day 2、Day 1 写的那两个。"
+   ],
+   [
+    68,
+    "    def __init__(self, vocab_size: int, d_model: int, n_layers: int = 1, n_heads: int = 8,",
+    "默认 1 层、8 个头。"
+   ],
+   [
+    69,
+    "                 n_kv_heads: int | None = None, qk_norm: bool = True,",
+    "默认普通多头（<code>n_kv_heads=None<\/code>）、带 QK-Norm。"
+   ],
+   [
+    70,
+    "                 hidden_dim: int | None = None, tie_weights: bool = True):",
+    "和 Day 3 一样：<code>hidden_dim<\/code> 可以不传，<code>tie_weights<\/code> 默认共享。"
+   ],
+   [
+    71,
+    "        super().__init__(vocab_size, d_model, n_layers=0, hidden_dim=hidden_dim, tie_weights=tie_weights)",
+    "先跑 Day 3 的构造函数，传 <code>n_layers=0<\/code>：Embedding、<code>norm_f<\/code> 照建，block 一个也不建，下面马上换掉。"
+   ],
+   [
+    72,
+    "        hidden_dim = hidden_dim or swiglu_hidden_dim(d_model)",
+    "不传就用 <code>swiglu_hidden_dim(d_model)<\/code>。",
+    "D = 64 时是 176。"
+   ],
+   [
+    73,
+    "        self.blocks = nn.ModuleList([Block(d_model, hidden_dim, n_heads, n_kv_heads, qk_norm)",
+    "建 <code>n_layers<\/code> 个今天的 Block，换掉空列表。"
+   ],
+   [
+    74,
+    "                                     for _ in range(n_layers)])",
+    "<code>for _ in range(n_layers)<\/code>：每层各建一个，参数不共享。",
+    "<code>MinimalLM(65, 64, n_layers=2, n_heads=8, n_kv_heads=2)<\/code> 实测 92,704 个参数 = 4,160 + 2 × 44,240 + 64，测试查的就是这个数。"
+   ]
+  ]
+ }
+];
+
+const TODO_SECTIONS = [
+ {
+  "title": "0. 文件头：规则与导入",
+  "range": "骨架 L1 – L18",
+  "summary": "先看规则：哪些现成的东西不能用，写完怎么验收。",
+  "lines": [
+   [
+    1,
+    "\"\"\"Day 4：多头注意力、GQA、QK-Norm。把 Day 3 的单头拆成多个头，让几个 Q 头共用一份 K、V，再给 q、k 加上 RMSNorm。",
+    "今天的主题，一句话说完三件事：拆成多个头；几个 Q 头共用一份 K、V（GQA）；给 q、k 加 RMSNorm（QK-Norm）。"
+   ],
+   [
+    2,
+    "",
+    ""
+   ],
+   [
+    3,
+    "规则：禁用 F.scaled_dot_product_attention / nn.MultiheadAttention、torch.softmax / F.softmax / x.softmax、",
+    "禁用清单：现成的注意力（<code>F.scaled_dot_product_attention<\/code>、<code>nn.MultiheadAttention<\/code>），现成的 softmax（三种写法都禁）。<code>test_no_forbidden_apis<\/code> 会读源码检查。",
+    "实测：把答案 L44 换成 <code>torch.nn.functional.scaled_dot_product_attention(q, repeat_kv(k, n_rep), repeat_kv(v, n_rep), is_causal=True)<\/code>，数是对的，其余 8 个测试全过，只有这一个挂：“今天要自己写，不能用现成的实现：MultiHeadAttention 里用了 torch.nn.functional.scaled_dot_product_attention”。"
+   ],
+   [
+    4,
+    "nn.Linear / F.linear。注意力直接调用 Day 3 的 attention（它本来就支持任意多的前置维度），线性层用 ManualLinear，",
+    "<code>nn.Linear<\/code>、<code>F.linear<\/code> 也禁用。注意力直接调用 Day 3 的 <code>attention<\/code>：它本来就支持任意多的前置维度，4 维的 <code>[B, H, T, hd]<\/code> 也能算。"
+   ],
+   [
+    5,
+    "归一化用 Day 2 的 RMSNorm。拆头、合头只用 view、reshape、transpose；复制 KV 头用 repeat_interleave。",
+    "线性层用 <code>ManualLinear<\/code>，归一化用 Day 2 的 <code>RMSNorm<\/code>。拆头、合头只用 <code>view<\/code>、<code>reshape<\/code>、<code>transpose<\/code>；复制 KV 头用 <code>repeat_interleave<\/code>。"
+   ],
+   [
+    6,
+    "把 4 个 TODO 填完（记得删掉 raise）。",
+    "4 个 TODO，每写完一个，删掉那一行 <code>raise NotImplementedError<\/code>。"
+   ],
+   [
+    7,
+    "验收：pytest -v test_day4.py，然后 python train_day4.py",
+    "验收：先 <code>pytest -v test_day4.py<\/code>，再 <code>python train_day4.py<\/code>。想用参考答案跑测试：<code>IMPL=solutions.day4_solution pytest -v test_day4.py<\/code>，实测 9 个全过。"
+   ],
+   [
+    8,
+    "\"\"\"",
+    "docstring 结束。"
+   ],
+   [
+    9,
+    "import torch",
+    "= 答案 L2。"
+   ],
+   [
+    10,
+    "import torch.nn as nn",
+    "= 答案 L3。"
+   ],
+   [
+    11,
+    "",
+    ""
+   ],
+   [
+    12,
+    "# Day 1–3 的部件直接用参考答案，保证今天的结果不受前几天代码的影响。",
+    "Day 1–3 的部件直接用参考答案，今天的结果不受你前几天代码的影响。"
+   ],
+   [
+    13,
+    "from solutions.day1_solution import CharTokenizer, ManualEmbedding, stable_softmax  # noqa: F401",
+    "= 答案 L5。"
+   ],
+   [
+    14,
+    "from solutions.day2_solution import ManualLinear, RMSNorm, SwiGLU, swiglu_hidden_dim  # noqa: F401",
+    "= 答案 L6。"
+   ],
+   [
+    15,
+    "from solutions.day3_solution import attention, causal_mask  # noqa: F401",
+    "= 答案 L7。"
+   ],
+   [
+    16,
+    "from solutions.day3_solution import MinimalLM as Day3LM",
+    "= 答案 L8。"
+   ],
+   [
+    17,
+    "",
+    ""
+   ],
+   [
+    18,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "TODO 1：split_heads、merge_heads",
+  "range": "骨架 L19 – L38 → 答案 L11 – L18",
+  "summary": "各一行。对应测试 <code>test_split_merge_heads<\/code>：形状对；头 h、位置 t 拿到的是位置 t 那个向量的第 h 段；合回去和原来一模一样。",
+  "lines": [
+   [
+    19,
+    "def split_heads(x: torch.Tensor, n_heads: int) -> torch.Tensor:",
+    "= 答案 L11。"
+   ],
+   [
+    20,
+    "    \"\"\"拆头：[B, T, H * hd] -> [B, H, T, hd]。",
+    "形状约定：<code>H * hd<\/code> 就是 D。"
+   ],
+   [
+    21,
+    "",
+    ""
+   ],
+   [
+    22,
+    "    D = 6、拆成 3 个头时，每个位置的向量 [a0, a1, b0, b1, c0, c1] 切成三段：",
+    "D = 6 的例子，和教程 1.2 节、训练脚本第 0 步是同一个。"
+   ],
+   [
+    23,
+    "    头 0 拿 [a0, a1]，头 1 拿 [b0, b1]，头 2 拿 [c0, c1]。",
+    "头 h 拿每个位置向量里的第 h 段。"
+   ],
+   [
+    24,
+    "    \"\"\"",
+    "docstring 结束。"
+   ],
+   [
+    25,
+    "    # TODO 1: 两步，可以写成一行。",
+    "→ 答案 L12–L13。两步可以写成一行。"
+   ],
+   [
+    26,
+    "    # 1) x.view(B, T, n_heads, -1)：把最后一维切成 n_heads 段，每段 hd 维 -> [B, T, H, hd]",
+    "第 1 步：最后一维切成 <code>n_heads<\/code> 段，<code>-1<\/code> 让 PyTorch 自己算出 hd。"
+   ],
+   [
+    27,
+    "    # 2) .transpose(1, 2) -> [B, H, T, hd]：把\"头\"挪到 T 前面。attention 把 B、H 都当成 batch，每个头各算各的",
+    "第 2 步：把“头”挪到 T 前面，Day 3 的 <code>attention<\/code> 就会把 B、H 都当成 batch。"
+   ],
+   [
+    28,
+    "    # 不能直接 x.view(B, n_heads, T, -1)：形状对了，但会把不同位置的数混进同一个头",
+    "最常见的错：一步 <code>view<\/code> 到 <code>[B, H, T, hd]<\/code>。见“常见坑”第 1 条。",
+    "实测挂 5 个。<code>test_split_merge_heads<\/code> 报“头 h、位置 t 应该拿到 x[:, t] 的第 h 段（第 h*hd 到 (h+1)*hd 个数）：先 view 成 [B, T, H, hd]，再交换 1、2 两维”。"
+   ],
+   [
+    29,
+    "    raise NotImplementedError",
+    "换成答案 L12–L13 两行。"
+   ],
+   [
+    30,
+    "",
+    ""
+   ],
+   [
+    31,
+    "",
+    ""
+   ],
+   [
+    32,
+    "def merge_heads(x: torch.Tensor) -> torch.Tensor:",
+    "= 答案 L16。"
+   ],
+   [
+    33,
+    "    \"\"\"合头：[B, H, T, hd] -> [B, T, H * hd]，split_heads 反过来。\"\"\"",
+    "形状约定：和 <code>split_heads<\/code> 正好反过来。"
+   ],
+   [
+    34,
+    "    # TODO 1: 先 transpose(1, 2) 换回 [B, T, H, hd]，再 reshape(B, T, H * hd)",
+    "→ 答案 L17–L18。"
+   ],
+   [
+    35,
+    "    # transpose 以后，张量在内存里不再是连续的，view 会报错，所以这里用 reshape",
+    "为什么最后一步用 <code>reshape<\/code> 不用 <code>view<\/code>。",
+    "测试特意传进一个连续存放的 <code>[B, H, T, hd]<\/code>（和 attention 的输出一样）。用 <code>view<\/code> 实测：<code>test_split_merge_heads<\/code> 报“transpose 以后张量在内存里不连续，不能用 view，要用 reshape”，另外 5 个测试报 <code>RuntimeError: view size is not compatible with input tensor's size and stride<\/code>，一共挂 6 个。"
+   ],
+   [
+    36,
+    "    raise NotImplementedError",
+    "换成答案 L17–L18 两行。"
+   ],
+   [
+    37,
+    "",
+    ""
+   ],
+   [
+    38,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "TODO 2：repeat_kv",
+  "range": "骨架 L39 – L48 → 答案 L21 – L22",
+  "summary": "一行。对应测试 <code>test_repeat_kv<\/code>：形状对；Q 头 i 用的是 KV 头 i // n_rep；和 Hugging Face 的写法逐个元素一样；n_rep = 1 时原样返回。",
+  "lines": [
+   [
+    39,
+    "def repeat_kv(x: torch.Tensor, n_rep: int) -> torch.Tensor:",
+    "= 答案 L21。"
+   ],
+   [
+    40,
+    "    \"\"\"GQA：[B, n_kv, T, hd] -> [B, n_kv * n_rep, T, hd]，每个 KV 头连续复制 n_rep 份。",
+    "形状约定：头数从 <code>n_kv<\/code> 变成 <code>n_kv * n_rep<\/code>，其余不变。"
+   ],
+   [
+    41,
+    "",
+    ""
+   ],
+   [
+    42,
+    "    2 个 KV 头、n_rep = 4 时，8 个 Q 头用到的 KV 头依次是 0 0 0 0 1 1 1 1：相邻的 Q 头一组。",
+    "分组的样子：相邻的 Q 头一组。"
+   ],
+   [
+    43,
+    "    \"\"\"",
+    "docstring 结束。"
+   ],
+   [
+    44,
+    "    # TODO 2: 一行。x.repeat_interleave(n_rep, dim=1)",
+    "→ 答案 L22：<code>return x.repeat_interleave(n_rep, dim=1)<\/code>。"
+   ],
+   [
+    45,
+    "    # 不要用 x.repeat(1, n_rep, 1, 1)：它排成 0 1 0 1 0 1 0 1，分组错了，装不进 Llama、OLMo 2 的权重",
+    "<code>repeat<\/code> 是整体重复，<code>repeat_interleave<\/code> 是逐个重复。见“常见坑”第 3 条。",
+    "<code>[10, 20]<\/code> 复制 4 份：<code>repeat_interleave<\/code> 得 <code>[10, 10, 10, 10, 20, 20, 20, 20]<\/code>，<code>repeat<\/code> 得 <code>[10, 20, 10, 20, 10, 20, 10, 20]<\/code>。用 <code>repeat<\/code> 实测挂 2 个，<code>test_repeat_kv<\/code> 报“Q 头 1 应该用 KV 头 0：相邻的 Q 头一组（0 0 0 0 1 1 1 1），不是轮流（0 1 0 1 ...）。用 repeat_interleave”。"
+   ],
+   [
+    46,
+    "    raise NotImplementedError",
+    "换成答案 L22。"
+   ],
+   [
+    47,
+    "",
+    ""
+   ],
+   [
+    48,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "TODO 3：MultiHeadAttention",
+  "range": "骨架 L49 – L78 → 答案 L25 – L45",
+  "summary": "<code>__init__<\/code> 建 6 个部件，<code>forward<\/code> 六行。对应 4 个测试：<code>test_mha_matches_pytorch<\/code>、<code>test_gqa_with_qk_norm<\/code>、<code>test_qk_norm_fixes_the_scale<\/code>、<code>test_multihead_is_causal<\/code>。",
+  "lines": [
+   [
+    49,
+    "class MultiHeadAttention(nn.Module):",
+    "= 答案 L25。"
+   ],
+   [
+    50,
+    "    \"\"\"多头因果自注意力，支持 GQA（几个 Q 头共用一份 K、V）和 QK-Norm（OLMo 2 的做法）。\"\"\"",
+    "一句话：支持 GQA 和 QK-Norm 的多头注意力。"
+   ],
+   [
+    51,
+    "",
+    ""
+   ],
+   [
+    52,
+    "    def __init__(self, d_model: int, n_heads: int, n_kv_heads: int | None = None, qk_norm: bool = True):",
+    "= 答案 L26。"
+   ],
+   [
+    53,
+    "        super().__init__()",
+    "= 答案 L27。"
+   ],
+   [
+    54,
+    "        n_kv_heads = n_kv_heads or n_heads  # 不指定就是普通的多头：每个 Q 头都有自己的 K、V",
+    "= 答案 L28，已经写好。"
+   ],
+   [
+    55,
+    "        assert d_model % n_heads == 0 and n_heads % n_kv_heads == 0",
+    "= 答案 L29，已经写好。"
+   ],
+   [
+    56,
+    "        self.n_heads, self.n_kv_heads = n_heads, n_kv_heads",
+    "= 答案 L30，已经写好。"
+   ],
+   [
+    57,
+    "        self.head_dim = d_model // n_heads",
+    "= 答案 L31，已经写好。"
+   ],
+   [
+    58,
+    "        # TODO 3: 先建 4 个线性层（ManualLinear），名字和 Hugging Face 一致：",
+    "→ 答案 L32–L35。名字必须一模一样：测试用 <code>getattr(attn, name)<\/code> 按名字取，<code>test_model_matches_day3_and_generates<\/code> 还要把 Day 3 的参数按名字装进来。"
+   ],
+   [
+    59,
+    "        #   self.q_proj：D -> n_heads * head_dim",
+    "→ 答案 L32。"
+   ],
+   [
+    60,
+    "        #   self.k_proj、self.v_proj：D -> n_kv_heads * head_dim（GQA 省下的就是这两个）",
+    "→ 答案 L33–L34。",
+    "照旧写成 D × D 能跑，但 GQA 什么都没省：实测挂 2 个，<code>test_gqa_with_qk_norm<\/code> 报“k_proj.weight 的形状应为 (16, 64)，得到 (64, 64)：k_proj、v_proj 只输出 n_kv_heads × head_dim 维”。"
+   ],
+   [
+    61,
+    "        #   self.o_proj：n_heads * head_dim -> D",
+    "→ 答案 L35。"
+   ],
+   [
+    62,
+    "        # 再建 self.q_norm、self.k_norm：",
+    "→ 答案 L36–L37。"
+   ],
+   [
+    63,
+    "        #   qk_norm 为 True 时是 RMSNorm，宽度分别和 q_proj、k_proj 的输出一样",
+    "宽度要和投影的输出一样：q 是 <code>n_heads × head_dim<\/code>，k 是 <code>n_kv_heads × head_dim<\/code>。"
+   ],
+   [
+    64,
+    "        #   （OLMo 2 的做法：拆头之前，所有头一起做一次 RMSNorm）",
+    "OLMo 2 的做法。拆头以后每个头单独做（每个头的 head_dim 个数各自求 RMS）是 Qwen3、Gemma 3 的做法，测试不认。",
+    "按每个头单独做实测挂 2 个，<code>test_gqa_with_qk_norm<\/code> 报“q_norm 的宽度应为 64：OLMo 2 的做法是拆头之前，所有头一起做一次 RMSNorm（不是每个头单独做）”。见“常见坑”第 5 条。"
+   ],
+   [
+    65,
+    "        #   qk_norm 为 False 时用 nn.Identity()：原样输出，什么都不做",
+    "<code>nn.Identity()<\/code> 没有参数，<code>qk_norm=False<\/code> 时参数量正好 4D²。"
+   ],
+   [
+    66,
+    "        raise NotImplementedError",
+    "换成答案 L32–L37 六行。"
+   ],
+   [
+    67,
+    "",
+    ""
+   ],
+   [
+    68,
+    "    def forward(self, x: torch.Tensor) -> torch.Tensor:",
+    "= 答案 L39。"
+   ],
+   [
+    69,
+    "        \"\"\"x: [B, T, D] -> [B, T, D]\"\"\"",
+    "形状约定。"
+   ],
+   [
+    70,
+    "        # TODO 3:",
+    "五步合成答案 L40–L45 六行。"
+   ],
+   [
+    71,
+    "        # 1) q = q_norm(q_proj(x))，k = k_norm(k_proj(x))，v = v_proj(x)。v 不做归一化",
+    "→ 答案 L40–L42 里括号最里面的部分。v 只投影，不归一化。",
+    "给 v 也做了归一化，实测只挂 1 个：<code>test_gqa_with_qk_norm<\/code>，最大误差 4.37e-01。见“常见坑”第 6 条。"
+   ],
+   [
+    72,
+    "        # 2) 拆头：q 拆成 n_heads 个头，k、v 拆成 n_kv_heads 个头",
+    "→ 答案 L40–L42 外面那层 <code>split_heads<\/code>。"
+   ],
+   [
+    73,
+    "        # 3) k、v 用 repeat_kv 复制成 n_heads 个头：n_rep = n_heads // n_kv_heads",
+    "→ 答案 L43 和 L44 里的 <code>repeat_kv<\/code>。",
+    "忘了 <code>repeat_kv<\/code>，实测挂 4 个，报 <code>The size of tensor a (8) must match the size of tensor b (2) at non-singleton dimension 1<\/code>。"
+   ],
+   [
+    74,
+    "        # 4) out, _ = attention(q, k, v)：Day 3 写的那个，一行都不用改",
+    "→ 答案 L44。Day 3 的 <code>attention<\/code>，一行都不用改。"
+   ],
+   [
+    75,
+    "        # 5) 合头，再过 o_proj",
+    "→ 答案 L45。"
+   ],
+   [
+    76,
+    "        raise NotImplementedError",
+    "换成答案 L40–L45 六行。"
+   ],
+   [
+    77,
+    "",
+    ""
+   ],
+   [
+    78,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "TODO 4：kv_cache_bytes",
+  "range": "骨架 L79 – L85 → 答案 L48 – L50",
+  "summary": "一行乘法。对应测试 <code>test_kv_cache_bytes<\/code>。",
+  "lines": [
+   [
+    79,
+    "def kv_cache_bytes(n_layers: int, n_kv_heads: int, head_dim: int, seq_len: int,",
+    "= 答案 L48。"
+   ],
+   [
+    80,
+    "                   batch: int = 1, bytes_per_value: int = 2) -> int:",
+    "= 答案 L49。"
+   ],
+   [
+    81,
+    "    \"\"\"生成时把每一层、每个位置的 K、V 都存下来（Day 7 的 KV 缓存），一共要多少字节。bf16 每个数 2 字节。\"\"\"",
+    "为什么要存 K、V：Day 7 的 KV 缓存。bf16 每个数 2 字节。"
+   ],
+   [
+    82,
+    "    # TODO 4: 一行。K、V 两份 × 层数 × KV 头数 × 每个头的维数 × 序列长度 × batch × 每个数的字节数",
+    "→ 答案 L50：<code>return 2 * n_layers * n_kv_heads * head_dim * seq_len * batch * bytes_per_value<\/code>。",
+    "漏了最前面的 2，实测报“Llama 3.1 8B（32 层、8 个 KV 头、head_dim 128）存 8192 个字应为 1 GiB = 1,073,741,824 字节，得到 536,870,912：K、V 是两份”。"
+   ],
+   [
+    83,
+    "    raise NotImplementedError",
+    "换成答案 L50。"
+   ],
+   [
+    84,
+    "",
+    ""
+   ],
+   [
+    85,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "Block（现成的）",
+  "range": "骨架 L86 – L101 = 答案 L53 – L64",
+  "summary": "不用写。和答案一字不差，只多一行 docstring。",
+  "lines": [
+   [
+    86,
+    "class Block(nn.Module):",
+    "= 答案 L53。"
+   ],
+   [
+    87,
+    "    \"\"\"和 Day 3 一样，只是注意力换成了多头。（现成的）\"\"\"",
+    "和 Day 3 的区别只有注意力。"
+   ],
+   [
+    88,
+    "",
+    ""
+   ],
+   [
+    89,
+    "    def __init__(self, d_model: int, hidden_dim: int, n_heads: int, n_kv_heads: int | None = None,",
+    "= 答案 L54。"
+   ],
+   [
+    90,
+    "                 qk_norm: bool = True):",
+    "= 答案 L55。"
+   ],
+   [
+    91,
+    "        super().__init__()",
+    "= 答案 L56。"
+   ],
+   [
+    92,
+    "        self.attn_norm = RMSNorm(d_model)",
+    "= 答案 L57。"
+   ],
+   [
+    93,
+    "        self.attn = MultiHeadAttention(d_model, n_heads, n_kv_heads, qk_norm)",
+    "= 答案 L58。"
+   ],
+   [
+    94,
+    "        self.mlp_norm = RMSNorm(d_model)",
+    "= 答案 L59。"
+   ],
+   [
+    95,
+    "        self.mlp = SwiGLU(d_model, hidden_dim)",
+    "= 答案 L60。"
+   ],
+   [
+    96,
+    "",
+    ""
+   ],
+   [
+    97,
+    "    def forward(self, x: torch.Tensor) -> torch.Tensor:",
+    "= 答案 L62。"
+   ],
+   [
+    98,
+    "        x = x + self.attn(self.attn_norm(x))",
+    "= 答案 L63。"
+   ],
+   [
+    99,
+    "        return x + self.mlp(self.mlp_norm(x))",
+    "= 答案 L64。"
+   ],
+   [
+    100,
+    "",
+    ""
+   ],
+   [
+    101,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "MinimalLM（现成的）",
+  "range": "骨架 L102 – L111 = 答案 L67 – L74",
+  "summary": "不用写。和答案一字不差，只多一行 docstring。",
+  "lines": [
+   [
+    102,
+    "class MinimalLM(Day3LM):",
+    "= 答案 L67。"
+   ],
+   [
+    103,
+    "    \"\"\"Day 3 的模型，blocks 换成今天的 Block。forward、generate 都直接继承。（现成的）\"\"\"",
+    "<code>forward<\/code>、<code>generate<\/code> 都直接继承，不用改。"
+   ],
+   [
+    104,
+    "",
+    ""
+   ],
+   [
+    105,
+    "    def __init__(self, vocab_size: int, d_model: int, n_layers: int = 1, n_heads: int = 8,",
+    "= 答案 L68。"
+   ],
+   [
+    106,
+    "                 n_kv_heads: int | None = None, qk_norm: bool = True,",
+    "= 答案 L69。"
+   ],
+   [
+    107,
+    "                 hidden_dim: int | None = None, tie_weights: bool = True):",
+    "= 答案 L70。"
+   ],
+   [
+    108,
+    "        super().__init__(vocab_size, d_model, n_layers=0, hidden_dim=hidden_dim, tie_weights=tie_weights)",
+    "= 答案 L71。"
+   ],
+   [
+    109,
+    "        hidden_dim = hidden_dim or swiglu_hidden_dim(d_model)",
+    "= 答案 L72。"
+   ],
+   [
+    110,
+    "        self.blocks = nn.ModuleList([Block(d_model, hidden_dim, n_heads, n_kv_heads, qk_norm)",
+    "= 答案 L73。"
+   ],
+   [
+    111,
+    "                                     for _ in range(n_layers)])",
+    "= 答案 L74。"
+   ]
+  ]
+ },
+ {
+  "title": "9 个测试各查什么",
+  "range": "test_day4.py",
+  "summary": "<code>pytest -v test_day4.py<\/code> 跑的 9 个测试，按顺序对应 4 个 TODO。左边是测试函数所在的行。",
+  "lines": [
+   [
+    27,
+    "def test_split_merge_heads():",
+    "TODO 1。<code>B, T, H, hd = 2, 3, 4, 3<\/code>，x 是 0 到 71 按顺序排的 <code>[2, 3, 12]<\/code>。拆头以后要等于 <code>x.view(B, T, H, hd).permute(0, 2, 1, 3)<\/code>；抽查头 1、位置 2；再检查合头：传进去的是连续存放的张量，<code>view<\/code> 会报错。",
+    "参考答案：头 1、位置 2 实测是 <code>[27, 28, 29]<\/code>，也就是位置 2 那个向量 <code>[24, …, 35]<\/code> 的第 3、4、5 个数。"
+   ],
+   [
+    49,
+    "def test_repeat_kv():",
+    "TODO 2。2 个 KV 头复制 4 份：形状 <code>(2, 8, 5, 3)<\/code>；Q 头 i 等于 KV 头 i // 4；和 Hugging Face 的 <code>expand<\/code> + <code>reshape<\/code> 写法逐个元素相等；n_rep = 1 时原样返回。"
+   ],
+   [
+    63,
+    "def test_mha_matches_pytorch():",
+    "TODO 3。不加 GQA、不加 QK-Norm：4 个投影都是 <code>ManualLinear<\/code>，形状 [32, 32]，参数量 4D²；把同样的权重装进 <code>nn.MultiheadAttention<\/code>（三个投影拼成一个 <code>[96, 32]<\/code> 的 <code>in_proj_weight<\/code>），前向和对输入的梯度都要一致（容差 1e-5）。",
+    "参考答案实测：前向最大差 5.1e-09，梯度最大差 7.5e-09。"
+   ],
+   [
+    107,
+    "def test_gqa_with_qk_norm():",
+    "TODO 3。8 个 Q 头、2 个 KV 头、加 QK-Norm：4 个投影的形状；<code>q_norm<\/code>、<code>k_norm<\/code> 的宽度（64 和 16）；参数量 10,320；把归一化权重换成随机数以后，前向和梯度都要和 <code>F.scaled_dot_product_attention(..., enable_gqa=True)<\/code> 拼出来的参考一致；<code>qk_norm=False<\/code> 时归一化没有参数。",
+    "参考答案实测：前向最大差 9.3e-09，梯度最大差 2.0e-08。为什么要换成随机权重：初值全是 1 时，哪个权重乘到哪一维都一样，这类错误就看不出来。"
+   ],
+   [
+    153,
+    "def test_qk_norm_fixes_the_scale():",
+    "TODO 3。把 <code>W_q<\/code>、<code>W_k<\/code> 都放大 100 倍：加了 QK-Norm，输出不变（容差 1e-5）；不加，输出要变（差超过 1e-3）。",
+    "参考答案实测：加 QK-Norm 时最大差 1.1e-06，只是浮点舍入；不加时最大差 0.098。"
+   ],
+   [
+    171,
+    "def test_multihead_is_causal():",
+    "TODO 3 的验收：8 个 Q 头、2 个 KV 头，输入 <code>[1, 8, 64]<\/code>。改最后一个字，前 7 个位置的输出必须一点不变（== 0）；改第一个字，8 个位置都要变。拆头、合头写错时，最容易在这里露馅。",
+    "参考答案实测：改最后一个字，前 7 位差 0，最后一位差 3.2e-02；改第一个字，8 位的差在 1.4e-02 到 8.4e-02 之间。"
+   ],
+   [
+    186,
+    "def test_kv_cache_bytes():",
+    "TODO 4。三个数：Llama 3.1 8B 存 8,192 个字是 2³⁰ 字节（1 GiB）；OLMo 2 7B 存 4,096 个字是 2³¹ 字节（2 GiB）；第三个检查 <code>batch<\/code> 和 <code>bytes_per_value<\/code> 有没有乘进去。"
+   ],
+   [
+    195,
+    "def test_model_matches_day3_and_generates():",
+    "整个模型。1 个头、不加 QK-Norm 时，把 Day 3 模型的参数装进来，输出要一样；2 层、8 个 Q 头、2 个 KV 头时参数量 92,704；改最后一个字，前面位置的 logits 不变；<code>generate<\/code> 能续写。",
+    "参考答案实测：和 Day 3 的输出最大差 0；改最后一个字，前 9 位的 logits 差 0，最后一位差 1.07；<code>generate<\/code> 从 3 个字续写 4 个，输出形状 <code>[2, 7]<\/code>。"
+   ],
+   [
+    233,
+    "def test_no_forbidden_apis():",
+    "规则检查：读你的源码，找 <code>scaled_dot_product_attention<\/code>、<code>MultiheadAttention<\/code>、<code>softmax<\/code>、<code>nn.Linear<\/code> / <code>F.linear<\/code>。连 <code>from torch.nn.functional import softmax<\/code> 这种导入也查。"
+   ]
+  ]
+ }
+];
+
+const PIT_SECTIONS = [
+ {
+  "title": "坑 1：拆头一步 view 到 [B, H, T, hd]",
+  "range": "答案 L13",
+  "summary": "形状一样，内容错了。<code>view<\/code> 只改“怎么读”，不搬数据：x 在内存里是按位置 0 的 D 个数、位置 1 的 D 个数……这样排的，直接 <code>view(B, H, T, hd)<\/code> 就是每 hd 个数切一段，依次填进头 0 的位置 0、头 0 的位置 1……同一个“头”里混进了不同位置的数。✗ 是错误写法，✓ 是参考答案。",
+  "callout": {
+   "type": "warn",
+   "html": "实测挂 5 个。<code>test_split_merge_heads<\/code> 报“头 h、位置 t 应该拿到 x[:, t] 的第 h 段（第 h*hd 到 (h+1)*hd 个数）：先 view 成 [B, T, H, hd]，再交换 1、2 两维”；和参考实现比，<code>test_mha_matches_pytorch<\/code> 最大误差 3.84e-02，<code>test_gqa_with_qk_norm<\/code> 8.09e-02；<code>test_multihead_is_causal<\/code> 报“改了最后一个字，前面的位置也变了：拆头、合头时把不同位置的数混在一起了吗？”；<code>test_model_matches_day3_and_generates<\/code> 报“改了最后一个字，前面位置的 logits 也变了”。<br>只有 1 个头，或者只有 1 个位置时，两种写法实测结果完全一样，所以这个错在单头的模型上查不出来。"
+  },
+  "lines": [
+   [
+    "✗",
+    "return x.view(B, n_heads, T, -1)",
+    "按存储顺序每 hd 个数切一段，依次填进去。",
+    "D = 6、3 个头、2 个位置（x 是 0 到 11）：<pre>头 0：[0, 1]   [2, 3]     ← 都是位置 0 的数\n头 1：[4, 5]   [6, 7]     ← 一半位置 0，一半位置 1\n头 2：[8, 9]   [10, 11]   ← 都是位置 1 的数<\/pre>直接合回去（合头本身没写错），位置 0 变成 <code>[0, 1, 4, 5, 8, 9]<\/code>，位置 1 变成 <code>[2, 3, 6, 7, 10, 11]<\/code>：位置 0 的结果里有 8、9，那是位置 1 的数，等于偷看了后面。<br>模型里 T = 8、8 个头、hd = 8 时更极端：实测头 h 拿到的 8 段，全是位置 h 的 64 个数。“头”和“位置”整个对调了。<br><code>test_multihead_is_causal<\/code> 的设置（8 个 Q 头、2 个 KV 头）下，改最后一个字，第 1–7 位的输出变了 2.5e-03 到 2.1e-02，只有第 0 位碰巧没变；换成 8 个 KV 头的普通多头，实测 8 个位置全变。"
+   ],
+   [
+    "✓",
+    "return x.view(B, T, n_heads, -1).transpose(1, 2)",
+    "先在每个位置内部切成 H 段，再把“头”这一维挪到前面。每个头里的 T 行，还是 T 个位置各自的那一段。",
+    "同样的例子：头 0 是 <code>[0, 1]<\/code> 和 <code>[6, 7]<\/code>，头 1 是 <code>[2, 3]<\/code> 和 <code>[8, 9]<\/code>，头 2 是 <code>[4, 5]<\/code> 和 <code>[10, 11]<\/code>。“互动图解”实验 A 有这两种写法的开关。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 2：合头最后用 view，或者忘了 transpose",
+  "range": "答案 L18",
+  "summary": "两个错，一个响一个不响。用 <code>view<\/code> 会直接报错；忘了 <code>transpose<\/code> 不报错，但和坑 1 一样，把不同位置的数混在了一起。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong>用 view：<\/strong>实测挂 6 个，只剩不碰合头的 3 个能过（<code>test_repeat_kv<\/code>、<code>test_kv_cache_bytes<\/code>、<code>test_no_forbidden_apis<\/code>）。<code>test_split_merge_heads<\/code> 把报错翻译成了“transpose 以后张量在内存里不连续，不能用 view，要用 reshape”，另外 5 个直接报 <code>RuntimeError: view size is not compatible with input tensor's size and stride (at least one dimension spans across two contiguous subspaces). Use .reshape(...) instead.<\/code><br><strong>忘了 transpose：<\/strong>实测挂 5 个。<code>test_split_merge_heads<\/code> 报“merge_heads 应该是 split_heads 反过来：先换回 [B, T, H, hd]，再 reshape”；<code>test_mha_matches_pytorch<\/code> 最大误差 3.39e-02，<code>test_gqa_with_qk_norm<\/code> 6.50e-02；两个因果测试也挂了。<code>test_qk_norm_fixes_the_scale<\/code> 能过：它只拿模型和放大后的自己比。<br><strong>坑 1 和这个坑同时犯：<\/strong>拆头直接 <code>view(B, H, T, hd)<\/code>，合头直接 <code>reshape<\/code>，两个错正好抵消，拆完合回去和 x 一模一样，训练脚本第 0 步照样打印 <code>True<\/code>。可中间每个头里还是混在一起的数，attention 在乱了的“位置”之间算：实测照样挂 5 个，和只犯坑 1 时挂的是同样 5 个测试。"
+  },
+  "lines": [
+   [
+    "✗",
+    "return x.transpose(1, 2).view(B, T, H * hd)",
+    "attention 的输出是连续存放的 <code>[B, H, T, hd]<\/code>，transpose 以后不连续，<code>view<\/code> 拼不起来。",
+    "一个容易骗人的地方：直接把 <code>split_heads<\/code> 的结果传进来（训练脚本第 0 步就是这样），实测不报错，“合回去和原来一样”照样打印 <code>True<\/code>。因为 <code>split_heads<\/code> 的结果本来就是 transpose 出来的，再 transpose 回去正好又连续了。一接上 attention 就报错。测试特意传 <code>expect.contiguous()<\/code>，就是为了模拟 attention 的输出。"
+   ],
+   [
+    "✗",
+    "return x.reshape(B, T, H * hd)",
+    "不报错。可数据的顺序还是“头 0 的全部位置、头 1 的全部位置……”，直接切成 T 行，每一行都混着好几个位置的数。",
+    "D = 6 的例子，正确拆头以后直接 reshape：位置 0 变成 <code>[0, 1, 6, 7, 2, 3]<\/code>，位置 1 变成 <code>[8, 9, 4, 5, 10, 11]<\/code>。位置 0 拿到了位置 1 的 6、7。<br><code>test_multihead_is_causal<\/code> 的设置下，改最后一个字，8 个位置的输出全变了（1.3e-02、6.0e-03、1.0e-02、8.0e-03、7.8e-03、5.9e-03、2.3e-02、4.1e-03）。只有 1 个头时实测结果和正确写法一样，所以 <code>test_model_matches_day3_and_generates<\/code> 的第一步（单头）能过，挂在后面 8 个头的因果检查上。"
+   ],
+   [
+    "✓",
+    "return x.transpose(1, 2).reshape(B, T, H * hd)",
+    "先换回 <code>[B, T, H, hd]<\/code>，每个位置的 H 段挨在一起，再拼成 D 维。<code>reshape<\/code> 在需要时复制一份。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 3：repeat 代替 repeat_interleave",
+  "range": "答案 L22",
+  "summary": "形状一样，都是 <code>[B, 8, T, hd]<\/code>，排法不一样：<code>repeat<\/code> 把整串重复，排成 0 1 0 1 0 1 0 1；<code>repeat_interleave<\/code> 把每个元素连着重复，排成 0 0 0 0 1 1 1 1。",
+  "callout": {
+   "type": "warn",
+   "html": "实测只挂 2 个：<code>test_repeat_kv<\/code> 报“Q 头 1 应该用 KV 头 0：相邻的 Q 头一组（0 0 0 0 1 1 1 1），不是轮流（0 1 0 1 ...）。用 repeat_interleave”；<code>test_gqa_with_qk_norm<\/code> 和参考实现最大误差 5.54e-02。因果、参数量、整个模型的测试全能过：它是一个能用的模型，只是分组和别人不一样。"
+  },
+  "lines": [
+   [
+    "✗",
+    "return x.repeat(1, n_rep, 1, 1)",
+    "Q 头 i 用的是 KV 头 i % n_kv。KV 头 0 分给了 Q 头 0、2、4、6，而不是 0、1、2、3。",
+    "<code>[10, 20]<\/code> 复制 4 份，实测得 <code>[10, 20, 10, 20, 10, 20, 10, 20]<\/code>。<br>自己从头训练没问题：把 Q 头重新编个号（<code>q_proj<\/code> 的行、<code>q_norm<\/code> 的权重、<code>o_proj<\/code> 的列按 0、4、1、5、2、6、3、7 重排），两种写法的输出实测最大差 1.9e-08，等于一模一样。两种排法能表示的模型完全相同。<br>麻烦在装别人训练好的权重：同一组权重原样装进两种写法，输出就不一样了，<code>test_gqa_with_qk_norm<\/code> 里最大差 5.54e-02。Llama、OLMo 2 的权重是按 0 0 0 0 1 1 1 1 训练的，装进 <code>repeat<\/code> 的版本，一半的 Q 头会去问错的 KV 头。"
+   ],
+   [
+    "✓",
+    "return x.repeat_interleave(n_rep, dim=1)",
+    "相邻的 n_rep 个 Q 头一组，和 Hugging Face 的写法逐个元素相同。“互动图解”实验 B 可以并排看两种排法。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 4：GQA 没接上：忘了 repeat_kv，或者 k_proj 照旧 D × D",
+  "range": "答案 L33 – L34、L44",
+  "summary": "一个报错，一个不报错。忘了复制，q 有 8 个头，k、v 只有 2 个，矩阵乘法对不上；<code>k_proj<\/code>、<code>v_proj<\/code> 照旧输出 D 维，能跑、结果也对，但 GQA 什么都没省。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong>忘了 repeat_kv：<\/strong>实测挂 4 个，凡是用了 2 个 KV 头的测试都报 <code>RuntimeError: The size of tensor a (8) must match the size of tensor b (2) at non-singleton dimension 1<\/code>，<code>test_gqa_with_qk_norm<\/code> 还会补一句“要先用 repeat_kv 把 k、v 复制成 8 个头，再交给 attention”。<code>test_mha_matches_pytorch<\/code> 能过：普通多头时 n_rep = 1，本来就不用复制。<br><strong>k_proj 照旧 D × D：<\/strong>实测挂 2 个。<code>test_gqa_with_qk_norm<\/code> 报“k_proj.weight 的形状应为 (16, 64)，得到 (64, 64)：k_proj、v_proj 只输出 n_kv_heads × head_dim 维”；<code>test_model_matches_day3_and_generates<\/code> 报“2 层、8 个 Q 头、2 个 KV 头时参数量应为 92,704，得到 105,088”。"
+  },
+  "lines": [
+   [
+    "✗",
+    "out, _ = attention(q, k, v)",
+    "q 是 <code>[B, 8, T, hd]<\/code>，k 是 <code>[B, 2, T, hd]<\/code>。<code>q @ k.transpose(-2, -1)<\/code> 要把第 1 维当成 batch 对齐，8 对 2，报错。",
+    "MQA（只有 1 个 KV 头）时反而不报错：k 是 <code>[B, 1, T, hd]<\/code>，大小为 1 的维度会自动广播到 8。实测输出和参考答案最大差 1.1e-08，完全对。所以只测 MQA 发现不了这个错，测试用的是 2 个 KV 头。"
+   ],
+   [
+    "✗",
+    "self.k_proj = ManualLinear(d_model, d_model)",
+    "这个改坏的版本里 <code>v_proj<\/code> 也是 D × D，forward 里 k、v 也拆成 <code>n_heads<\/code> 个头，等于把 <code>n_kv_heads<\/code> 整个忽略了，退回普通多头。",
+    "能跑，输出也合理，但：注意力的参数实测 16,512 个，GQA 应该是 10,320；1 层的模型 54,656 个，和 8 头普通多头一样多，GQA 应该是 48,464；每层每个字要存的 K、V 还是 128 个数，不是 32 个。"
+   ],
+   [
+    "✓",
+    "self.k_proj = ManualLinear(d_model, n_kv_heads * self.head_dim)",
+    "k、v 只算 <code>n_kv_heads<\/code> 个头。<code>v_proj<\/code> 同样。"
+   ],
+   [
+    "✓",
+    "out, _ = attention(q, repeat_kv(k, n_rep), repeat_kv(v, n_rep))",
+    "算注意力之前再复制成 <code>n_heads<\/code> 个。缓存里存的是复制之前的。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 5：QK-Norm 拆头以后每个头单独做",
+  "range": "答案 L36 – L37、L40 – L41",
+  "summary": "Qwen3、Gemma 3 就是这样做的，也是合理的设计；但和 OLMo 2 不一样，测试按 OLMo 2 检查。两种做法都能让打分不随 <code>W_q<\/code>、<code>W_k<\/code> 的大小变化，区别在于：OLMo 2 是 8 个头共用一个“音量”，每个头单独做是各管各的。",
+  "callout": {
+   "type": "warn",
+   "html": "实测挂 2 个：<code>test_gqa_with_qk_norm<\/code> 报“q_norm 的宽度应为 64：OLMo 2 的做法是拆头之前，所有头一起做一次 RMSNorm（不是每个头单独做）”；<code>test_model_matches_day3_and_generates<\/code> 报“参数量应为 92,704，得到 92,576”（每层少 64 个归一化权重）。<code>test_qk_norm_fixes_the_scale<\/code> 能过：<code>W_q<\/code>、<code>W_k<\/code> 放大 100 倍，输出实测只差 2.2e-06。"
+  },
+  "lines": [
+   [
+    "✗",
+    "self.q_norm = RMSNorm(self.head_dim) if qk_norm else nn.Identity()",
+    "归一化的宽度是 head_dim = 8。这个改坏的版本里，8 个头共用这 8 个权重；<code>k_norm<\/code> 也是 8 个。",
+    "GQA 时注意力的参数实测 10,256 个，参考答案是 10,320 个：归一化权重从 64 + 16 变成 8 + 8。"
+   ],
+   [
+    "✗",
+    "q = self.q_norm(split_heads(self.q_proj(x), self.n_heads))",
+    "先拆头，再对每个头的 8 个数各自求 RMS。k 那一行同样。",
+    "喂一个随机输入 <code>[2, 6, 64]<\/code>：每个头的 q 实测 RMS 都正好是 1.0。OLMo 2 的做法只保证 64 个数整体 RMS 是 1，单个头在 0.88 到 1.13 之间。<br>把头 0 的 <code>W_q<\/code>（<code>q_proj<\/code> 的前 8 行）放大 10 倍：OLMo 2 的做法，头 0 的 RMS 变成 2.74，其余 7 个头被压到 0.24–0.31；每个头单独做，8 个头还是 1.0。<br>投影权重相同、归一化权重都是 1 时，两种做法的输出实测最大差 0.0097，而输出本身的 RMS 只有 0.019：差别不小。"
+   ],
+   [
+    "✓",
+    "self.q_norm = RMSNorm(n_heads * self.head_dim) if qk_norm else nn.Identity()",
+    "宽度 64：拆头之前，所有头一起做一次 RMSNorm。"
+   ],
+   [
+    "✓",
+    "q = split_heads(self.q_norm(self.q_proj(x)), self.n_heads)",
+    "先投影、再归一化、再拆头。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 6：归一化放错了对象：v 也做了，或者 k 漏了",
+  "range": "答案 L41 – L42",
+  "summary": "QK-Norm 只管打分，所以只有 q、k 要归一化。v 也做了，测试几乎查不出来；k 漏了，只做了一半。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong>v 也做了：<\/strong>实测只挂 1 个，<code>test_gqa_with_qk_norm<\/code> 和参考实现最大误差 4.37e-01，报“q、k 要先投影、再归一化、再拆头；v 不做归一化”。<code>test_qk_norm_fixes_the_scale<\/code> 查不出来：它只放大 <code>W_q<\/code>、<code>W_k<\/code>，不碰 <code>W_v<\/code>。<br><strong>k 漏了：<\/strong>实测挂 2 个，<code>test_gqa_with_qk_norm<\/code> 最大误差 3.07e-02；<code>test_qk_norm_fixes_the_scale<\/code> 报“加了 QK-Norm 以后，q、k 先被归一化，W_q、W_k 整体放大多少倍都不影响打分：是不是忘了对 q 或 k 做归一化？”"
+  },
+  "lines": [
+   [
+    "✗",
+    "v = split_heads(self.k_norm(self.v_proj(x)), self.n_kv_heads)",
+    "v 也被拉到 RMS = 1（这个改坏的版本借用了 <code>k_norm<\/code> 的权重）。v 的大小不再由 <code>W_v<\/code> 决定。",
+    "刚初始化时（<code>torch.manual_seed(0)<\/code> 的 <code>MinimalLM(65, 64, n_kv_heads=2)<\/code>，<code>[32, 64]<\/code> 的输入）：<code>v_proj<\/code> 的输出 RMS 是 0.159，归一化以后 1.000；注意力加回残差流的增量从 RMS 0.0100 变成 0.0626，大了 6.3 倍，而残差流本身只有 0.0198。<br>把 <code>W_v<\/code> 放大 100 倍：参考答案的输出跟着放大 100.0 倍；这个版本实测只变 1.00002 倍，等于没变。"
+   ],
+   [
+    "✗",
+    "k = split_heads(self.k_proj(x), self.n_kv_heads)",
+    "只归一化了 q。打分 = q·k / √hd，k 的大小还是跟着 <code>W_k<\/code> 走。",
+    "一个随机初始化的例子（<code>[2, 8, 64]<\/code> 的随机输入）：最大的打分实测 0.95；把 <code>W_k<\/code> 放大 100 倍，变成 95.4，正好 100 倍。QK-Norm 只做了一半，打分照样会失控。"
+   ],
+   [
+    "✓",
+    "k = split_heads(self.k_norm(self.k_proj(x)), self.n_kv_heads)",
+    "q、k 都归一化，打分的大小只由 <code>q_norm<\/code>、<code>k_norm<\/code> 的权重决定。"
+   ],
+   [
+    "✓",
+    "v = split_heads(self.v_proj(x), self.n_kv_heads)",
+    "v 只投影、拆头。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 7：KV 缓存漏了 2，或者漏了 batch",
+  "range": "答案 L50",
+  "summary": "公式就一行乘法，漏乘一项不报错，只是数不对。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong>漏了 2：<\/strong>实测挂 1 个，<code>test_kv_cache_bytes<\/code> 报“Llama 3.1 8B（32 层、8 个 KV 头、head_dim 128）存 8192 个字应为 1 GiB = 1,073,741,824 字节，得到 536,870,912：K、V 是两份”。<br><strong>漏了 batch：<\/strong>也挂 1 个，报“要乘上 batch 和每个数的字节数”。前两个检查都是默认 batch = 1，乘不乘一样，只有第三个检查（batch = 32）能抓到。"
+  },
+  "lines": [
+   [
+    "✗",
+    "return n_layers * n_kv_heads * head_dim * seq_len * batch * bytes_per_value",
+    "只算了 K，或者只算了 V。",
+    "Llama 3.1 8B 存 8,192 个字，实测得 512 MiB，正确是 1 GiB；存满 131,072 个字得 8 GiB，正确是 16 GiB。"
+   ],
+   [
+    "✗",
+    "return 2 * n_layers * n_kv_heads * head_dim * seq_len * bytes_per_value",
+    "只算了一条序列。",
+    "<code>kv_cache_bytes(1, 2, 8, 64, batch=32, bytes_per_value=4)<\/code> 实测得 8,192，正确是 262,144，差 32 倍。"
+   ],
+   [
+    "✓",
+    "return 2 * n_layers * n_kv_heads * head_dim * seq_len * batch * bytes_per_value",
+    "K、V 两份 × 层数 × KV 头数 × head_dim × 长度 × batch × 每个数的字节数。"
+   ]
+  ]
+ },
+ {
+  "title": "14 种改法一览",
+  "range": "全部实测",
+  "summary": "上面 7 条用到了其中 11 种。每一种都是把参考答案改坏一处（个别改了相关的几行），再跑 <code>pytest test_day4.py<\/code>。“挂的测试”一栏省略了 <code>test_<\/code> 前缀和后半截名字。",
+  "callout": {
+   "type": "info",
+   "html": "<table class='mini-table'><tr><th>改法<\/th><th>答案的行<\/th><th>挂几个<\/th><th>挂的测试<\/th><\/tr><tr><td>拆头一步 <code>view(B, H, T, hd)<\/code><\/td><td>L13<\/td><td class='mono'>5<\/td><td>split_merge、mha、gqa、causal、model<\/td><\/tr><tr><td>合头最后用 <code>view<\/code><\/td><td>L18<\/td><td class='mono'>6<\/td><td>split_merge、mha、gqa、qk_norm、causal、model<\/td><\/tr><tr><td>合头忘了 <code>transpose<\/code><\/td><td>L18<\/td><td class='mono'>5<\/td><td>split_merge、mha、gqa、causal、model<\/td><\/tr><tr><td><code>repeat<\/code> 代替 <code>repeat_interleave<\/code><\/td><td>L22<\/td><td class='mono'>2<\/td><td>repeat_kv、gqa<\/td><\/tr><tr><td>忘了 <code>repeat_kv<\/code><\/td><td>L44<\/td><td class='mono'>4<\/td><td>gqa、qk_norm、causal、model<\/td><\/tr><tr><td><code>k_proj<\/code>、<code>v_proj<\/code> 照旧 D × D<\/td><td>L33–L34<\/td><td class='mono'>2<\/td><td>gqa、model<\/td><\/tr><tr><td>QK-Norm 每个头单独做<\/td><td>L36–L41<\/td><td class='mono'>2<\/td><td>gqa、model<\/td><\/tr><tr><td>v 也做了归一化<\/td><td>L42<\/td><td class='mono'>1<\/td><td>gqa<\/td><\/tr><tr><td>k 忘了归一化<\/td><td>L41<\/td><td class='mono'>2<\/td><td>gqa、qk_norm<\/td><\/tr><tr><td><code>qk_norm=False<\/code> 时也建 RMSNorm（这个版本的 <code>k_norm<\/code> 宽度还写成了 n_heads × head_dim）<\/td><td>L36–L37<\/td><td class='mono'>4<\/td><td>mha、gqa、qk_norm、model<\/td><\/tr><tr><td>漏了 <code>o_proj<\/code>，直接返回合头的结果<\/td><td>L45<\/td><td class='mono'>3<\/td><td>mha、gqa、model<\/td><\/tr><tr><td>用 <code>F.scaled_dot_product_attention<\/code><\/td><td>L44<\/td><td class='mono'>1<\/td><td>no_forbidden_apis<\/td><\/tr><tr><td>KV 缓存漏了最前面的 2<\/td><td>L50<\/td><td class='mono'>1<\/td><td>kv_cache_bytes<\/td><\/tr><tr><td>KV 缓存漏了 <code>batch<\/code><\/td><td>L50<\/td><td class='mono'>1<\/td><td>kv_cache_bytes<\/td><\/tr><\/table>两个规律：① 拆头、合头写错的 3 种挂得最多（5–6 个）：后面几乎每个测试都要经过拆头、合头。② 只挂 1 个的最难查：给 v 做归一化、KV 缓存漏乘一项、用了禁用的 API。"
+  },
+  "lines": []
+ }
+];
+
+const SHAPE_SECTIONS = [
+ {
+  "title": "形状一路走下来",
+  "range": "B = 32 · T = 64 · D = 64 · 8 个 Q 头 · 2 个 KV 头 · hd = 8",
+  "summary": "把 <code>MinimalLM(65, 64, n_heads=8, n_kv_heads=2)<\/code> 的 forward 拆开，一步一步跑，打印每一步的形状。左边的代码就是实际运行的代码。",
+  "callout": {
+   "type": "info",
+   "html": "<strong>今天有两对数碰巧相等：<\/strong>T = D = 64，H = hd = 8。所以 q 拆头以后是 <code>[32, 8, 64, 8]<\/code>，打印出来分不清哪个 8 是头数、哪个 8 是 hd。换成只取前 10 个字、4 个 Q 头、2 个 KV 头（hd = 16）实测：<code>k_proj<\/code> 的输出 <code>[32, 10, 32]<\/code>；q 拆头后 <code>[32, 4, 10, 16]<\/code>；k 拆头后 <code>[32, 2, 10, 16]<\/code>，复制后 <code>[32, 4, 10, 16]<\/code>；权重 <code>[32, 4, 10, 10]<\/code>；合头后 <code>[32, 10, 64]<\/code>。"
+  },
+  "lines": [
+   [
+    1,
+    "torch.manual_seed(0)",
+    "固定随机数，结果可复现。"
+   ],
+   [
+    2,
+    "model = MinimalLM(65, 64, n_heads=8, n_kv_heads=2)",
+    "V = 65，D = 64，1 层，8 个 Q 头、2 个 KV 头，带 QK-Norm。"
+   ],
+   [
+    3,
+    "idx = torch.randint(0, 65, (32, 64))",
+    "<span class='shape-tag'>[32, 64]<\/span> B = 32 段，每段 T = 64 个字符编号。"
+   ],
+   [
+    4,
+    "x = model.embed(idx)",
+    "<span class='shape-tag'>[32, 64, 64]<\/span> 残差流，<code>[B, T, D]<\/code>。"
+   ],
+   [
+    5,
+    "blk = model.blocks[0]",
+    "取出唯一的 block。"
+   ],
+   [
+    6,
+    "a = blk.attn",
+    "取出它的注意力。"
+   ],
+   [
+    7,
+    "xn = blk.attn_norm(x)",
+    "<span class='shape-tag'>[32, 64, 64]<\/span> 归一化出的副本，形状不变。"
+   ],
+   [
+    8,
+    "q = a.q_norm(a.q_proj(xn))",
+    "<span class='shape-tag'>[32, 64, 64]<\/span> 投影，再对整个 64 维做 RMSNorm。"
+   ],
+   [
+    9,
+    "k = a.k_norm(a.k_proj(xn))",
+    "<span class='shape-tag'>[32, 64, 16]<\/span> k 只有 2 个头 × 8 维 = 16 维。"
+   ],
+   [
+    10,
+    "v = a.v_proj(xn)",
+    "<span class='shape-tag'>[32, 64, 16]<\/span> v 不做归一化。"
+   ],
+   [
+    11,
+    "q = split_heads(q, 8)",
+    "<span class='shape-tag'>[32, 8, 64, 8]<\/span> <code>[B, H, T, hd]<\/code>。",
+    "transpose 出来的，实测 <code>is_contiguous()<\/code> 为 <code>False<\/code>。"
+   ],
+   [
+    12,
+    "k, v = split_heads(k, 2), split_heads(v, 2)",
+    "<span class='shape-tag'>[32, 2, 64, 8]<\/span> 两个都是 <code>[B, n_kv, T, hd]<\/code>。"
+   ],
+   [
+    13,
+    "k, v = repeat_kv(k, 4), repeat_kv(v, 4)",
+    "<span class='shape-tag'>[32, 8, 64, 8]<\/span> 每个 KV 头复制 4 份，和 q 一样多。",
+    "复制以前 k 有 32,768 个数，复制以后 131,072 个。"
+   ],
+   [
+    14,
+    "scores = q @ k.transpose(-2, -1) / math.sqrt(8)",
+    "<span class='shape-tag'>[32, 8, 64, 64]<\/span> <code>[B, H, T, T]<\/code>：每段、每个头一张 64 × 64 的打分表。这一行只是为了看形状，<code>attention<\/code> 里面会自己算。",
+    "1,048,576 个数，是 Day 3 单头 <code>[32, 64, 64]<\/code> 的 8 倍。"
+   ],
+   [
+    15,
+    "out, weights = attention(q, k, v)",
+    "<span class='shape-tag'>[32, 8, 64, 8]<\/span> 输出；权重 <span class='shape-tag'>[32, 8, 64, 64]<\/span>。",
+    "实测：第 0 位的权重是 <code>[1, 0, 0, …]<\/code>，右上方的权重全是 0。"
+   ],
+   [
+    16,
+    "out = merge_heads(out)",
+    "<span class='shape-tag'>[32, 64, 64]<\/span> 合头，8 个头的 8 维拼回 64 维。"
+   ],
+   [
+    17,
+    "x = x + a.o_proj(out)",
+    "<span class='shape-tag'>[32, 64, 64]<\/span> 过 <code>o_proj<\/code>，第一次加回残差流。"
+   ],
+   [
+    18,
+    "x = x + blk.mlp(blk.mlp_norm(x))",
+    "<span class='shape-tag'>[32, 64, 64]<\/span> 第二次加回残差流，MLP 中间宽度 176。"
+   ],
+   [
+    19,
+    "logits = model.norm_f(x) @ model.embed.weight.T",
+    "<span class='shape-tag'>[32, 64, 65]<\/span> 每个位置对 65 个字符的打分。",
+    "和直接调用 <code>model(idx)<\/code> 比，实测最大差 0。"
+   ]
+  ]
+ },
+ {
+  "title": "参数量",
+  "range": "实测 p.numel()",
+  "summary": "注意力的参数量只和 D、头数有关，和 T 无关。拆成几个头都是 4D²；GQA 让 <code>k_proj<\/code>、<code>v_proj<\/code> 变小。",
+  "callout": {
+   "type": "info",
+   "html": "<strong>公式：<\/strong>注意力 = 2D²（q、o）+ 2 × D × n_kv × hd（k、v）+ QK-Norm 的 n_heads × hd + n_kv × hd。普通多头时 n_kv × hd = D，回到 4D²（+ 2D）。主实验三个模型：Day 3 单头 54,528，8 头 54,656（多出的 128 个是 <code>q_norm<\/code>、<code>k_norm<\/code>），8 头 GQA 48,464。"
+  },
+  "lines": [
+   [
+    1,
+    "count = lambda mod: sum(p.numel() for p in mod.parameters())",
+    "<code>numel()<\/code> 是一个张量里有多少个数，全部加起来。"
+   ],
+   [
+    2,
+    "count(MultiHeadAttention(64, 8, qk_norm=False))",
+    "<strong>16,384<\/strong> = 4 × 64²。和 Day 3 的单头一样：拆头不增加参数。"
+   ],
+   [
+    3,
+    "count(MultiHeadAttention(64, 8))",
+    "<strong>16,512<\/strong> = 16,384 + 64（<code>q_norm<\/code>）+ 64（<code>k_norm<\/code>）。"
+   ],
+   [
+    4,
+    "count(MultiHeadAttention(64, 8, n_kv_heads=2))",
+    "<strong>10,320<\/strong> = 2 × 64²（q、o）+ 2 × 64 × 16（k、v）+ 64 + 16。"
+   ],
+   [
+    5,
+    "count(MultiHeadAttention(64, 8, n_kv_heads=1))",
+    "<strong>9,288<\/strong>：MQA，k、v 各只有 8 维。"
+   ],
+   [
+    6,
+    "count(Block(64, 176, 8, n_kv_heads=2))",
+    "<strong>44,240<\/strong> = 10,320 + 33,792（SwiGLU）+ 2 × 64。"
+   ],
+   [
+    7,
+    "count(MinimalLM(65, 64, n_heads=1, qk_norm=False))",
+    "<strong>54,528<\/strong>：和 Day 3 的模型一样。"
+   ],
+   [
+    8,
+    "count(MinimalLM(65, 64))",
+    "<strong>54,656<\/strong>：默认 8 头、QK-Norm。主实验的“8 头”。"
+   ],
+   [
+    9,
+    "count(MinimalLM(65, 64, n_kv_heads=2))",
+    "<strong>48,464<\/strong>：主实验的“8 头 GQA”，比上一行少 6,192。"
+   ],
+   [
+    10,
+    "count(MinimalLM(65, 64, n_layers=2, n_kv_heads=2))",
+    "<strong>92,704<\/strong> = 4,160 + 2 × 44,240 + 64。<code>test_model_matches_day3_and_generates<\/code> 查的就是这个数。"
+   ],
+   [
+    11,
+    "4 * 4096 ** 2",
+    "<strong>67,108,864<\/strong>：D = 4096 时，一层普通多头注意力（4D²）。"
+   ],
+   [
+    12,
+    "2 * 4096 ** 2 + 2 * 4096 * 8 * 128",
+    "<strong>41,943,040<\/strong>：同样 D = 4096 = 32 个头 × 128，但只有 8 个 KV 头（Llama 3.1 8B 的头数），<code>k_proj<\/code>、<code>v_proj<\/code> 各是 4096 × 1024。比上一行少 37.5%。"
+   ]
+  ]
+ },
+ {
+  "title": "KV 缓存",
+  "range": "kv_cache_bytes 实测",
+  "summary": "2 × 层数 × KV 头数 × head_dim × 长度 × batch × 每个数的字节数。默认 batch = 1、bf16（2 字节）。1 GiB = 2³⁰ = 1,073,741,824 字节。",
+  "callout": {
+   "type": "info",
+   "html": "<strong>每个字、每层要存多少个数：<\/strong>2 × KV 头数 × hd。主实验里，Day 3 单头和 8 头都是 2 × 64 = 128 个，8 头 GQA 是 2 × 2 × 8 = 32 个。Llama 3.1 8B 是 2 × 8 × 128 = 2,048 个，32 层一共 65,536 个，乘 2 字节就是上面第 1 行的 128 KiB。Llama 3.1 8B 的权重本身约 15 GiB，上下文拉满时 KV 缓存 16 GiB，和整个模型差不多大。"
+  },
+  "lines": [
+   [
+    1,
+    "kv_cache_bytes(32, 8, 128, 1)",
+    "<strong>131,072<\/strong> 字节 = 128 KiB：Llama 3.1 8B 每多存一个字要这么多（bf16，一条序列）。"
+   ],
+   [
+    2,
+    "kv_cache_bytes(32, 8, 128, 8192)",
+    "<strong>1,073,741,824<\/strong> = 1 GiB：存 8,192 个字，<code>test_kv_cache_bytes<\/code> 的第一个检查。"
+   ],
+   [
+    3,
+    "kv_cache_bytes(32, 8, 128, 131072)",
+    "<strong>16 GiB<\/strong>：上下文拉满（131,072 个字）。"
+   ],
+   [
+    4,
+    "kv_cache_bytes(32, 32, 128, 131072)",
+    "<strong>64 GiB<\/strong>：假如每个 Q 头都有自己的 K、V（32 个 KV 头）。是 GQA 的 4 倍。"
+   ],
+   [
+    5,
+    "kv_cache_bytes(32, 32, 128, 4096)",
+    "<strong>2 GiB<\/strong>：OLMo 2 7B（32 个 KV 头，普通多头）存 4,096 个字。测试的第二个检查。"
+   ],
+   [
+    6,
+    "kv_cache_bytes(64, 8, 128, 4096)",
+    "<strong>1 GiB<\/strong>：OLMo 2 32B（64 层，8 个 KV 头）存 4,096 个字。"
+   ],
+   [
+    7,
+    "kv_cache_bytes(64, 40, 128, 4096)",
+    "<strong>5 GiB<\/strong>：OLMo 2 32B 假如每个 Q 头（40 个）都有自己的 K、V。"
+   ],
+   [
+    8,
+    "kv_cache_bytes(1, 2, 8, 64, batch=32, bytes_per_value=4)",
+    "<strong>262,144<\/strong> 字节 = 256 KiB：今天的模型（1 层、2 个 KV 头、hd = 8）、一个 batch（32 段 × 64 个字）、fp32。测试的第三个检查。"
+   ],
+   [
+    9,
+    "kv_cache_bytes(1, 8, 8, 64, batch=32, bytes_per_value=4)",
+    "<strong>1,048,576<\/strong> 字节 = 1 MiB：同样的设置，8 个 KV 头。GQA 是它的 1/4。"
+   ]
+  ]
+ }
+];
+
+function escapeHtml(s) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+const PY_KEYWORDS = new Set([
+  "import", "from", "as", "class", "def", "return", "if", "else", "elif",
+  "for", "in", "not", "and", "or", "assert", "True", "False", "None",
+  "try", "except", "pass", "with", "lambda", "is"
+]);
+
+const PY_TOKEN_RE = /("""[\s\S]*?"""|"""[\s\S]*$|^[^"]*"""|f?"(?:\\.|[^"\\])*"|f?'(?:\\.|[^'\\])*'|#.*$|@[A-Za-z_][\w.]*|\b\d+(?:\.\d+)?(?:e[+-]?\d+)?\b|\b[A-Za-z_]\w*\b)/gm;
+
+function highlightPython(line, inDocstring) {
+  if (!line) return { html: "&nbsp;", inDocstring };
+  const tripleCount = (line.match(/"""/g) || []).length;
+  if (inDocstring) {
+    const nextState = tripleCount % 2 === 1 ? false : true;
+    return { html: `<span class="tok-str">${escapeHtml(line)}</span>`, inDocstring: nextState };
+  }
+  if (line.trimStart().startsWith('"""')) {
+    const nextState = tripleCount === 1 ? true : false;
+    return { html: `<span class="tok-str">${escapeHtml(line)}</span>`, inDocstring: nextState };
+  }
+
+  let out = "";
+  let last = 0;
+  let prevWord = "";
+  PY_TOKEN_RE.lastIndex = 0;
+  let m;
+  while ((m = PY_TOKEN_RE.exec(line)) !== null) {
+    if (m.index > last) out += escapeHtml(line.slice(last, m.index));
+    const tok = m[0];
+    const esc = escapeHtml(tok);
+    if (tok.startsWith("#")) {
+      out += `<span class="tok-cmt">${esc}</span>`;
+    } else if (tok.startsWith('"') || tok.startsWith("'") || tok.startsWith('f"') || tok.startsWith("f'")) {
+      out += `<span class="tok-str">${esc}</span>`;
+    } else if (tok.startsWith("@")) {
+      out += `<span class="tok-dec">${esc}</span>`;
+    } else if (/^\d/.test(tok)) {
+      out += `<span class="tok-num">${esc}</span>`;
+    } else if (PY_KEYWORDS.has(tok)) {
+      out += `<span class="tok-kw">${esc}</span>`;
+      prevWord = tok;
+    } else if (prevWord === "class") {
+      out += `<span class="tok-cls">${esc}</span>`;
+      prevWord = "";
+    } else if (prevWord === "def") {
+      out += `<span class="tok-fn">${esc}</span>`;
+      prevWord = "";
+    } else {
+      out += esc;
+      prevWord = "";
+    }
+    last = m.index + tok.length;
+  }
+  if (last < line.length) out += escapeHtml(line.slice(last));
+  return { html: out, inDocstring: false };
+}
+
+function renderSections(containerId, sections) {
+  const root = document.getElementById(containerId);
+  let inDoc = false;
+  root.innerHTML = sections.map(sec => {
+    const rows = sec.lines.map(([ln, code, note, example]) => {
+      const res = highlightPython(code, inDoc);
+      inDoc = res.inDocstring;
+      const isBlank = code.trim() === "";
+      const exBlock = example
+        ? `<div class="ex"><span class="ex-tag">举例</span>${example}</div>`
+        : "";
+      return `
+        <tr class="line-row ${isBlank ? "blank-row" : ""}" data-ln="${ln}">
+          <td class="code-cell"><div class="code-inner"><span class="ln">${ln}</span><span class="src">${res.html}</span></div></td>
+          <td class="note-cell">${isBlank ? "（空行）" : note + exBlock}</td>
+        </tr>
+      `;
+    }).join("");
+
+    const callout = [].concat(sec.callout || [])
+      .map(c => `<div class="callout ${c.type}">${c.html}</div>`)
+      .join("");
+
+    return `
+      <section class="section-card">
+        <div class="section-head">
+          <h2>${sec.title}</h2>
+          <span class="range">${sec.range}</span>
+        </div>
+        <div class="section-summary">${sec.summary}</div>
+        <table class="line-table"><tbody>${rows}</tbody></table>
+        ${callout}
+      </section>
+    `;
+  }).join("");
+
+  root.addEventListener("click", (e) => {
+    const row = e.target.closest(".line-row");
+    if (!row || row.classList.contains("blank-row")) return;
+    const wasSelected = row.classList.contains("selected");
+    root.querySelectorAll(".line-row.selected").forEach(r => r.classList.remove("selected"));
+    if (!wasSelected) row.classList.add("selected");
+  });
+}
+
+renderSections("tab-sol", SOL_SECTIONS);
+renderSections("tab-todo", TODO_SECTIONS);
+renderSections("tab-pit", PIT_SECTIONS);
+renderSections("tab-shape", SHAPE_SECTIONS);
+
+// Tabs
+document.querySelectorAll(".tab-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+  });
+});
+
+// Toggle Examples
+const toggleExBtn = document.getElementById("toggle-ex");
+toggleExBtn.addEventListener("click", () => {
+  const hidden = document.body.classList.toggle("hide-ex");
+  toggleExBtn.textContent = hidden ? "显示举例" : "隐藏举例";
+});
+
+
+// ---------- Day 4 互动实验 ----------
+function fmtW(v, n = 3) {
+  if (v === -Infinity) return "-inf";
+  if (v === Infinity) return "inf";
+  if (Number.isNaN(v)) return "nan";
+  const r = +v.toFixed(n);
+  return String(Object.is(r, -0) ? 0 : r);
+}
+// 权重：一般 3 位小数；很接近 0 或 1 时多给几位，免得 0.99966 显示成 1
+function fmtP(x) {
+  const a = Math.abs(x);
+  if (a > 0 && a < 0.001) return x.toExponential(1);
+  if (a > 0.999 && a < 1) return x.toFixed(5);
+  return fmtW(x, 3);
+}
+function fmtInt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
+function fmtNum(x) { return Math.abs(x) >= 1000 ? fmtInt(Math.round(x)) : fmtW(x, 2); }
+function fmtBytes(b) {
+  const units = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"];
+  let i = 0;
+  while (b >= 1024 && i < units.length - 1) { b /= 1024; i++; }
+  return (Number.isInteger(b) ? String(b) : b.toFixed(2)) + " " + units[i];
+}
+function divisors(n) { const r = []; for (let i = 1; i <= n; i++) if (n % i === 0) r.push(i); return r; }
+// 和 Day 1 的 stable_softmax 一样：减去最大值，exp，再除以总和
+function softmaxRow(row) {
+  const m = Math.max(...row);
+  const e = row.map(x => Math.exp(x - m));
+  const s = e.reduce((a, b) => a + b, 0);
+  return e.map(x => x / s);
+}
+
+// ===== 实验 A：拆头与合头 =====
+// x 是 0, 1, 2, … 按顺序排的 [T, D]：位置 t 的第 c 维是 t * D + c，所以数字 v 来自位置 floor(v / D)。
+function splitLayout(D, H, T, splitMode, mergeMode) {
+  const hd = D / H;
+  const heads = [];  // heads[h][t][j]
+  for (let h = 0; h < H; h++) {
+    const rows = [];
+    for (let t = 0; t < T; t++) {
+      const row = [];
+      for (let j = 0; j < hd; j++) {
+        // 参考答案：位置 t 的第 h 段；view(B, H, T, hd)：按存储顺序第 (h * T + t) 段
+        row.push(splitMode === "right" ? t * D + h * hd + j : (h * T + t) * hd + j);
+      }
+      rows.push(row);
+    }
+    heads.push(rows);
+  }
+  const merged = [];  // merged[t][c]
+  for (let t = 0; t < T; t++) {
+    const row = [];
+    for (let c = 0; c < D; c++) {
+      if (mergeMode === "right") {
+        row.push(heads[Math.floor(c / hd)][t][c % hd]);
+      } else {
+        // 不 transpose 直接 reshape：按“头 0 的全部位置、头 1 的全部位置……”的顺序数到第 t * D + c 个
+        const s = t * D + c, h = Math.floor(s / (T * hd)), r = s % (T * hd);
+        row.push(heads[h][Math.floor(r / hd)][r % hd]);
+      }
+    }
+    merged.push(row);
+  }
+  return { hd, heads, merged };
+}
+
+const smState = { D: 6, H: 3, T: 2, split: "right", merge: "right" };
+const smD = document.getElementById("sm-d"), smT = document.getElementById("sm-t");
+
+function smCell(v, D, rowPos) {
+  const p = Math.floor(v / D);
+  let cls = `nc p${p}`;
+  if (rowPos !== null && p !== rowPos) cls += p > rowPos ? " future" : " bad";
+  return `<span class="${cls}" title="来自位置 ${p}">${v}</span>`;
+}
+
+function updateSm() {
+  const { D, T } = smState;
+  const hs = divisors(D);
+  if (!hs.includes(smState.H)) smState.H = hs.reduce((best, h) => (Math.abs(h - smState.H) < Math.abs(best - smState.H) ? h : best), hs[0]);
+  const H = smState.H;
+  smD.value = D; smT.value = T;
+  document.getElementById("sm-d-val").textContent = `D = ${D}`;
+  document.getElementById("sm-t-val").textContent = `T = ${T}`;
+  document.getElementById("sm-h-btns").innerHTML = `<span class="grp-label">H</span>` +
+    hs.map(h => `<button class="mini-btn sm-h${h === H ? " on" : ""}" data-h="${h}">${h} 个头</button>`).join("");
+  document.querySelectorAll(".sm-split").forEach(b => b.classList.toggle("on", b.dataset.mode === smState.split));
+  document.querySelectorAll(".sm-merge").forEach(b => b.classList.toggle("on", b.dataset.mode === smState.merge));
+  document.getElementById("sm-legend").innerHTML = "颜色：" +
+    Array.from({ length: T }, (_, t) => `<span class="nc p${t}">${t}</span> 位置 ${t}`).join("　") +
+    `　<span class="nc bad">·</span> 放错了位置　<span class="nc future">·</span> 混进了后面位置的数`;
+
+  const r = splitLayout(D, H, T, smState.split, smState.merge);
+  const hd = r.hd;
+  const grp = (cells, on) => `<span class="sm-grp${on ? " g-on" : ""}">${cells}</span>`;
+  let h = `<div class="sm-block"><div class="sm-title">① x：[1, ${T}, ${D}]，每个位置一行。按参考答案，第 h 段（每段 ${hd} 个数）归头 h</div>`;
+  h += `<div class="sm-row"><span class="sm-lab"></span>` + Array.from({ length: H }, (_, k) =>
+    `<span class="sm-gl" style="width:${hd * 30 + 4}px">头 ${k} 的一段</span>`).join("") + `</div>`;
+  for (let t = 0; t < T; t++) {
+    h += `<div class="sm-row"><span class="sm-lab">位置 ${t}</span>`;
+    for (let k = 0; k < H; k++) {
+      let cells = "";
+      for (let j = 0; j < hd; j++) cells += smCell(t * D + k * hd + j, D, null);
+      h += grp(cells, true);
+    }
+    h += `</div>`;
+  }
+  h += `</div>`;
+  h += `<div class="sm-block"><div class="sm-title">② 拆头以后：[1, ${H}, ${T}, ${hd}]，每个头一张 ${T} × ${hd} 的小表</div><div class="sm-heads">`;
+  let mixed = 0;
+  r.heads.forEach((rows, k) => {
+    h += `<div class="sm-head"><div class="sm-title">头 ${k}</div>`;
+    rows.forEach((row, t) => {
+      mixed += row.filter(v => Math.floor(v / D) !== t).length;
+      h += `<div class="sm-row"><span class="sm-lab">位置 ${t}</span>${grp(row.map(v => smCell(v, D, t)).join(""), false)}</div>`;
+    });
+    h += `</div>`;
+  });
+  h += `</div></div>`;
+  h += `<div class="sm-block"><div class="sm-title">③ 合头以后：[1, ${T}, ${D}]</div>`;
+  let future = 0, wrongPlace = 0;
+  const leaks = [];
+  r.merged.forEach((row, t) => {
+    h += `<div class="sm-row"><span class="sm-lab">位置 ${t}</span>`;
+    for (let k = 0; k < H; k++) h += grp(row.slice(k * hd, (k + 1) * hd).map(v => smCell(v, D, t)).join(""), true);
+    h += `</div>`;
+    row.forEach((v, c) => {
+      const p = Math.floor(v / D);
+      if (v !== t * D + c) wrongPlace++;
+      if (p > t) {
+        future++;
+        const key = `位置 ${t} 拿到了位置 ${p} 的 `;
+        const hit = leaks.find(l => l.key === key);
+        if (hit) hit.vals.push(v); else leaks.push({ key, vals: [v] });
+      }
+    });
+  });
+  h += `</div>`;
+  document.getElementById("sm-view").innerHTML = h;
+
+  const same = wrongPlace === 0;
+  document.getElementById("sm-calc").innerHTML = `
+    <span class="k">形状</span><span class="v">[1, ${T}, ${D}] → [1, ${H}, ${T}, ${hd}] → [1, ${T}, ${D}]</span>
+    <span class="k">拆头后放错位置的数</span><span class="v"><strong>${mixed}</strong> / ${T * D}</span>
+    <span class="k">合回去和 x 一样？</span><span class="v"><strong>${same ? "True" : "False"}</strong>（${wrongPlace} 个数换了地方）</span>
+    <span class="k">混进前面位置的“后面的数”</span><span class="v"><strong>${future}</strong> 个</span>`;
+
+  const note = document.getElementById("sm-note");
+  const right = smState.split === "right" && smState.merge === "right";
+  if (right) {
+    note.className = "lab-note good";
+    note.innerHTML = `参考答案：头 h 拿每个位置的第 h 段，每个头里的 ${T} 行还是 ${T} 个位置各自的数；合回去和 x 一模一样。拆头、合头都不新增参数，只是换一种读法。`;
+  } else if (same && mixed > 0) {
+    note.className = "lab-note warn";
+    note.innerHTML = `两个错碰巧抵消了：拆头直接 view(B, H, T, hd)，合头又直接 reshape，拆完合回去和 x 一模一样（训练脚本第 0 步会打印 True）。可中间每个头里装的是混在一起的数（② 里 ${mixed} 个带框的数），attention 就在这些乱了的“位置”之间算。实测把参考答案的两处同时改成这样，9 个测试照样挂 5 个，<code>test_multihead_is_causal</code> 报“改了最后一个字，前面的位置也变了”。`;
+  } else if (same) {
+    note.className = "lab-note good";
+    note.innerHTML = H === 1
+      ? "只有 1 个头时，错误写法碰巧和正确写法一样：所以坑 1、坑 2 在单头的模型上查不出来。换成 2 个以上的头看看。"
+      : "只有 1 个位置时，错误写法碰巧和正确写法一样。把 T 调大看看。";
+  } else {
+    note.className = "lab-note warn";
+    const parts = [];
+    if (smState.split === "wrong") parts.push(`拆头写成 view(B, H, T, hd)：PyTorch 按存储顺序每 ${hd} 个数切一段，依次填进头 0 的位置 0、头 0 的位置 1……拆完就有 ${mixed} 个数不在自己的位置上。`);
+    if (smState.merge === "wrong") parts.push("合头没先 transpose：数据还是“头 0 的全部位置、头 1 的全部位置……”的顺序，直接切成 T 行，每一行都混着好几个位置的数。");
+    parts.push(future
+      ? `合回去以后，${leaks.slice(0, 3).map(l => l.key + l.vals.join("、")).join("；")}${leaks.length > 3 ? " 等" : ""}：前面的位置用上了后面位置的数，<code>test_multihead_is_causal</code> 就是这样抓到的。`
+      : "合回去以后数字换了地方，形状却完全对，不报错。");
+    note.innerHTML = parts.join(" ");
+  }
+}
+smD.addEventListener("input", () => { smState.D = parseInt(smD.value, 10); updateSm(); });
+smT.addEventListener("input", () => { smState.T = parseInt(smT.value, 10); updateSm(); });
+document.getElementById("sm-h-btns").addEventListener("click", (e) => {
+  const b = e.target.closest(".sm-h");
+  if (!b) return;
+  smState.H = parseInt(b.dataset.h, 10);
+  updateSm();
+});
+document.querySelectorAll(".sm-split").forEach(b => b.addEventListener("click", () => { smState.split = b.dataset.mode; updateSm(); }));
+document.querySelectorAll(".sm-merge").forEach(b => b.addEventListener("click", () => { smState.merge = b.dataset.mode; updateSm(); }));
+window.setSm = function(D, H, T) { smState.D = D; smState.H = H; smState.T = T; updateSm(); };
+updateSm();
+
+// ===== 实验 B：repeat_kv =====
+function repeatMap(nq, nkv, mode) {  // Q 头 i 用哪个 KV 头
+  const nRep = nq / nkv;
+  return Array.from({ length: nq }, (_, i) => (mode === "interleave" ? Math.floor(i / nRep) : i % nkv));
+}
+const repState = { nq: 8, nkv: 2, sel: 1 };
+const repQ = document.getElementById("rep-q");
+function kvColor(g, n) {
+  const hue = Math.round((360 * g) / Math.max(n, 1) + 210) % 360;
+  return `background:hsl(${hue},75%,88%);color:hsl(${hue},55%,28%);`;
+}
+function updateRep() {
+  const { nq } = repState;
+  const ks = divisors(nq);
+  if (!ks.includes(repState.nkv)) repState.nkv = ks.reduce((best, k) => (Math.abs(k - repState.nkv) < Math.abs(best - repState.nkv) ? k : best), ks[0]);
+  const nkv = repState.nkv;
+  if (repState.sel >= nq) repState.sel = nq - 1;
+  const sel = repState.sel;
+  repQ.value = nq;
+  document.getElementById("rep-q-val").textContent = `${nq} 个`;
+  document.getElementById("rep-kv-btns").innerHTML = `<span class="grp-label">KV 头</span>` +
+    ks.map(k => `<button class="mini-btn rep-kv${k === nkv ? " on" : ""}" data-k="${k}">${k}</button>`).join("");
+  const inter = repeatMap(nq, nkv, "interleave"), rep = repeatMap(nq, nkv, "repeat");
+  const kvRow = Array.from({ length: nkv }, (_, g) =>
+    `<span class="kvc${g === inter[sel] || g === rep[sel] ? "" : " dim"}" style="${kvColor(g, nkv)}"><small>KV</small><b>${g}</b></span>`).join("");
+  const qRow = (map, kind) => map.map((g, i) =>
+    `<span class="kvc${i === sel ? " sel" : ""}" data-i="${i}" data-kind="${kind}" style="${kvColor(g, nkv)}" title="Q 头 ${i} 用 KV 头 ${g}"><small>Q${i}</small><b>${g}</b></span>`).join("");
+  document.getElementById("rep-view").innerHTML = `
+    <div class="kv-row"><span class="kv-lab">KV 头（只存这 ${nkv} 份）</span><span class="kv-cells">${kvRow}</span></div>
+    <div class="kv-row"><span class="kv-lab"><code>repeat_interleave</code>（参考答案）</span><span class="kv-cells">${qRow(inter, "i")}</span></div>
+    <div class="kv-row"><span class="kv-lab"><code>repeat</code>（坑 3）</span><span class="kv-cells">${qRow(rep, "r")}</span></div>`;
+  const nRep = nq / nkv;
+  const agree = inter.filter((g, i) => g === rep[i]).length;
+  document.getElementById("rep-calc").innerHTML = `
+    <span class="k">n_rep</span><span class="v">${nq} / ${nkv} = <strong>${nRep}</strong></span>
+    <span class="k">Q 头 ${sel} 用的 KV 头</span><span class="v">repeat_interleave：${sel} // ${nRep} = <strong>${inter[sel]}</strong>；repeat：${sel} % ${nkv} = <strong>${rep[sel]}</strong></span>
+    <span class="k">KV 头 0 分给了</span><span class="v">Q 头 ${inter.map((g, i) => (g === 0 ? i : null)).filter(i => i !== null).join("、")}（参考答案）</span>
+    <span class="k">两种排法一致的 Q 头</span><span class="v">${agree} / ${nq}</span>
+    <span class="k">KV 缓存是普通多头的</span><span class="v"><strong>${nkv} / ${nq}</strong>${nkv === nq ? "（就是普通多头）" : ""}</span>`;
+  const note = document.getElementById("rep-note");
+  if (nkv === nq || nkv === 1) {
+    note.className = "lab-note good";
+    note.innerHTML = nkv === 1
+      ? "MQA：所有 Q 头共用 1 份 K、V，两种排法一样，KV 缓存最小。坑 4 实测：这时忘了 repeat_kv 也不报错，广播替你复制了。"
+      : "每个 Q 头都有自己的 K、V（n_rep = 1），不用复制，两种排法一样。";
+  } else {
+    note.className = "lab-note warn";
+    note.innerHTML = `相邻的 ${nRep} 个 Q 头一组（上一行）才对。<code>repeat</code> 排成 ${rep.slice(0, Math.min(nq, 8)).join(" ")}${nq > 8 ? " …" : ""}：形状一样，自己从头训练也没问题，但装不进按 ${inter.slice(0, Math.min(nq, 8)).join(" ")}${nq > 8 ? " …" : ""} 训练好的权重。`;
+  }
+}
+repQ.addEventListener("input", () => { repState.nq = parseInt(repQ.value, 10); updateRep(); });
+document.getElementById("rep-kv-btns").addEventListener("click", (e) => {
+  const b = e.target.closest(".rep-kv");
+  if (!b) return;
+  repState.nkv = parseInt(b.dataset.k, 10);
+  updateRep();
+});
+document.getElementById("rep-view").addEventListener("click", (e) => {
+  const c = e.target.closest(".kvc[data-i]");
+  if (!c) return;
+  repState.sel = parseInt(c.dataset.i, 10);
+  updateRep();
+});
+window.setRep = function(nq, nkv) { repState.nq = nq; repState.nkv = nkv; updateRep(); };
+updateRep();
+
+// ===== 实验 C：KV 缓存计算器 =====
+function kvBytes(L, nkv, hd, T, batch, bpv) { return 2 * L * nkv * hd * T * batch * bpv; }
+const KV_PRESETS = {  // 层, Q 头, KV 头, head_dim, log2(长度), batch, 每个数的字节
+  llama: [32, 32, 8, 128, 17, 1, 2],
+  olmo7: [32, 32, 32, 128, 12, 1, 2],
+  olmo32: [64, 40, 8, 128, 12, 1, 2],
+  test1: [32, 32, 8, 128, 13, 1, 2],
+  today: [1, 8, 2, 8, 6, 32, 4],
+};
+const KV_IDS = ["kv-L", "kv-nq", "kv-nkv", "kv-hd", "kv-b"];
+const kvState = { bpv: 2 };
+function kvRead() {
+  const v = {};
+  KV_IDS.forEach(id => {
+    const el = document.getElementById(id);
+    let x = parseInt(el.value, 10);
+    if (!Number.isFinite(x)) x = 1;
+    v[id] = Math.min(Math.max(x, +el.min), +el.max);
+  });
+  return v;
+}
+function updateKv() {
+  const v = kvRead();
+  const k = parseInt(document.getElementById("kv-T").value, 10);
+  const T = 2 ** k;
+  document.getElementById("kv-T-val").textContent = fmtInt(T);
+  document.querySelectorAll(".kv-bpv").forEach(b => b.classList.toggle("on", +b.dataset.b === kvState.bpv));
+  const L = v["kv-L"], nq = v["kv-nq"], nkv = v["kv-nkv"], hd = v["kv-hd"], B = v["kv-b"], bpv = kvState.bpv;
+  const total = kvBytes(L, nkv, hd, T, B, bpv);
+  const perTok = kvBytes(L, nkv, hd, 1, 1, bpv);
+  const mha = kvBytes(L, nq, hd, T, B, bpv);
+  document.getElementById("kv-calc").innerHTML = `
+    <span class="k">算式</span><span class="v">2 × ${L} × ${nkv} × ${hd} × ${fmtInt(T)} × ${B} × ${bpv}</span>
+    <span class="k">KV 缓存</span><span class="v"><span class="big-num">${fmtBytes(total)}</span>（${fmtInt(total)} 字节）</span>
+    <span class="k">每多一个字</span><span class="v">${fmtBytes(perTok)}（一条序列，所有层）</span>
+    <span class="k">每个 Q 头都有自己的 KV</span><span class="v">${fmtBytes(mha)}${nq !== nkv ? `，是现在的 ${fmtW(nq / nkv, 2)} 倍` : "（现在就是）"}</span>`;
+  const note = document.getElementById("kv-note");
+  if (nkv > nq || nq % nkv !== 0) {
+    note.className = "lab-note warn";
+    note.innerHTML = `Q 头要能平均分给 KV 头：${nq} % ${nkv} ≠ 0，<code>MultiHeadAttention</code> 的 assert（答案 L29）会拦住。公式本身照样能算。`;
+  } else if (nkv < nq) {
+    note.className = "lab-note good";
+    note.innerHTML = `GQA：${nq} 个 Q 头共用 ${nkv} 份 K、V，缓存省了 ${fmtW(100 * (1 - nkv / nq), 1)}%。L50 乘的是 <code>n_kv_heads</code>，不是 <code>n_heads</code>。`;
+  } else {
+    note.className = "lab-note good";
+    note.innerHTML = "普通多头：KV 头数等于 Q 头数，没有省。前面的 2 是 K、V 两份，别漏了（坑 7）。";
+  }
+}
+window.setKv = function(name) {
+  const p = KV_PRESETS[name];
+  KV_IDS.forEach((id, i) => { document.getElementById(id).value = p[i < 4 ? i : 5]; });
+  document.getElementById("kv-T").value = p[4];
+  kvState.bpv = p[6];
+  updateKv();
+};
+KV_IDS.forEach(id => document.getElementById(id).addEventListener("input", updateKv));
+document.getElementById("kv-T").addEventListener("input", updateKv);
+document.querySelectorAll(".kv-bpv").forEach(b => b.addEventListener("click", () => { kvState.bpv = +b.dataset.b; updateKv(); }));
+document.querySelectorAll(".kv-preset").forEach(b => b.addEventListener("click", () => setKv(b.dataset.p)));
+setKv("llama");
+
+// ===== 实验 D：QK-Norm =====
+const QK_TOK = ["q", "o", "e", "u"];
+const QK_Q0 = [1, 0.5, 0, 0];
+const QK_K0 = [[1, 0, 0.5, 0], [0, 1, 0, 0.5], [0, 0, 1, 0], [0, 0, 0, 1]];
+// 和 Day 2 的 RMSNorm 一样：除以 sqrt(均方 + eps)，再乘权重（这里每一维的权重都是 g）
+function rmsNormVec(v, g) {
+  const ms = v.reduce((s, x) => s + x * x, 0) / v.length;
+  const r = 1 / Math.sqrt(ms + 1e-6);
+  return v.map(x => x * r * g);
+}
+// softmax 的雅可比矩阵 diag(p) - p pᵀ 的 Frobenius 范数。1 - p_i 用其余各项之和算，避免相减抵消
+function softmaxJacNorm(p) {
+  let s = 0;
+  for (let i = 0; i < p.length; i++) {
+    let rest = 0;
+    for (let j = 0; j < p.length; j++) if (j !== i) { rest += p[j]; s += (p[i] * p[j]) ** 2; }
+    s += (p[i] * rest) ** 2;
+  }
+  return Math.sqrt(s);
+}
+function qkCompute(c, both, g) {
+  const sd = Math.sqrt(4);
+  const dot = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0);
+  const q = QK_Q0.map(x => x * c);
+  const ks = QK_K0.map(k => k.map(x => x * (both ? c : 1)));
+  const raw = ks.map(k => dot(q, k) / sd);
+  const qn = rmsNormVec(q, g);
+  const nrm = ks.map(k => dot(qn, rmsNormVec(k, g)) / sd);
+  const pr = softmaxRow(raw), pn = softmaxRow(nrm);
+  return { q, qn, raw, nrm, pr, pn, jr: softmaxJacNorm(pr), jn: softmaxJacNorm(pn) };
+}
+const qkState = { k: 0, gk: 4, both: false };
+function qkC(k) { return 10 ** (k / 4); }
+function fmtC(c) { return c >= 100 ? fmtInt(Math.round(c)) : String(+c.toPrecision(3)); }
+function updateQk() {
+  const c = qkC(qkState.k), g = qkState.gk / 4;
+  document.getElementById("qk-c").value = qkState.k;
+  document.getElementById("qk-g").value = qkState.gk;
+  document.getElementById("qk-c-val").textContent = `c = ${fmtC(c)}`;
+  document.getElementById("qk-g-val").textContent = `g = ${fmtW(g, 2)}`;
+  document.querySelectorAll(".qk-both").forEach(b => b.classList.toggle("on", (b.dataset.both === "1") === qkState.both));
+  const r = qkCompute(c, qkState.both, g);
+  const bar = p => `<span class="bar-track"><span class="bar-fill" style="width:${(100 * p).toFixed(1)}%"></span></span>`;
+  let h = `<tr><th rowspan="2">前面的字</th><th colspan="3">不加 QK-Norm</th><th colspan="3">加 QK-Norm</th></tr>
+    <tr><th>打分 q·k / 2</th><th>权重</th><th></th><th>打分 q̂·k̂ / 2</th><th>权重</th><th></th></tr>`;
+  QK_TOK.forEach((t, j) => {
+    h += `<tr><td class="lbl">'${t}'</td><td class="mono">${fmtNum(r.raw[j])}</td><td class="mono">${fmtP(r.pr[j])}</td><td>${bar(r.pr[j])}</td>` +
+      `<td class="mono">${fmtNum(r.nrm[j])}</td><td class="mono">${fmtP(r.pn[j])}</td><td>${bar(r.pn[j])}</td></tr>`;
+  });
+  document.getElementById("qk-table").innerHTML = h;
+  const vec = v => "[" + v.map(x => (Math.abs(x) >= 1000 ? String(Math.round(x)) : fmtW(x, 2))).join(", ") + "]";
+  document.getElementById("qk-calc").innerHTML = `
+    <span class="k">q（'u' 的）</span><span class="v">${vec(r.q)}</span>
+    <span class="k">归一化以后 q̂</span><span class="v">${vec(r.qn)}（c 怎么变都不变）</span>
+    <span class="k">最大打分</span><span class="v">不加 <strong>${fmtNum(Math.max(...r.raw))}</strong>；加 <strong>${fmtNum(Math.max(...r.nrm))}</strong>（上限 g² × √4 = ${fmtW(2 * g * g, 2)}）</span>
+    <span class="k">给 'q' 的权重</span><span class="v">不加 <strong>${fmtP(r.pr[0])}</strong>；加 <strong>${fmtP(r.pn[0])}</strong></span>
+    <span class="k">雅可比范数</span><span class="v">不加 <strong>${r.jr === 0 ? "0" : r.jr < 1e-3 ? r.jr.toExponential(1) : fmtW(r.jr, 3)}</strong>；加 <strong>${fmtW(r.jn, 3)}</strong>（越接近 0，梯度越传不回 q、k）</span>`;
+  const note = document.getElementById("qk-note");
+  if (r.pr[0] > 0.99) {
+    note.className = "lab-note warn";
+    note.innerHTML = `不加 QK-Norm：打分涨到 ${fmtNum(r.raw[0])}，'u' 把 ${fmtP(r.pr[0])} 的注意力给了 'q'，几乎只盯一个字；雅可比范数接近 0，打分怎么动，权重都不动。教程实验 3 里，单头模型的最大打分涨到 5,672。右边加了 QK-Norm，c 再大也和 c = 1 时一样。`;
+  } else if (r.pn[0] > 0.99) {
+    note.className = "lab-note warn";
+    note.innerHTML = `g = ${fmtW(g, 2)}：加了 QK-Norm，打分也能到 ${fmtNum(r.nrm[0])}，一样很尖。QK-Norm 不是不许打分变大，而是把打分的大小交给 q_norm、k_norm 的权重来管：只有 g 变大，打分才会变大，不会因为 W_q、W_k 的整体大小不知不觉地失控。`;
+  } else if (qkState.k === 0) {
+    note.className = "lab-note good";
+    note.innerHTML = "c = 1：两边都是正常的加权平均。往右拖 c，看左边怎么变；右边的数一个都不会动。";
+  } else {
+    note.className = "lab-note good";
+    note.innerHTML = `c = ${fmtC(c)}：左边的打分是 c = 1 时的 ${fmtC(qkState.both ? c * c : c)} 倍，softmax 越来越尖。右边先归一化，q̂、k̂ 和 c 无关。打分的大小只由 g 决定：拖 g 试试，打分按 g² 变。`;
+  }
+}
+document.getElementById("qk-c").addEventListener("input", (e) => { qkState.k = parseInt(e.target.value, 10); updateQk(); });
+document.getElementById("qk-g").addEventListener("input", (e) => { qkState.gk = parseInt(e.target.value, 10); updateQk(); });
+document.querySelectorAll(".qk-both").forEach(b => b.addEventListener("click", () => { qkState.both = b.dataset.both === "1"; updateQk(); }));
+updateQk();
+
+// 给验证脚本用：纯计算的函数
+window.D4 = { splitLayout, repeatMap, kvBytes, qkCompute, qkC };
+</script>
+</body>
+</html>

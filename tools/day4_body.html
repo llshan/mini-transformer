@@ -1,0 +1,432 @@
+<nav class="toc" aria-label="目录">
+  <div class="t">目录</div>
+  <a href="#prep">准备</a>
+  <a href="#board">一、白板</a>
+  <a class="sub" href="#why">1.1 一个头不够</a>
+  <a class="sub" href="#split">1.2 拆头与合头</a>
+  <a class="sub" href="#gqa">1.3 KV 缓存与 GQA</a>
+  <a class="sub" href="#qknorm">1.4 QK-Norm</a>
+  <a class="sub" href="#quiz">1.5 快问快答</a>
+  <a href="#code">二、写代码</a>
+  <a href="#test">三、验收</a>
+  <a href="#train">四、训练与实验</a>
+  <a href="#wrap">五、收尾讨论</a>
+  <a href="#after">课后</a>
+</nav>
+
+<div class="wrap">
+
+<header>
+  <div class="kicker">MINI-TRANSFORMER · 一周手写现代 TRANSFORMER</div>
+  <h1>Day 4：多头注意力、GQA、QK-Norm</h1>
+  <p class="lede">Day 3 的注意力只有一个头：每个位置一次只能按一种标准去前文里找。今天把它拆成 8 个头，再加上现代模型都在用的两个改进：几个 Q 头共用一份 K、V（GQA），省下生成时的显存；给 q、k 加上 RMSNorm（QK-Norm），不让打分失控。先说结果：8 个头确实分了工，loss 却只从 2.37 降到 2.35，原因留到课后思考题。GQA 让每个字要存的 K、V 少了 3/4，loss 几乎不变。学习率调大 10 倍时，不加 QK-Norm 的打分涨到几千，加了以后一直在 15 以内。</p>
+  <div class="chips">
+    <span class="chip">45 分钟</span><span class="chip">纯 PyTorch 张量操作</span><span class="chip">D = 64，8 个 Q 头、2 个 KV 头</span><span class="chip">OLMo 2 式 QK-Norm</span>
+  </div>
+</header>
+
+<div class="timeline" role="list">
+  <a class="s1" href="#board" role="listitem"><b>0–12 分钟</b>白板</a>
+  <a class="s2" href="#code" role="listitem"><b>12–35 分钟</b>写代码：4 个 TODO</a>
+  <a class="s3" href="#test" role="listitem"><b>35–38</b>测试</a>
+  <a class="s4" href="#train" role="listitem"><b>38–45</b>训练、收尾</a>
+</div>
+<div class="timeline-caption">白板只讲正文，折叠起来的"课后读"课上跳过。训练脚本约 70 秒，可以边跑边讲。</div>
+
+<div class="goal">
+  <div style="font-weight:650;margin-bottom:4px">今天结束时</div>
+  <ul>
+    <li>能讲清楚为什么要多个头：一次 softmax 只能得到一种加权平均，8 个头就能同时按 8 种标准去找。</li>
+    <li>会拆头、合头，说得出每一步的形状：<code>[B, T, D]</code> → <code>[B, H, T, hd]</code> → <code>[B, T, D]</code>。拆头不增加参数。</li>
+    <li>会算 KV 缓存：Llama 3.1 8B 存满 128K 个 token 要 16 GiB；如果每个 Q 头都有自己的 K、V，要 64 GiB。</li>
+    <li>亲手写出 4 个部件：拆头与合头、<code>repeat_kv</code>、带 GQA 和 QK-Norm 的多头注意力、KV 缓存公式。前向和梯度与 <code>nn.MultiheadAttention</code>、<code>F.scaled_dot_product_attention(enable_gqa=True)</code> 一致。</li>
+    <li>训练后看到三件事：8 个头分了工，一个专找前面的 'q'，一个专找标点；GQA（8 个 Q 头配 2 个 KV 头）的 loss 是 <strong>2.345</strong>，和 8 个头的 2.341 几乎一样，KV 缓存只有 1/4；学习率 3e-2 时，Day 3 的单头模型打分涨到 5,672，loss 3.14，加上 QK-Norm，打分 10，loss 2.62。</li>
+  </ul>
+</div>
+
+<h2 id="prep">准备</h2>
+
+<p><strong>课前（可选，不占 45 分钟）</strong></p>
+<ul>
+  <li>3Blue1Brown 深度学习系列第 6 章《<a href="https://www.3blue1brown.com/lessons/attention">Attention in transformers, step-by-step</a>》的后半段：多个头并行。</li>
+  <li>《GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints》（Ainslie 等, 2023）开头的示意图：一张图看懂普通多头、GQA、MQA 的区别。</li>
+</ul>
+
+<pre><code>cd mini-transformer
+git pull                  <span class="c"># 拿到今天的文件</span>
+source .venv/bin/activate</code></pre>
+
+<table>
+  <tr><th>文件</th><th>用途</th></tr>
+  <tr><td><code>day4_skeleton.py</code></td><td>今天要填的 4 个 TODO</td></tr>
+  <tr><td><code>test_day4.py</code></td><td>验收测试</td></tr>
+  <tr><td><code>train_day4.py</code></td><td>训练和实验，现成的，不用写</td></tr>
+  <tr><td><code>solutions/day4_solution.py</code></td><td>参考答案，写完或卡住再看</td></tr>
+  <tr><td><code>day4_codelab.ipynb</code></td><td>同样的内容做成 codelab，二选一</td></tr>
+  <tr><td><code>day4_guide.html</code></td><td>课后看：参考答案逐行精讲，带互动图解</td></tr>
+</table>
+
+<p>Day 1–3 的部件（分词器、Embedding、softmax、线性层、RMSNorm、SwiGLU、Day 3 的 <code>attention</code>）直接从参考答案导入，今天的结果不受前几天代码的影响。</p>
+
+<hr>
+
+<!-- ============================================================ -->
+<h2 id="board">一、白板 <span class="time">12 分钟</span></h2>
+
+<h3 id="why">1.1 一个头不够 <span class="time">2 分钟</span></h3>
+
+<p>Day 3 的注意力，每个位置只有一个 q，做一次 softmax，得到一种加权平均。也就是说，一次只能按一种标准去找。</p>
+<p>可是一个位置往往想同时知道好几件事。还是看 'u'：</p>
+<ul>
+  <li>前面有没有 'q'？有的话，当前多半是 "qu" 里的那个 u，下一个字多半是 e、i、a。</li>
+  <li>前面有没有 'o'？"ou" 后面最常接的是空格和 r（you、thou、your），和 "qu" 完全不一样。</li>
+  <li>这是不是一句话的开头？</li>
+</ul>
+<p>一个头要么把注意力集中在 q 上，要么集中在 o 上，要么摊平了各看一点，没法同时把几件事都看清楚。</p>
+
+<p><strong>办法：</strong>把 D = 64 维切成 8 份，每份 8 维，各做各的注意力。每个头有自己的 q、k、v，按自己的标准去找，取回自己的结果。8 个头的结果拼起来还是 64 维，再过 <code>o_proj</code> 混合一下，加回残差流。</p>
+<p>打个比方：Day 3 是全体开一个大会，一次只能讨论一个问题。今天分成 8 个小组，每组讨论自己的问题，最后汇总。</p>
+
+<p>第四部分的实验 2 会看到，训练出来的 8 个头真的分了工：</p>
+<table>
+  <tr><th>头</th><th>当前字是 'u' 时最想看</th><th>当前字是空格时最想看</th></tr>
+  <tr><td>头 4</td><td><strong>'q'</strong></td><td>逗号、分号</td></tr>
+  <tr><td>头 0</td><td><strong>'o'</strong>、'f'、'r'</td><td>大写字母</td></tr>
+  <tr><td>头 1</td><td>'I'、'i'</td><td><strong>冒号、句号、问号、感叹号</strong></td></tr>
+</table>
+
+<h3 id="split">1.2 拆头与合头 <span class="time">3 分钟</span></h3>
+
+<p>拆头不需要新的参数。<code>q_proj</code> 还是那个 D × D 的矩阵，只是把它输出的 64 维<strong>看成</strong> 8 段，每段 8 维：</p>
+
+<pre><code>x [B, T, D]
+  │ q_proj（和 Day 3 一样，D × D）
+  ▼
+q [B, T, D]
+  │ view(B, T, H, hd)          <span class="c"># 最后一维切成 H 段，每段 hd = D / H 维</span>
+  ▼
+  [B, T, H, hd]
+  │ transpose(1, 2)            <span class="c"># 把"头"挪到 T 前面</span>
+  ▼
+  [B, H, T, hd]
+  │ attention（Day 3 写的，一行都不用改）
+  │   打分 [B, H, T, T]：每个头一张 T × T 的表
+  ▼
+out [B, H, T, hd]
+  │ transpose(1, 2)，reshape(B, T, D)   <span class="c"># 合头：拼回 64 维</span>
+  ▼
+  [B, T, D]
+  │ o_proj（D × D）            <span class="c"># 把 8 个头取回的东西混合起来</span>
+  ▼
+输出 [B, T, D]</code></pre>
+
+<p>一个能手算的例子：D = 6，拆成 3 个头，每个头 2 维。</p>
+<figure class="fig">{{SPLIT_SVG}}</figure>
+
+<ul>
+  <li><strong>为什么要 transpose：</strong>Day 3 的 <code>attention</code> 只在最后两维 <code>[T, d]</code> 上算，前面的维度都当成 batch。把形状变成 <code>[B, H, T, hd]</code>，每个头就各算各的，一行代码都不用改。</li>
+  <li><strong>不能直接 <code>view(B, H, T, hd)</code>：</strong>形状一样，但数据是按 <code>[B, T, D]</code> 的顺序排的，这样切会把不同位置的数混进同一个头。</li>
+  <li><strong>每个头除以 √hd = √8。</strong>Day 3 的 <code>attention</code> 用的是 <code>q.shape[-1]</code>，自动就对了。</li>
+  <li><strong>参数量不变，还是 4D²。</strong>乘法次数也一样：8 个头各算 8 维的点积，加起来还是 64 维。多出来的是打分表：8 个头就有 8 张 T × T 的表，<code>[32, 8, 64, 64]</code> 共 100 万个数，是单头的 8 倍。所以 CPU 上 8 个头每步要 11 毫秒，单头不到 5 毫秒。</li>
+</ul>
+
+<h3 id="gqa">1.3 KV 缓存与 GQA <span class="time">4 分钟</span></h3>
+
+<p><strong>生成时要存什么。</strong>Day 1 的生成循环每一步都把整段前文重新算一遍。Day 7 会改成：每一层、每个位置的 k、v 算出来以后存着，新来一个字时只算它自己的 q、k、v，再拿它的 q 去和存着的所有 k 打分。这就是 <strong>KV 缓存</strong>。</p>
+<ul>
+  <li>为什么只存 K、V，不存 Q？以前位置的 q 已经用完了；而以前位置的 k、v，以后每个新字都要来查。</li>
+  <li>要存多少：</li>
+</ul>
+<div class="eq"><span class="math"><span class="up">KV 缓存</span> = 2 × <span class="up">层数</span> × <span class="up">KV 头数</span> × <span class="up">head_dim</span> × <span class="up">长度</span> × <span class="up">每个数的字节数</span></span></div>
+<p>前面的 2 是 K 和 V 两份。bf16 每个数 2 字节。</p>
+
+<p><strong>算一算（今天的验收）：</strong></p>
+<table>
+  <tr><th>模型</th><th class="num">层</th><th class="num">Q 头</th><th class="num">KV 头</th><th class="num">head_dim</th><th class="num">上下文</th><th class="num">KV 缓存</th><th class="num">每个 Q 头都有自己的 KV</th></tr>
+  <tr class="hl"><td>Llama 3.1 8B</td><td class="num">32</td><td class="num">32</td><td class="num">8</td><td class="num">128</td><td class="num">131,072</td><td class="num"><strong>16 GiB</strong></td><td class="num">64 GiB</td></tr>
+  <tr><td>OLMo 2 7B</td><td class="num">32</td><td class="num">32</td><td class="num">32</td><td class="num">128</td><td class="num">4,096</td><td class="num">2 GiB</td><td class="num">2 GiB</td></tr>
+  <tr><td>OLMo 2 32B</td><td class="num">64</td><td class="num">40</td><td class="num">8</td><td class="num">128</td><td class="num">4,096</td><td class="num">1 GiB</td><td class="num">5 GiB</td></tr>
+</table>
+<figure class="fig">{{KV_SVG}}</figure>
+<p>Llama 3.1 8B 的权重本身约 15 GiB。上下文拉满时，光一条序列的 KV 缓存就和整个模型差不多大。要是每个 Q 头都配自己的 K、V，就是模型的 4 倍。</p>
+
+<p><strong>GQA（分组查询注意力）：</strong>让几个 Q 头共用一份 K、V。8 个 Q 头、2 个 KV 头时，相邻的 4 个 Q 头一组：</p>
+<figure class="fig">{{GQA_SVG}}</figure>
+<ul>
+  <li>同一组的 Q 头还是各问各的问题，只是看的是同一套名牌（k）、取的是同一套内容（v）。</li>
+  <li>KV 缓存从 8 份降到 2 份，省了 3/4。<code>k_proj</code>、<code>v_proj</code> 也从 D × D 变成 D × 16，参数少了一点。</li>
+  <li>计算时用 <code>repeat_kv</code> 把每个 KV 头复制 4 份，排成 0 0 0 0 1 1 1 1，凑够 8 个头，再交给 Day 3 的 <code>attention</code>。</li>
+  <li>极端情况：所有 Q 头共用 1 份 K、V，叫 MQA（Shazeer, 2019）。省得最多，但大模型上质量会下降。GQA（Ainslie 等, 2023）是折中：质量接近普通多头，速度接近 MQA。</li>
+</ul>
+<table>
+  <tr><th>模型</th><th>Q 头</th><th>KV 头</th></tr>
+  <tr><td>OLMo 2 1B、7B、13B</td><td>16、32、40</td><td>同 Q 头（普通多头）</td></tr>
+  <tr><td>OLMo 2 32B</td><td>40</td><td>8</td></tr>
+  <tr><td>Llama 3.1 8B、Qwen3 8B</td><td>32</td><td>8</td></tr>
+</table>
+
+<h3 id="qknorm">1.4 QK-Norm：不让打分失控 <span class="time">2 分钟</span></h3>
+
+<p>Day 3 的 1.5 节：除以 √d，是假设 q、k 的每个数都在 1 左右，这样打分的标准差是 1。可训练过程中，<code>W_q</code>、<code>W_k</code> 可能越变越大，q、k 跟着变大，打分就会涨到几百、几千。打分一大，softmax 几乎只选一个位置，梯度几乎为 0，注意力就学不动了。学习率越大，越容易出现。（Day 3 把学习率从 1e-2 降到 3e-3，就是因为单头注意力用 1e-2 训不动。）</p>
+
+<p><strong>办法：</strong>打分之前，先给 q、k 各做一次 RMSNorm：</p>
+<pre><code>q = q_norm(q_proj(x))      <span class="c"># 每个数的均方根变回 1，再乘上可学习的权重</span>
+k = k_norm(k_proj(x))
+v = v_proj(x)              <span class="c"># v 不用</span></code></pre>
+<ul>
+  <li>不管 <code>W_q</code> 变得多大，归一化以后 q 都回到同样的大小。测试会检查：把 <code>W_q</code>、<code>W_k</code> 放大 100 倍，输出不变。</li>
+  <li>打分的大小交给 <code>q_norm</code>、<code>k_norm</code> 的权重来管，不会再不知不觉地失控。</li>
+  <li><strong>OLMo 2 的做法：</strong>拆头之前，所有头一起做一次 RMSNorm，<code>q_norm</code> 的宽度是 n_heads × head_dim。Qwen3、Gemma 3 是拆头以后每个头单独做。今天跟 OLMo 2。</li>
+</ul>
+
+<p>第四部分的实验 3 把学习率调大 10 倍（3e-2）：</p>
+<figure class="fig">{{QK_SVG}}</figure>
+<p>这不是小模型才有的问题。Wortsman 等（2023）专门研究过：大模型训练中"注意力打分越涨越大"导致的崩溃，在小模型上把学习率调大就能复现，加上 QK-Norm 就好了。实验 3 就是一个缩小版。</p>
+
+<h3 id="quiz">1.5 快问快答 <span class="time">1 分钟，挑 2–3 道问</span></h3>
+
+<ol class="quiz">
+  <li>D = 64、8 个头时，每个头的 q 是几维？打分除以多少？</li>
+  <li>拆成 8 个头，注意力层的参数多了多少？</li>
+  <li>8 个 Q 头、2 个 KV 头，Q 头 5 用的是哪个 KV 头？</li>
+  <li>KV 缓存为什么只存 K、V，不存 Q？</li>
+  <li>加了 QK-Norm，把 <code>W_q</code> 放大 10 倍，打分会变吗？</li>
+</ol>
+
+<details>
+  <summary>答案</summary>
+  <ol>
+    <li>64 / 8 = 8 维，除以 √8 ≈ 2.83。</li>
+    <li>一个都没多，还是 4D²。拆头只是把 64 维的输出看成 8 段。（加上 QK-Norm 会多 2 × 64 个归一化权重。）</li>
+    <li>5 // 4 = 1，KV 头 1。</li>
+    <li>新来的字要拿自己的 q 去和以前所有位置的 k 比、取它们的 v；以前位置的 q 不会再用到。</li>
+    <li>不会。RMSNorm 会把 q 除以它自己的均方根，放大多少倍都抵消掉。</li>
+  </ol>
+</details>
+
+<hr>
+
+<!-- ============================================================ -->
+<h2 id="code">二、写代码 <span class="time">23 分钟</span></h2>
+
+<p>打开 <code>day4_skeleton.py</code>，把 4 个 TODO 填完。</p>
+
+<div class="warn">
+  <div class="h">规则</div>
+  <ul style="margin:0">
+    <li>不能用 <code>F.scaled_dot_product_attention</code>、<code>nn.MultiheadAttention</code>、<code>torch.softmax</code> / <code>F.softmax</code> / <code>x.softmax</code>、<code>nn.Linear</code> / <code>F.linear</code>。</li>
+    <li>注意力直接调用 Day 3 的 <code>attention</code>，线性层用 <code>ManualLinear</code>，归一化用 Day 2 的 <code>RMSNorm</code>。</li>
+    <li>拆头、合头只用 <code>view</code>、<code>reshape</code>、<code>transpose</code>；复制 KV 头用 <code>repeat_interleave</code>。</li>
+    <li>每写完一个 TODO，删掉那一行 <code>raise NotImplementedError</code>。</li>
+  </ul>
+</div>
+
+<p>建议节奏：TODO 1 用 5 分钟，TODO 2 用 3 分钟，TODO 3 用 12 分钟，TODO 4 用 3 分钟。</p>
+
+<div class="todo">
+  <h3>TODO 1：<code>split_heads</code>、<code>merge_heads</code> <span class="time">5 分钟</span></h3>
+<pre><code>def split_heads(x, n_heads):          <span class="c"># [B, T, H * hd] -&gt; [B, H, T, hd]</span>
+    B, T, _ = x.shape
+    return x.view(B, T, n_heads, -1).transpose(1, 2)
+
+def merge_heads(x):                   <span class="c"># [B, H, T, hd] -&gt; [B, T, H * hd]</span>
+    B, H, T, hd = x.shape
+    return x.transpose(1, 2).reshape(B, T, H * hd)</code></pre>
+  <div class="warn">
+    <ul style="margin:0">
+      <li><strong>坑 1：</strong><code>x.view(B, n_heads, T, -1)</code>。形状对了，内容错了：不同位置的数混进了同一个头。测试会检查"头 1、位置 2 拿到的是不是位置 2 那个向量的第 3、4、5 个数"。</li>
+      <li><strong>坑 2：</strong>合头时用 <code>view</code>。<code>transpose</code> 以后张量在内存里不再连续，<code>view</code> 会报错，要用 <code>reshape</code>。</li>
+      <li><strong>坑 3：</strong>合头时忘了先 <code>transpose</code>，直接 <code>reshape(B, T, D)</code>。不报错，但不同位置的数又混在了一起。</li>
+    </ul>
+  </div>
+</div>
+
+<div class="todo">
+  <h3>TODO 2：<code>repeat_kv</code> <span class="time">3 分钟</span></h3>
+  <p>一行：<code>x.repeat_interleave(n_rep, dim=1)</code>。2 个 KV 头复制成 8 个，排成 0 0 0 0 1 1 1 1。</p>
+  <div class="warn">
+    <strong>坑：</strong><code>x.repeat(1, n_rep, 1, 1)</code> 排成 0 1 0 1 0 1 0 1。形状一样，分组错了：Q 头 1 本该和 Q 头 0 一组，却用了 KV 头 1。在自己的模型里训练不出问题，但装不进 Llama、OLMo 2 训练好的权重（Hugging Face 用的是 0 0 0 0 1 1 1 1）。
+  </div>
+</div>
+
+<div class="todo">
+  <h3>TODO 3：<code>MultiHeadAttention</code> <span class="time">12 分钟</span></h3>
+  <p><strong><code>__init__</code>：</strong></p>
+  <table>
+    <tr><th>名字</th><th>是什么</th><th>D = 64、8 个 Q 头、2 个 KV 头时的形状</th></tr>
+    <tr><td><code>q_proj</code></td><td><code>ManualLinear(D, n_heads * head_dim)</code></td><td>[64, 64]</td></tr>
+    <tr><td><code>k_proj</code>、<code>v_proj</code></td><td><code>ManualLinear(D, n_kv_heads * head_dim)</code></td><td>[16, 64]</td></tr>
+    <tr><td><code>o_proj</code></td><td><code>ManualLinear(n_heads * head_dim, D)</code></td><td>[64, 64]</td></tr>
+    <tr><td><code>q_norm</code></td><td><code>qk_norm</code> 为 True：<code>RMSNorm(n_heads * head_dim)</code>；否则 <code>nn.Identity()</code></td><td>64 个权重</td></tr>
+    <tr><td><code>k_norm</code></td><td><code>qk_norm</code> 为 True：<code>RMSNorm(n_kv_heads * head_dim)</code>；否则 <code>nn.Identity()</code></td><td>16 个权重</td></tr>
+  </table>
+  <p><strong><code>forward</code>：</strong></p>
+<pre><code>q = split_heads(self.q_norm(self.q_proj(x)), self.n_heads)
+k = split_heads(self.k_norm(self.k_proj(x)), self.n_kv_heads)
+v = split_heads(self.v_proj(x), self.n_kv_heads)
+n_rep = self.n_heads // self.n_kv_heads
+out, _ = attention(q, repeat_kv(k, n_rep), repeat_kv(v, n_rep))
+return self.o_proj(merge_heads(out))</code></pre>
+  <div class="warn">
+    <ul style="margin:0">
+      <li><strong>坑 1：</strong>忘了 <code>repeat_kv</code>。q 有 8 个头，k 只有 2 个，打分时形状对不上，会报错。</li>
+      <li><strong>坑 2：</strong><code>k_proj</code>、<code>v_proj</code> 也写成 D × D。能跑，但 GQA 什么都没省。</li>
+      <li><strong>坑 3：</strong>拆头以后每个头单独归一化（Qwen3 的做法）。也是一种合理的设计，但和 OLMo 2 不一样，测试按 OLMo 2 检查。</li>
+      <li><strong>坑 4：</strong>给 v 也做了归一化。QK-Norm 只管打分，v 是取回来的内容，不用管。</li>
+    </ul>
+  </div>
+</div>
+
+<div class="todo">
+  <h3>TODO 4：<code>kv_cache_bytes</code> <span class="time">3 分钟</span></h3>
+  <p>一行：<code>2 * n_layers * n_kv_heads * head_dim * seq_len * batch * bytes_per_value</code>。别忘了最前面的 2：K、V 是两份。</p>
+</div>
+
+<p><code>Block</code> 和 <code>MinimalLM</code> 是现成的：和 Day 3 一样，只是注意力换成了多头。</p>
+
+<hr>
+
+<!-- ============================================================ -->
+<h2 id="test">三、验收 <span class="time">3 分钟</span></h2>
+
+<pre><code>pytest -v test_day4.py</code></pre>
+
+<table>
+  <tr><th>测试</th><th>检查什么</th></tr>
+  <tr><td><code>test_split_merge_heads</code></td><td>TODO 1：头 h 拿到每个位置向量里的第 h 段；合回去和原来一模一样</td></tr>
+  <tr><td><code>test_repeat_kv</code></td><td>TODO 2：Q 头 i 用的是 KV 头 i // n_rep；和 Hugging Face 的写法一致</td></tr>
+  <tr><td><code>test_mha_matches_pytorch</code></td><td>TODO 3：不加 GQA、不加 QK-Norm 时，参数量 4D²，前向和梯度都与 <code>nn.MultiheadAttention</code> 一致</td></tr>
+  <tr class="hl"><td><code>test_gqa_with_qk_norm</code></td><td>TODO 3：8 个 Q 头配 2 个 KV 头、加 QK-Norm 时，形状和参数量对，前向和梯度都与 <code>F.scaled_dot_product_attention(enable_gqa=True)</code> 一致</td></tr>
+  <tr><td><code>test_qk_norm_fixes_the_scale</code></td><td>TODO 3：加了 QK-Norm，把 <code>W_q</code>、<code>W_k</code> 放大 100 倍，输出不变</td></tr>
+  <tr><td><code>test_multihead_is_causal</code></td><td>TODO 3：多头、GQA 时，改最后一个字，前面不变；改第一个字，后面全变</td></tr>
+  <tr class="hl"><td><code>test_kv_cache_bytes</code></td><td>TODO 4：Llama 3.1 8B 存 8192 个字是 1 GiB；OLMo 2 7B 存 4096 个字是 2 GiB</td></tr>
+  <tr><td><code>test_model_matches_day3_and_generates</code></td><td>1 个头、不加 QK-Norm 时，和 Day 3 的模型输出一模一样；GQA 的参数量；generate 能跑</td></tr>
+  <tr><td><code>test_no_forbidden_apis</code></td><td>规则：源码里没有用现成的注意力、softmax、线性层</td></tr>
+</table>
+
+<p>9 个全部通过后继续。</p>
+
+<hr>
+
+<!-- ============================================================ -->
+<h2 id="train">四、训练与实验 <span class="time">5 分钟</span></h2>
+
+<div class="note">
+  <div class="h">停一下，先猜</div>
+  跑之前先猜三件事，写下来再对答案：
+  <ol style="margin:6px 0 0">
+    <li>8 个头比 1 个头能好多少？</li>
+    <li>8 个 Q 头只配 2 个 KV 头，loss 会差多少？</li>
+    <li>学习率调大 10 倍（3e-2），不加 QK-Norm 的模型会怎样？</li>
+  </ol>
+</div>
+
+<pre><code>python train_day4.py</code></pre>
+
+<p>CPU 上约 70 秒，可以边跑边讲。下面是参考答案在一台 Mac 上的实际输出。换一台机器，loss 的第三位小数可能不一样，这不说明代码写错了。学习率和 Day 3 一样，都是 3e-3。</p>
+
+<h3>0. 手算的例子</h3>
+<pre class="out"><code>{{OUT_HAND}}</code></pre>
+<p>拆头、合头、<code>repeat_kv</code> 的结果和 1.2、1.3 节手算的一样。KV 缓存那张表就是今天的验收。</p>
+
+<h3>1. 主实验：1 个头 vs 8 个头 vs GQA</h3>
+<pre class="out"><code>{{OUT_MAIN}}</code></pre>
+
+<div class="ladder">
+  <div class="lrow"><span>Day 3 单头</span><div class="lbar bad" style="width:{{W_D3}}%"></div><span class="p">{{V_D3}}</span></div>
+  <div class="lrow"><span>8 头</span><div class="lbar" style="width:{{W_MHA}}%"></div><span class="p">{{V_MHA}}</span></div>
+  <div class="lrow"><span><b>8 头 GQA</b></span><div class="lbar" style="width:{{W_GQA}}%"></div><span class="p"><b>{{V_GQA}}</b></span></div>
+  <div class="lrow ceil"><span>Bigram 天花板</span><div class="lbar floor" style="width:{{W_FLOOR}}%"></div><span class="p">{{V_FLOOR}}</span></div>
+</div>
+<div class="cap">条越短越好。横轴从 2.0 开始。</div>
+
+<ul>
+  <li><strong>参数：</strong>8 个头只比单头多 128 个，那是 <code>q_norm</code>、<code>k_norm</code> 的权重。GQA 的 <code>k_proj</code>、<code>v_proj</code> 小了，少了 6,192 个。</li>
+  <li><strong>GQA 几乎不掉分：</strong>2.345 对 2.341，每个字要存的 K、V 却从 128 个数降到 32 个。</li>
+  <li><strong>8 个头只比 1 个头好 0.02。</strong>换几个随机种子试过，差距一直在 0.01–0.02 左右，和随机波动差不多大。为什么？先看实验 2，原因留到课后思考题。</li>
+</ul>
+
+<h3>2. 每个头各找什么</h3>
+<pre class="out"><code>{{OUT_HEADS}}</code></pre>
+<p>和 Day 3 一样，只有一层、没有位置信息时，打分只取决于两个字各是什么，每个头可以列成一张 65 × 65 的表。上面是 8 张表里 'u' 和空格那两行的前 4 名。</p>
+<ul>
+  <li><strong>头 4 专找 'q'</strong>（4.1，远高于第二名）：Day 3 那个单头的本事，现在由一个头专门负责。</li>
+  <li><strong>头 0 找 'o'、'f'、'r'：</strong>"ou" 后面多半是空格或 r（you、your），"fu" 后面 77% 是 l（full），都和 "qu" 很不一样。</li>
+  <li><strong>空格时，头 1 专找标点</strong>（冒号、句号、问号、感叹号，6 分以上），头 7 找冒号和大写字母（"ROMEO:" 这样的人名行）。</li>
+  <li>也有的头对某个字打分很平，比如头 3 对 'u'，最高才 0.7，等于没在找什么特别的东西。</li>
+</ul>
+
+<h3 id="qkexp">3. QK-Norm：学习率调大 10 倍</h3>
+<pre class="out"><code>{{OUT_QK}}</code></pre>
+<p>"最大的打分"是 q·k / √hd 的最大值；"最后一位只盯一个字"是最后一位（能看 64 个字）把 99% 以上的注意力给了同一个字的比例。</p>
+<ul>
+  <li><strong>不加 QK-Norm，打分失控：</strong>单头涨到 5,672，8 个头涨到 1,073。这么大的打分，softmax 就是"只选最大的"，很多时候一个字独占 99% 以上的注意力。</li>
+  <li><strong>Day 3 的模型训崩了：</strong>loss 3.14，比 Bigram 天花板 2.48 差得多。</li>
+  <li><strong>加上 QK-Norm，打分一直在 15 以内</strong>，没有一行被一个字独占，loss 也好得多。</li>
+  <li>1.4 节说过，这正是大模型训练崩溃的一种原因，OLMo 2 加 QK-Norm 就是为了训练更稳。</li>
+</ul>
+
+<hr>
+
+<!-- ============================================================ -->
+<h2 id="wrap">五、收尾讨论 <span class="time">2 分钟</span></h2>
+
+<div class="point">
+  <div class="h">今天学到了什么？</div>
+  <ul>
+    <li>多头：把 D 维切成 H 份，各做各的注意力，同时按 H 种标准去找。参数量不变。</li>
+    <li>GQA：几个 Q 头共用一份 K、V。生成时的 KV 缓存按比例变小，质量几乎不变。</li>
+    <li>QK-Norm：打分之前先给 q、k 做 RMSNorm，打分不会失控，大学习率也训得动。</li>
+  </ul>
+</div>
+
+<div class="point">
+  <div class="h">还差什么？</div>
+  <ul>
+    <li><strong>顺序。</strong>每个头都只能按内容去找，还是分不清哪个字紧挨着当前位置。课后思考题会看到这个限制有多大。Day 5 用 RoPE 把位置告诉模型。</li>
+  </ul>
+</div>
+
+<p><strong>loss 阶梯更新：</strong></p>
+<table>
+  <tr><th>天</th><th>模型</th><th class="num">val loss</th></tr>
+  <tr><td>—</td><td>Bigram 天花板（直接数数）</td><td class="num">2.48</td></tr>
+  <tr><td>1</td><td>Bigram，共享权重</td><td class="num">3.06</td></tr>
+  <tr><td>1</td><td>Bigram，不共享权重</td><td class="num">2.49</td></tr>
+  <tr><td>2</td><td>+ RMSNorm + SwiGLU（共享权重）</td><td class="num">2.49</td></tr>
+  <tr><td>3</td><td>+ 因果注意力（单头，还没有位置信息）</td><td class="num">2.37</td></tr>
+  <tr class="hl"><td>4</td><td>+ 多头（8 个 Q 头、2 个 KV 头）+ QK-Norm</td><td class="num">2.35</td></tr>
+</table>
+
+<hr>
+
+<h2 id="after">课后（可选）</h2>
+<ul>
+  <li>《Fast Transformer Decoding: One Write-Head is All You Need》（Shazeer, 2019）：MQA 的出处，也讲清楚了为什么生成时内存带宽是瓶颈。</li>
+  <li>《GQA》（Ainslie 等, 2023）：GQA 的出处。</li>
+  <li>《Small-scale proxies for large-scale Transformer training instabilities》（Wortsman 等, 2023）：小模型调大学习率，复现大模型"注意力打分越涨越大"的崩溃，再用 QK-Norm 修好。实验 3 就是它的迷你版。</li>
+  <li>《2 OLMo 2 Furious》（OLMo 团队, 2024）：OLMo 2 为了训练稳定做的几处改动，QK-Norm 是其中之一。</li>
+  <li><code>day4_guide.html</code>：参考答案逐行精讲，可以点着看拆头、<code>repeat_kv</code> 怎么搬数据。</li>
+  <li><strong>思考题：</strong>实验 2 里，8 个头分了工；可实验 1 里，loss 只比 1 个头好 0.02。分了工，为什么没好多少？
+    <details>
+      <summary>提示</summary>
+      头 0 找 'o'。当前字是 "you" 里的 'u'，前面有好几个 'o'，头 0 知道哪个 'o' 是紧挨着的吗？
+    </details>
+    <details>
+      <summary>答案</summary>
+      <p>每个头都只能按"是什么字"去找，不知道"在哪儿"。codelab 的最后一步可以亲眼看到：在 "quoth the queen to you" 里，看最后那个 'u'：</p>
+      <ul>
+        <li>头 0 把注意力平分给了前面三个 'o'（各 0.24），分不清哪个才是紧挨着的那个。</li>
+        <li>头 4 把注意力平分给了两个 'q'（各 0.44），可它们离得很远，和这个 'u' 没关系。</li>
+      </ul>
+      <p>分工再细，前文也还是"一袋字"。多几个头，只是从这袋字里多看出几种统计。</p>
+      <p>加上位置以后就不一样了：一个头可以专门看"上一个字"，另一个看"上两个字"。我们提前用 Day 5 的 RoPE 试过（同样训练 2000 步）：1 个头 1.91，8 个头 1.81，差距从 0.02 变成了 0.1。Day 5 会重做这个对比。</p>
+    </details>
+  </li>
+</ul>
+
+<footer>
+  mini-transformer · Day 4 · 由 <code>docs/day4.md</code> 生成。训练输出为参考答案在 Apple M1 Ultra 的 CPU（单线程）上的实测结果。
+</footer>
+
+</div>

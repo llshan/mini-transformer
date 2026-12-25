@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 4：多头注意力、GQA、QK-Norm · mini-transformer</title>
+<style>
+:root{
+  --bg:#fbfaf7; --panel:#ffffff; --fg:#1f2328; --muted:#5b6470; --faint:#8a929c;
+  --border:#e4e0d6; --accent:#2f6feb; --accent-soft:#e8f0fe;
+  --code-bg:#f4f2ed; --code-fg:#24292f;
+  --note-bg:#fff8e6; --note-bd:#e9b949;
+  --warn-bg:#fdf0ec; --warn-bd:#e0805c;
+  --ok:#1a7f37;
+  --c1:#6c8ebf; --c2:#2f6feb; --c3:#56a37a; --c4:#d08b3c;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#16181c; --panel:#1d2026; --fg:#e6e8eb; --muted:#a3abb5; --faint:#7d8590;
+    --border:#30353d; --accent:#6ea2ff; --accent-soft:#1f2a3d;
+    --code-bg:#22262d; --code-fg:#e6e8eb;
+    --note-bg:#2a2416; --note-bd:#a88532;
+    --warn-bg:#2d1f1a; --warn-bd:#b9684a;
+    --ok:#4ac26b;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--fg);
+  font:16px/1.75 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Segoe UI",sans-serif;}
+code,pre,.mono{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+a{color:var(--accent);text-decoration:none} a:hover{text-decoration:underline}
+
+/* layout */
+.wrap{max-width:860px;margin:0 auto;padding:40px 24px 80px}
+nav.toc{display:none}
+@media (min-width:1280px){
+  nav.toc{display:block;position:fixed;top:40px;left:calc(50% - 430px - 250px);width:220px;font-size:14px;line-height:1.6}
+  nav.toc .t{font-weight:600;color:var(--muted);margin-bottom:8px;font-size:12px;letter-spacing:.08em}
+  nav.toc a{display:block;color:var(--muted);padding:3px 0 3px 12px;border-left:2px solid var(--border)}
+  nav.toc a.sub{padding-left:24px;font-size:13px}
+  nav.toc a.active{color:var(--accent);border-left-color:var(--accent)}
+}
+
+/* header */
+header .kicker{color:var(--accent);font-weight:600;font-size:14px;letter-spacing:.06em}
+h1{font-size:34px;line-height:1.3;margin:6px 0 10px}
+.lede{color:var(--muted);font-size:17px;margin:0 0 18px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:28px}
+.chip{font-size:13px;padding:2px 10px;border:1px solid var(--border);border-radius:999px;color:var(--muted);background:var(--panel)}
+
+/* timeline */
+.timeline{display:flex;border-radius:10px;overflow:hidden;border:1px solid var(--border);margin:8px 0 6px}
+.timeline a{color:#fff;padding:10px 12px;font-size:14px;line-height:1.35;text-decoration:none}
+.timeline a b{display:block;font-size:12px;opacity:.85;font-weight:500}
+.timeline .s1{flex:10;background:var(--c1)} .timeline .s2{flex:25;background:var(--c2)}
+.timeline .s3{flex:5;background:var(--c3)} .timeline .s4{flex:5;background:var(--c4)}
+.timeline-caption{font-size:13px;color:var(--faint);margin-bottom:32px}
+
+h2{font-size:24px;margin:56px 0 14px;padding-top:8px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+h2 .time{font-size:13px;font-weight:500;color:#fff;background:var(--accent);padding:1px 10px;border-radius:999px}
+h3{font-size:19px;margin:34px 0 10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+h3 .time{font-size:12px;font-weight:500;color:var(--muted);border:1px solid var(--border);padding:0 8px;border-radius:999px}
+hr{border:0;border-top:1px solid var(--border);margin:48px 0 0}
+p{margin:10px 0}
+ul,ol{padding-left:1.4em;margin:8px 0} li{margin:4px 0}
+strong{font-weight:650}
+
+/* tables */
+table{border-collapse:collapse;width:100%;margin:12px 0 16px;font-size:15px;background:var(--panel);border-radius:8px;overflow:hidden;border:1px solid var(--border)}
+th,td{padding:8px 12px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
+th{background:var(--code-bg);font-weight:600;font-size:14px;color:var(--muted)}
+tr:last-child td{border-bottom:0}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+tr.hl td{background:var(--accent-soft);font-weight:600}
+
+/* code */
+code{background:var(--code-bg);color:var(--code-fg);padding:1px 5px;border-radius:4px;font-size:.88em}
+pre{background:var(--code-bg);color:var(--code-fg);padding:14px 16px;border-radius:8px;overflow-x:auto;font-size:13.5px;line-height:1.6;border:1px solid var(--border);margin:12px 0;position:relative}
+pre code{background:none;padding:0;font-size:inherit}
+pre .c{color:var(--faint)}
+pre.out{border-left:3px solid var(--c3)}
+.copy{position:absolute;top:8px;right:8px;font-size:12px;padding:2px 8px;border:1px solid var(--border);border-radius:6px;background:var(--panel);color:var(--muted);cursor:pointer}
+.copy:hover{color:var(--accent)}
+
+/* callouts */
+.note,.warn,.goal{border-radius:8px;padding:12px 16px;margin:16px 0;border:1px solid}
+.note{background:var(--note-bg);border-color:var(--note-bd)}
+.warn{background:var(--warn-bg);border-color:var(--warn-bd)}
+.goal{background:var(--panel);border-color:var(--border)}
+.note .h,.warn .h{font-weight:650;margin-bottom:2px}
+.goal ul{margin:0}
+
+/* pipeline */
+.pipe{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:18px 18px 8px;margin:14px 0}
+.step{display:grid;grid-template-columns:88px 1fr auto;gap:12px;align-items:center;padding:8px 0}
+.step .name{font-weight:650;font-family:"SF Mono",Menlo,Consolas,monospace;font-size:14px}
+.step .val{font-size:15px}
+.step .shape{font-family:"SF Mono",Menlo,Consolas,monospace;font-size:13px;background:var(--accent-soft);color:var(--accent);padding:2px 8px;border-radius:6px;white-space:nowrap}
+.op{margin-left:44px;padding:2px 0 2px 18px;border-left:2px dashed var(--border);color:var(--muted);font-size:14px}
+.op::before{content:"↓ ";color:var(--accent);font-weight:700}
+.tag{font-size:12px;color:var(--ok);border:1px solid var(--ok);border-radius:999px;padding:0 6px;margin-left:6px;white-space:nowrap}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin:10px 0}
+.legend div{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:8px 12px;font-size:14px}
+.legend b{font-family:"SF Mono",Menlo,Consolas,monospace;color:var(--accent);margin-right:6px}
+
+/* toy example steps */
+ol.steps{counter-reset:s;list-style:none;padding:0}
+ol.steps>li{counter-increment:s;position:relative;padding:10px 12px 10px 48px;border:1px solid var(--border);border-radius:8px;background:var(--panel);margin:8px 0}
+ol.steps>li::before{content:counter(s);position:absolute;left:12px;top:10px;width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.bars{display:grid;grid-template-columns:28px 1fr 56px;gap:6px 10px;align-items:center;margin:8px 0 2px;font-size:14px}
+.bar{height:14px;border-radius:4px;background:var(--accent)}
+.bars .p{text-align:right;font-variant-numeric:tabular-nums;font-family:"SF Mono",Menlo,Consolas,monospace;font-size:13px}
+
+/* math */
+.math{font-family:"Times New Roman","STIX Two Text",serif;font-style:italic;white-space:nowrap}
+.math .up{font-style:normal}
+.eq{display:flex;justify-content:center;align-items:center;gap:10px;margin:14px 0;font-size:19px}
+.frac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle}
+.frac>span{padding:0 6px}
+.frac>span:first-child{border-bottom:1.5px solid currentColor}
+
+/* points */
+.point{border-left:3px solid var(--accent);padding:2px 0 2px 16px;margin:22px 0}
+.point .h{font-weight:650;font-size:17px;margin-bottom:4px}
+
+/* todo cards */
+.todo{border:1px solid var(--border);border-radius:10px;background:var(--panel);padding:4px 18px 10px;margin:16px 0}
+.todo h3{margin-top:14px}
+
+details{border:1px solid var(--border);border-radius:8px;background:var(--panel);padding:10px 16px;margin:14px 0}
+summary{cursor:pointer;font-weight:600;color:var(--accent)}
+details[open] summary{margin-bottom:6px}
+
+.quiz{counter-reset:q;list-style:none;padding:0}
+.quiz li{counter-increment:q;padding-left:30px;position:relative}
+.quiz li::before{content:"Q" counter(q);position:absolute;left:0;font-weight:700;color:var(--accent);font-size:14px;top:1px}
+
+footer{margin-top:64px;padding-top:16px;border-top:1px solid var(--border);color:var(--faint);font-size:13px}
+
+@media (max-width:640px){
+  h1{font-size:27px}
+  .step{grid-template-columns:64px 1fr}
+  .step .shape{grid-column:2}
+  .timeline a{padding:8px 6px;font-size:12px}
+}
+@media print{
+  nav.toc,.copy{display:none}
+  body{background:#fff}
+  details{border:0;padding:0} details>summary{display:none} details>*{display:block}
+  h2{break-after:avoid} pre,table,.pipe,.todo,.ladder,.fig{break-inside:avoid}
+}
+
+/* ---- Day 4 additions ---- */
+.cap{font-size:13px;color:var(--faint);margin-top:4px}
+.ladder{margin:12px 0 2px;background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:10px 14px}
+.lrow{display:grid;grid-template-columns:150px 1fr 56px;gap:10px;align-items:center;padding:3px 0;font-size:14px}
+.lrow .p{text-align:right;font-variant-numeric:tabular-nums;font-family:"SF Mono",Menlo,Consolas,monospace;font-size:13px}
+.lbar{height:16px;border-radius:4px;background:var(--accent)}
+.lbar.bad{background:var(--warn-bd)} .lbar.floor{background:var(--faint)}
+.lrow.ceil{border-top:1px dashed var(--border);margin-top:4px;padding-top:7px;color:var(--muted)}
+.fig{margin:14px 0;text-align:center}
+.fig svg{max-width:100%;height:auto}
+svg .bx{fill:var(--panel);stroke:var(--border);stroke-width:1.5}
+svg .ln{stroke:var(--muted);stroke-width:1.5;fill:none}
+svg .ah{fill:var(--muted)}
+svg .tx{fill:var(--fg);font:13px "SF Mono",Menlo,Consolas,monospace}
+svg .tm{fill:var(--faint);font:11px "SF Mono",Menlo,Consolas,monospace}
+svg .axis{stroke:var(--border);stroke-width:1}
+svg .tc{fill:var(--fg);font:13px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+svg .tcb{fill:var(--fg);font:600 14px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+svg .tcm{fill:var(--muted);font:12px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+svg .h0{fill:var(--c2);fill-opacity:.28;stroke:var(--c2);stroke-width:1.2}
+svg .h1{fill:var(--c3);fill-opacity:.28;stroke:var(--c3);stroke-width:1.2}
+svg .h2{fill:var(--c4);fill-opacity:.28;stroke:var(--c4);stroke-width:1.2}
+svg .h3{fill:var(--c1);fill-opacity:.28;stroke:var(--c1);stroke-width:1.2}
+svg .kv0{fill:var(--c2);stroke:var(--c2)} svg .kv1{fill:var(--c3);stroke:var(--c3)}
+svg .lk0{stroke:var(--c2);stroke-width:1.5} svg .lk1{stroke:var(--c3);stroke-width:1.5}
+svg .sbar{fill:var(--accent)} svg .sbarhi{fill:var(--warn-bd)} svg .sbarlo{fill:var(--faint)}
+h4{font-size:17px;margin:28px 0 8px}
+.timeline .s1{flex:12} .timeline .s2{flex:23} .timeline .s3{flex:3} .timeline .s4{flex:7}
+details.more>summary{color:var(--accent);font-weight:600}
+</style>
+</head>
+<body>
+
+<nav class="toc" aria-label="目录">
+  <div class="t">目录</div>
+  <a href="#prep">准备</a>
+  <a href="#board">一、白板</a>
+  <a class="sub" href="#why">1.1 一个头不够</a>
+  <a class="sub" href="#split">1.2 拆头与合头</a>
+  <a class="sub" href="#gqa">1.3 KV 缓存与 GQA</a>
+  <a class="sub" href="#qknorm">1.4 QK-Norm</a>
+  <a class="sub" href="#quiz">1.5 快问快答</a>
+  <a href="#code">二、写代码</a>
+  <a href="#test">三、验收</a>
+  <a href="#train">四、训练与实验</a>
+  <a href="#wrap">五、收尾讨论</a>
+  <a href="#after">课后</a>
+</nav>
+
+<div class="wrap">
+
+<header>
+  <div class="kicker">MINI-TRANSFORMER · 一周手写现代 TRANSFORMER</div>
+  <h1>Day 4：多头注意力、GQA、QK-Norm</h1>
+  <p class="lede">Day 3 的注意力只有一个头：每个位置一次只能按一种标准去前文里找。今天把它拆成 8 个头，再加上现代模型都在用的两个改进：几个 Q 头共用一份 K、V（GQA），省下生成时的显存；给 q、k 加上 RMSNorm（QK-Norm），不让打分失控。先说结果：8 个头确实分了工，loss 却只从 2.37 降到 2.35，原因留到课后思考题。GQA 让每个字要存的 K、V 少了 3/4，loss 几乎不变。学习率调大 10 倍时，不加 QK-Norm 的打分涨到几千，加了以后一直在 15 以内。</p>
+  <div class="chips">
+    <span class="chip">45 分钟</span><span class="chip">纯 PyTorch 张量操作</span><span class="chip">D = 64，8 个 Q 头、2 个 KV 头</span><span class="chip">OLMo 2 式 QK-Norm</span>
+  </div>
+</header>
+
+<div class="timeline" role="list">
+  <a class="s1" href="#board" role="listitem"><b>0–12 分钟</b>白板</a>
+  <a class="s2" href="#code" role="listitem"><b>12–35 分钟</b>写代码：4 个 TODO</a>
+  <a class="s3" href="#test" role="listitem"><b>35–38</b>测试</a>
+  <a class="s4" href="#train" role="listitem"><b>38–45</b>训练、收尾</a>
+</div>
+<div class="timeline-caption">白板只讲正文，折叠起来的"课后读"课上跳过。训练脚本约 70 秒，可以边跑边讲。</div>
+
+<div class="goal">
+  <div style="font-weight:650;margin-bottom:4px">今天结束时</div>
+  <ul>
+    <li>能讲清楚为什么要多个头：一次 softmax 只能得到一种加权平均，8 个头就能同时按 8 种标准去找。</li>
+    <li>会拆头、合头，说得出每一步的形状：<code>[B, T, D]</code> → <code>[B, H, T, hd]</code> → <code>[B, T, D]</code>。拆头不增加参数。</li>
+    <li>会算 KV 缓存：Llama 3.1 8B 存满 128K 个 token 要 16 GiB；如果每个 Q 头都有自己的 K、V，要 64 GiB。</li>
+    <li>亲手写出 4 个部件：拆头与合头、<code>repeat_kv</code>、带 GQA 和 QK-Norm 的多头注意力、KV 缓存公式。前向和梯度与 <code>nn.MultiheadAttention</code>、<code>F.scaled_dot_product_attention(enable_gqa=True)</code> 一致。</li>
+    <li>训练后看到三件事：8 个头分了工，一个专找前面的 'q'，一个专找标点；GQA（8 个 Q 头配 2 个 KV 头）的 loss 是 <strong>2.345</strong>，和 8 个头的 2.341 几乎一样，KV 缓存只有 1/4；学习率 3e-2 时，Day 3 的单头模型打分涨到 5,672，loss 3.14，加上 QK-Norm，打分 10，loss 2.62。</li>
+  </ul>
+</div>
+
+<h2 id="prep">准备</h2>
+
+<p><strong>课前（可选，不占 45 分钟）</strong></p>
+<ul>
+  <li>3Blue1Brown 深度学习系列第 6 章《<a href="https://www.3blue1brown.com/lessons/attention">Attention in transformers, step-by-step</a>》的后半段：多个头并行。</li>
+  <li>《GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints》（Ainslie 等, 2023）开头的示意图：一张图看懂普通多头、GQA、MQA 的区别。</li>
+</ul>
+
+<pre><code>cd mini-transformer
+git pull                  <span class="c"># 拿到今天的文件</span>
+source .venv/bin/activate</code></pre>
+
+<table>
+  <tr><th>文件</th><th>用途</th></tr>
+  <tr><td><code>day4_skeleton.py</code></td><td>今天要填的 4 个 TODO</td></tr>
+  <tr><td><code>test_day4.py</code></td><td>验收测试</td></tr>
+  <tr><td><code>train_day4.py</code></td><td>训练和实验，现成的，不用写</td></tr>
+  <tr><td><code>solutions/day4_solution.py</code></td><td>参考答案，写完或卡住再看</td></tr>
+  <tr><td><code>day4_codelab.ipynb</code></td><td>同样的内容做成 codelab，二选一</td></tr>
+  <tr><td><code>day4_guide.html</code></td><td>课后看：参考答案逐行精讲，带互动图解</td></tr>
+</table>
+
+<p>Day 1–3 的部件（分词器、Embedding、softmax、线性层、RMSNorm、SwiGLU、Day 3 的 <code>attention</code>）直接从参考答案导入，今天的结果不受前几天代码的影响。</p>
+
+<hr>
+
+<!-- ============================================================ -->
+<h2 id="board">一、白板 <span class="time">12 分钟</span></h2>
+
+<h3 id="why">1.1 一个头不够 <span class="time">2 分钟</span></h3>
+
+<p>Day 3 的注意力，每个位置只有一个 q，做一次 softmax，得到一种加权平均。也就是说，一次只能按一种标准去找。</p>
+<p>可是一个位置往往想同时知道好几件事。还是看 'u'：</p>
+<ul>
+  <li>前面有没有 'q'？有的话，当前多半是 "qu" 里的那个 u，下一个字多半是 e、i、a。</li>
+  <li>前面有没有 'o'？"ou" 后面最常接的是空格和 r（you、thou、your），和 "qu" 完全不一样。</li>
+  <li>这是不是一句话的开头？</li>
+</ul>
+<p>一个头要么把注意力集中在 q 上，要么集中在 o 上，要么摊平了各看一点，没法同时把几件事都看清楚。</p>
+
+<p><strong>办法：</strong>把 D = 64 维切成 8 份，每份 8 维，各做各的注意力。每个头有自己的 q、k、v，按自己的标准去找，取回自己的结果。8 个头的结果拼起来还是 64 维，再过 <code>o_proj</code> 混合一下，加回残差流。</p>
+<p>打个比方：Day 3 是全体开一个大会，一次只能讨论一个问题。今天分成 8 个小组，每组讨论自己的问题，最后汇总。</p>
+
+<p>第四部分的实验 2 会看到，训练出来的 8 个头真的分了工：</p>
+<table>
+  <tr><th>头</th><th>当前字是 'u' 时最想看</th><th>当前字是空格时最想看</th></tr>
+  <tr><td>头 4</td><td><strong>'q'</strong></td><td>逗号、分号</td></tr>
+  <tr><td>头 0</td><td><strong>'o'</strong>、'f'、'r'</td><td>大写字母</td></tr>
+  <tr><td>头 1</td><td>'I'、'i'</td><td><strong>冒号、句号、问号、感叹号</strong></td></tr>
+</table>
+
+<h3 id="split">1.2 拆头与合头 <span class="time">3 分钟</span></h3>
+
+<p>拆头不需要新的参数。<code>q_proj</code> 还是那个 D × D 的矩阵，只是把它输出的 64 维<strong>看成</strong> 8 段，每段 8 维：</p>
+
+<pre><code>x [B, T, D]
+  │ q_proj（和 Day 3 一样，D × D）
+  ▼
+q [B, T, D]
+  │ view(B, T, H, hd)          <span class="c"># 最后一维切成 H 段，每段 hd = D / H 维</span>
+  ▼
+  [B, T, H, hd]
+  │ transpose(1, 2)            <span class="c"># 把"头"挪到 T 前面</span>
+  ▼
+  [B, H, T, hd]
+  │ attention（Day 3 写的，一行都不用改）
+  │   打分 [B, H, T, T]：每个头一张 T × T 的表
+  ▼
+out [B, H, T, hd]
+  │ transpose(1, 2)，reshape(B, T, D)   <span class="c"># 合头：拼回 64 维</span>
+  ▼
+  [B, T, D]
+  │ o_proj（D × D）            <span class="c"># 把 8 个头取回的东西混合起来</span>
+  ▼
+输出 [B, T, D]</code></pre>
+
+<p>一个能手算的例子：D = 6，拆成 3 个头，每个头 2 维。</p>
+<figure class="fig"><svg width="740" viewBox="0 0 740 150" role="img" aria-label="拆头：6 维的向量切成 3 段，每段 2 维，分给 3 个头；每个头拿到所有位置的同一段"><defs><marker id="ahS" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs><text class="tcb" x="222" y="22" text-anchor="middle">拆头之前：x [T = 2, D = 6]</text><text class="tc" x="86" y="74.0" text-anchor="end">位置 0</text><rect class="h0" x="96" y="52" width="40" height="32" rx="3"/><text class="tx" x="116.0" y="73.0" text-anchor="middle">0</text><rect class="h0" x="138" y="52" width="40" height="32" rx="3"/><text class="tx" x="158.0" y="73.0" text-anchor="middle">1</text><rect class="h1" x="180" y="52" width="40" height="32" rx="3"/><text class="tx" x="200.0" y="73.0" text-anchor="middle">2</text><rect class="h1" x="222" y="52" width="40" height="32" rx="3"/><text class="tx" x="242.0" y="73.0" text-anchor="middle">3</text><rect class="h2" x="264" y="52" width="40" height="32" rx="3"/><text class="tx" x="284.0" y="73.0" text-anchor="middle">4</text><rect class="h2" x="306" y="52" width="40" height="32" rx="3"/><text class="tx" x="326.0" y="73.0" text-anchor="middle">5</text><text class="tc" x="86" y="108.0" text-anchor="end">位置 1</text><rect class="h0" x="96" y="86" width="40" height="32" rx="3"/><text class="tx" x="116.0" y="107.0" text-anchor="middle">6</text><rect class="h0" x="138" y="86" width="40" height="32" rx="3"/><text class="tx" x="158.0" y="107.0" text-anchor="middle">7</text><rect class="h1" x="180" y="86" width="40" height="32" rx="3"/><text class="tx" x="200.0" y="107.0" text-anchor="middle">8</text><rect class="h1" x="222" y="86" width="40" height="32" rx="3"/><text class="tx" x="242.0" y="107.0" text-anchor="middle">9</text><rect class="h2" x="264" y="86" width="40" height="32" rx="3"/><text class="tx" x="284.0" y="107.0" text-anchor="middle">10</text><rect class="h2" x="306" y="86" width="40" height="32" rx="3"/><text class="tx" x="326.0" y="107.0" text-anchor="middle">11</text><text class="tcm" x="137" y="136" text-anchor="middle">头 0</text><text class="tcm" x="221" y="136" text-anchor="middle">头 1</text><text class="tcm" x="305" y="136" text-anchor="middle">头 2</text><path class="ln" d="M360,86 H418" marker-end="url(#ahS)"/><text class="tm" x="389" y="78" text-anchor="middle">view</text><text class="tm" x="389" y="104" text-anchor="middle">transpose</text><text class="tcb" x="577" y="22" text-anchor="middle">拆头以后：[H = 3, T = 2, hd = 2]</text><text class="tcm" x="474" y="44" text-anchor="middle">头 0</text><rect class="h0" x="432" y="52" width="40" height="32" rx="3"/><text class="tx" x="452.0" y="73.0" text-anchor="middle">0</text><rect class="h0" x="474" y="52" width="40" height="32" rx="3"/><text class="tx" x="494.0" y="73.0" text-anchor="middle">1</text><rect class="h0" x="432" y="86" width="40" height="32" rx="3"/><text class="tx" x="452.0" y="107.0" text-anchor="middle">6</text><rect class="h0" x="474" y="86" width="40" height="32" rx="3"/><text class="tx" x="494.0" y="107.0" text-anchor="middle">7</text><text class="tcm" x="578" y="44" text-anchor="middle">头 1</text><rect class="h1" x="536" y="52" width="40" height="32" rx="3"/><text class="tx" x="556.0" y="73.0" text-anchor="middle">2</text><rect class="h1" x="578" y="52" width="40" height="32" rx="3"/><text class="tx" x="598.0" y="73.0" text-anchor="middle">3</text><rect class="h1" x="536" y="86" width="40" height="32" rx="3"/><text class="tx" x="556.0" y="107.0" text-anchor="middle">8</text><rect class="h1" x="578" y="86" width="40" height="32" rx="3"/><text class="tx" x="598.0" y="107.0" text-anchor="middle">9</text><text class="tcm" x="682" y="44" text-anchor="middle">头 2</text><rect class="h2" x="640" y="52" width="40" height="32" rx="3"/><text class="tx" x="660.0" y="73.0" text-anchor="middle">4</text><rect class="h2" x="682" y="52" width="40" height="32" rx="3"/><text class="tx" x="702.0" y="73.0" text-anchor="middle">5</text><rect class="h2" x="640" y="86" width="40" height="32" rx="3"/><text class="tx" x="660.0" y="107.0" text-anchor="middle">10</text><rect class="h2" x="682" y="86" width="40" height="32" rx="3"/><text class="tx" x="702.0" y="107.0" text-anchor="middle">11</text><text class="tcm" x="577" y="136" text-anchor="middle">每个头各做一次 Day 3 的注意力，打分表各是 T × T</text></svg></figure>
+
+<ul>
+  <li><strong>为什么要 transpose：</strong>Day 3 的 <code>attention</code> 只在最后两维 <code>[T, d]</code> 上算，前面的维度都当成 batch。把形状变成 <code>[B, H, T, hd]</code>，每个头就各算各的，一行代码都不用改。</li>
+  <li><strong>不能直接 <code>view(B, H, T, hd)</code>：</strong>形状一样，但数据是按 <code>[B, T, D]</code> 的顺序排的，这样切会把不同位置的数混进同一个头。</li>
+  <li><strong>每个头除以 √hd = √8。</strong>Day 3 的 <code>attention</code> 用的是 <code>q.shape[-1]</code>，自动就对了。</li>
+  <li><strong>参数量不变，还是 4D²。</strong>乘法次数也一样：8 个头各算 8 维的点积，加起来还是 64 维。多出来的是打分表：8 个头就有 8 张 T × T 的表，<code>[32, 8, 64, 64]</code> 共 100 万个数，是单头的 8 倍。所以 CPU 上 8 个头每步要 11 毫秒，单头不到 5 毫秒。</li>
+</ul>
+
+<h3 id="gqa">1.3 KV 缓存与 GQA <span class="time">4 分钟</span></h3>
+
+<p><strong>生成时要存什么。</strong>Day 1 的生成循环每一步都把整段前文重新算一遍。Day 7 会改成：每一层、每个位置的 k、v 算出来以后存着，新来一个字时只算它自己的 q、k、v，再拿它的 q 去和存着的所有 k 打分。这就是 <strong>KV 缓存</strong>。</p>
+<ul>
+  <li>为什么只存 K、V，不存 Q？以前位置的 q 已经用完了；而以前位置的 k、v，以后每个新字都要来查。</li>
+  <li>要存多少：</li>
+</ul>
+<div class="eq"><span class="math"><span class="up">KV 缓存</span> = 2 × <span class="up">层数</span> × <span class="up">KV 头数</span> × <span class="up">head_dim</span> × <span class="up">长度</span> × <span class="up">每个数的字节数</span></span></div>
+<p>前面的 2 是 K 和 V 两份。bf16 每个数 2 字节。</p>
+
+<p><strong>算一算（今天的验收）：</strong></p>
+<table>
+  <tr><th>模型</th><th class="num">层</th><th class="num">Q 头</th><th class="num">KV 头</th><th class="num">head_dim</th><th class="num">上下文</th><th class="num">KV 缓存</th><th class="num">每个 Q 头都有自己的 KV</th></tr>
+  <tr class="hl"><td>Llama 3.1 8B</td><td class="num">32</td><td class="num">32</td><td class="num">8</td><td class="num">128</td><td class="num">131,072</td><td class="num"><strong>16 GiB</strong></td><td class="num">64 GiB</td></tr>
+  <tr><td>OLMo 2 7B</td><td class="num">32</td><td class="num">32</td><td class="num">32</td><td class="num">128</td><td class="num">4,096</td><td class="num">2 GiB</td><td class="num">2 GiB</td></tr>
+  <tr><td>OLMo 2 32B</td><td class="num">64</td><td class="num">40</td><td class="num">8</td><td class="num">128</td><td class="num">4,096</td><td class="num">1 GiB</td><td class="num">5 GiB</td></tr>
+</table>
+<figure class="fig"><svg width="720" viewBox="0 0 720 158" role="img" aria-label="Llama 3.1 8B 存满 128K 个 token：GQA 的 KV 缓存 16 GiB，不用 GQA 要 64 GiB，模型权重约 15 GiB"><text class="tc" x="190" y="36" text-anchor="end">实际（GQA，8 个 KV 头）</text><rect class="sbar" x="200" y="18" width="110.0" height="26" rx="3"/><text class="tx" x="318.0" y="36">16 GiB</text><text class="tc" x="190" y="76" text-anchor="end">每个 Q 头都有自己的 KV</text><rect class="sbarhi" x="200" y="58" width="440.0" height="26" rx="3"/><text class="tx" x="648.0" y="76">64 GiB</text><text class="tc" x="190" y="116" text-anchor="end">模型权重本身（bf16）</text><rect class="sbarlo" x="200" y="98" width="103.1" height="26" rx="3"/><text class="tx" x="311.1" y="116">约 15 GiB</text><text class="tcm" x="420" y="148" text-anchor="middle">Llama 3.1 8B，一条序列存满 131,072 个 token 时的 KV 缓存</text></svg></figure>
+<p>Llama 3.1 8B 的权重本身约 15 GiB。上下文拉满时，光一条序列的 KV 缓存就和整个模型差不多大。要是每个 Q 头都配自己的 K、V，就是模型的 4 倍。</p>
+
+<p><strong>GQA（分组查询注意力）：</strong>让几个 Q 头共用一份 K、V。8 个 Q 头、2 个 KV 头时，相邻的 4 个 Q 头一组：</p>
+<figure class="fig"><svg width="770" viewBox="0 0 770 180" role="img" aria-label="8 个 Q 头：普通多头每个 Q 头有自己的 KV 头；GQA 4 个 Q 头一组共用 1 个 KV 头，共 2 个；MQA 全部共用 1 个"><text class="tcb" x="138" y="20" text-anchor="middle">普通多头：8 个 KV 头</text><text class="tcm" x="24" y="58" text-anchor="end">Q</text><text class="tcm" x="24" y="134" text-anchor="end">KV</text><rect class="h3" x="30" y="40" width="22" height="26" rx="3"/><text class="tx" x="41.0" y="58.0" text-anchor="middle">0</text><line class="lk0" x1="41" y1="66" x2="41" y2="116"/><rect class="h3" x="57" y="40" width="22" height="26" rx="3"/><text class="tx" x="68.0" y="58.0" text-anchor="middle">1</text><line class="lk1" x1="68" y1="66" x2="68" y2="116"/><rect class="h3" x="84" y="40" width="22" height="26" rx="3"/><text class="tx" x="95.0" y="58.0" text-anchor="middle">2</text><line class="lk0" x1="95" y1="66" x2="95" y2="116"/><rect class="h3" x="111" y="40" width="22" height="26" rx="3"/><text class="tx" x="122.0" y="58.0" text-anchor="middle">3</text><line class="lk1" x1="122" y1="66" x2="122" y2="116"/><rect class="h3" x="138" y="40" width="22" height="26" rx="3"/><text class="tx" x="149.0" y="58.0" text-anchor="middle">4</text><line class="lk0" x1="149" y1="66" x2="149" y2="116"/><rect class="h3" x="165" y="40" width="22" height="26" rx="3"/><text class="tx" x="176.0" y="58.0" text-anchor="middle">5</text><line class="lk1" x1="176" y1="66" x2="176" y2="116"/><rect class="h3" x="192" y="40" width="22" height="26" rx="3"/><text class="tx" x="203.0" y="58.0" text-anchor="middle">6</text><line class="lk0" x1="203" y1="66" x2="203" y2="116"/><rect class="h3" x="219" y="40" width="22" height="26" rx="3"/><text class="tx" x="230.0" y="58.0" text-anchor="middle">7</text><line class="lk1" x1="230" y1="66" x2="230" y2="116"/><rect class="kv0" x="30" y="116" width="22" height="26" rx="3" fill-opacity=".35"/><text class="tx" x="41.0" y="134" text-anchor="middle">0</text><rect class="kv1" x="57" y="116" width="22" height="26" rx="3" fill-opacity=".35"/><text class="tx" x="68.0" y="134" text-anchor="middle">1</text><rect class="kv0" x="84" y="116" width="22" height="26" rx="3" fill-opacity=".35"/><text class="tx" x="95.0" y="134" text-anchor="middle">2</text><rect class="kv1" x="111" y="116" width="22" height="26" rx="3" fill-opacity=".35"/><text class="tx" x="122.0" y="134" text-anchor="middle">3</text><rect class="kv0" x="138" y="116" width="22" height="26" rx="3" fill-opacity=".35"/><text class="tx" x="149.0" y="134" text-anchor="middle">4</text><rect class="kv1" x="165" y="116" width="22" height="26" rx="3" fill-opacity=".35"/><text class="tx" x="176.0" y="134" text-anchor="middle">5</text><rect class="kv0" x="192" y="116" width="22" height="26" rx="3" fill-opacity=".35"/><text class="tx" x="203.0" y="134" text-anchor="middle">6</text><rect class="kv1" x="219" y="116" width="22" height="26" rx="3" fill-opacity=".35"/><text class="tx" x="230.0" y="134" text-anchor="middle">7</text><text class="tcm" x="138" y="166" text-anchor="middle">KV 缓存 8 份</text><text class="tcb" x="398" y="20" text-anchor="middle">GQA：2 个 KV 头</text><text class="tcm" x="284" y="58" text-anchor="end">Q</text><text class="tcm" x="284" y="134" text-anchor="end">KV</text><rect class="h3" x="290" y="40" width="22" height="26" rx="3"/><text class="tx" x="301.0" y="58.0" text-anchor="middle">0</text><line class="lk0" x1="301" y1="66" x2="301" y2="116"/><rect class="h3" x="317" y="40" width="22" height="26" rx="3"/><text class="tx" x="328.0" y="58.0" text-anchor="middle">1</text><line class="lk0" x1="328" y1="66" x2="328" y2="116"/><rect class="h3" x="344" y="40" width="22" height="26" rx="3"/><text class="tx" x="355.0" y="58.0" text-anchor="middle">2</text><line class="lk0" x1="355" y1="66" x2="355" y2="116"/><rect class="h3" x="371" y="40" width="22" height="26" rx="3"/><text class="tx" x="382.0" y="58.0" text-anchor="middle">3</text><line class="lk0" x1="382" y1="66" x2="382" y2="116"/><rect class="h3" x="398" y="40" width="22" height="26" rx="3"/><text class="tx" x="409.0" y="58.0" text-anchor="middle">4</text><line class="lk1" x1="409" y1="66" x2="409" y2="116"/><rect class="h3" x="425" y="40" width="22" height="26" rx="3"/><text class="tx" x="436.0" y="58.0" text-anchor="middle">5</text><line class="lk1" x1="436" y1="66" x2="436" y2="116"/><rect class="h3" x="452" y="40" width="22" height="26" rx="3"/><text class="tx" x="463.0" y="58.0" text-anchor="middle">6</text><line class="lk1" x1="463" y1="66" x2="463" y2="116"/><rect class="h3" x="479" y="40" width="22" height="26" rx="3"/><text class="tx" x="490.0" y="58.0" text-anchor="middle">7</text><line class="lk1" x1="490" y1="66" x2="490" y2="116"/><rect class="kv0" x="290" y="116" width="103" height="26" rx="3" fill-opacity=".35"/><text class="tx" x="341.5" y="134" text-anchor="middle">0</text><rect class="kv1" x="398" y="116" width="103" height="26" rx="3" fill-opacity=".35"/><text class="tx" x="449.5" y="134" text-anchor="middle">1</text><text class="tcm" x="398" y="166" text-anchor="middle">KV 缓存 2 份，省 3/4</text><text class="tcb" x="658" y="20" text-anchor="middle">MQA：1 个 KV 头</text><text class="tcm" x="544" y="58" text-anchor="end">Q</text><text class="tcm" x="544" y="134" text-anchor="end">KV</text><rect class="h3" x="550" y="40" width="22" height="26" rx="3"/><text class="tx" x="561.0" y="58.0" text-anchor="middle">0</text><line class="lk0" x1="561" y1="66" x2="561" y2="116"/><rect class="h3" x="577" y="40" width="22" height="26" rx="3"/><text class="tx" x="588.0" y="58.0" text-anchor="middle">1</text><line class="lk0" x1="588" y1="66" x2="588" y2="116"/><rect class="h3" x="604" y="40" width="22" height="26" rx="3"/><text class="tx" x="615.0" y="58.0" text-anchor="middle">2</text><line class="lk0" x1="615" y1="66" x2="615" y2="116"/><rect class="h3" x="631" y="40" width="22" height="26" rx="3"/><text class="tx" x="642.0" y="58.0" text-anchor="middle">3</text><line class="lk0" x1="642" y1="66" x2="642" y2="116"/><rect class="h3" x="658" y="40" width="22" height="26" rx="3"/><text class="tx" x="669.0" y="58.0" text-anchor="middle">4</text><line class="lk0" x1="669" y1="66" x2="669" y2="116"/><rect class="h3" x="685" y="40" width="22" height="26" rx="3"/><text class="tx" x="696.0" y="58.0" text-anchor="middle">5</text><line class="lk0" x1="696" y1="66" x2="696" y2="116"/><rect class="h3" x="712" y="40" width="22" height="26" rx="3"/><text class="tx" x="723.0" y="58.0" text-anchor="middle">6</text><line class="lk0" x1="723" y1="66" x2="723" y2="116"/><rect class="h3" x="739" y="40" width="22" height="26" rx="3"/><text class="tx" x="750.0" y="58.0" text-anchor="middle">7</text><line class="lk0" x1="750" y1="66" x2="750" y2="116"/><rect class="kv0" x="550" y="116" width="211" height="26" rx="3" fill-opacity=".35"/><text class="tx" x="655.5" y="134" text-anchor="middle">0</text><text class="tcm" x="658" y="166" text-anchor="middle">KV 缓存 1 份，省 7/8</text></svg></figure>
+<ul>
+  <li>同一组的 Q 头还是各问各的问题，只是看的是同一套名牌（k）、取的是同一套内容（v）。</li>
+  <li>KV 缓存从 8 份降到 2 份，省了 3/4。<code>k_proj</code>、<code>v_proj</code> 也从 D × D 变成 D × 16，参数少了一点。</li>
+  <li>计算时用 <code>repeat_kv</code> 把每个 KV 头复制 4 份，排成 0 0 0 0 1 1 1 1，凑够 8 个头，再交给 Day 3 的 <code>attention</code>。</li>
+  <li>极端情况：所有 Q 头共用 1 份 K、V，叫 MQA（Shazeer, 2019）。省得最多，但大模型上质量会下降。GQA（Ainslie 等, 2023）是折中：质量接近普通多头，速度接近 MQA。</li>
+</ul>
+<table>
+  <tr><th>模型</th><th>Q 头</th><th>KV 头</th></tr>
+  <tr><td>OLMo 2 1B、7B、13B</td><td>16、32、40</td><td>同 Q 头（普通多头）</td></tr>
+  <tr><td>OLMo 2 32B</td><td>40</td><td>8</td></tr>
+  <tr><td>Llama 3.1 8B、Qwen3 8B</td><td>32</td><td>8</td></tr>
+</table>
+
+<h3 id="qknorm">1.4 QK-Norm：不让打分失控 <span class="time">2 分钟</span></h3>
+
+<p>Day 3 的 1.5 节：除以 √d，是假设 q、k 的每个数都在 1 左右，这样打分的标准差是 1。可训练过程中，<code>W_q</code>、<code>W_k</code> 可能越变越大，q、k 跟着变大，打分就会涨到几百、几千。打分一大，softmax 几乎只选一个位置，梯度几乎为 0，注意力就学不动了。学习率越大，越容易出现。（Day 3 把学习率从 1e-2 降到 3e-3，就是因为单头注意力用 1e-2 训不动。）</p>
+
+<p><strong>办法：</strong>打分之前，先给 q、k 各做一次 RMSNorm：</p>
+<pre><code>q = q_norm(q_proj(x))      <span class="c"># 每个数的均方根变回 1，再乘上可学习的权重</span>
+k = k_norm(k_proj(x))
+v = v_proj(x)              <span class="c"># v 不用</span></code></pre>
+<ul>
+  <li>不管 <code>W_q</code> 变得多大，归一化以后 q 都回到同样的大小。测试会检查：把 <code>W_q</code>、<code>W_k</code> 放大 100 倍，输出不变。</li>
+  <li>打分的大小交给 <code>q_norm</code>、<code>k_norm</code> 的权重来管，不会再不知不觉地失控。</li>
+  <li><strong>OLMo 2 的做法：</strong>拆头之前，所有头一起做一次 RMSNorm，<code>q_norm</code> 的宽度是 n_heads × head_dim。Qwen3、Gemma 3 是拆头以后每个头单独做。今天跟 OLMo 2。</li>
+</ul>
+
+<p>第四部分的实验 3 把学习率调大 10 倍（3e-2）：</p>
+<figure class="fig"><svg width="710" viewBox="0 0 710 226" role="img" aria-label="学习率 3e-2 时的最大打分：不加 QK-Norm 涨到上千，加了以后在 15 以内"><line class="axis" x1="150.0" y1="14" x2="150.0" y2="182"/><text class="tm" x="150.0" y="198" text-anchor="middle">1</text><line class="axis" x1="255.0" y1="14" x2="255.0" y2="182"/><text class="tm" x="255.0" y="198" text-anchor="middle">10</text><line class="axis" x1="360.0" y1="14" x2="360.0" y2="182"/><text class="tm" x="360.0" y="198" text-anchor="middle">100</text><line class="axis" x1="465.0" y1="14" x2="465.0" y2="182"/><text class="tm" x="465.0" y="198" text-anchor="middle">1,000</text><line class="axis" x1="570.0" y1="14" x2="570.0" y2="182"/><text class="tm" x="570.0" y="198" text-anchor="middle">10,000</text><text class="tc" x="140" y="39" text-anchor="end">1 头</text><rect class="sbarhi" x="150" y="22" width="394.1" height="24" rx="3"/><text class="tx" x="552.1" y="39">5,672</text><text class="tcm" x="700" y="39" text-anchor="end">loss 3.137</text><text class="tc" x="140" y="79" text-anchor="end">1 头 + QK-Norm</text><rect class="sbar" x="150" y="62" width="105.0" height="24" rx="3"/><text class="tx" x="263.0" y="79">10</text><text class="tcm" x="700" y="79" text-anchor="end">loss 2.622</text><text class="tc" x="140" y="119" text-anchor="end">8 头</text><rect class="sbarhi" x="150" y="102" width="318.2" height="24" rx="3"/><text class="tx" x="476.2" y="119">1,073</text><text class="tcm" x="700" y="119" text-anchor="end">loss 2.558</text><text class="tc" x="140" y="159" text-anchor="end">8 头 + QK-Norm</text><rect class="sbar" x="150" y="142" width="117.0" height="24" rx="3"/><text class="tx" x="275.0" y="159">13</text><text class="tcm" x="700" y="159" text-anchor="end">loss 2.480</text><text class="tcm" x="360.0" y="218" text-anchor="middle">最大的打分 q·k / √hd（对数刻度）；学习率 3e-2，训练 300 步</text></svg></figure>
+<p>这不是小模型才有的问题。Wortsman 等（2023）专门研究过：大模型训练中"注意力打分越涨越大"导致的崩溃，在小模型上把学习率调大就能复现，加上 QK-Norm 就好了。实验 3 就是一个缩小版。</p>
+
+<h3 id="quiz">1.5 快问快答 <span class="time">1 分钟，挑 2–3 道问</span></h3>
+
+<ol class="quiz">
+  <li>D = 64、8 个头时，每个头的 q 是几维？打分除以多少？</li>
+  <li>拆成 8 个头，注意力层的参数多了多少？</li>
+  <li>8 个 Q 头、2 个 KV 头，Q 头 5 用的是哪个 KV 头？</li>
+  <li>KV 缓存为什么只存 K、V，不存 Q？</li>
+  <li>加了 QK-Norm，把 <code>W_q</code> 放大 10 倍，打分会变吗？</li>
+</ol>
+
+<details>
+  <summary>答案</summary>
+  <ol>
+    <li>64 / 8 = 8 维，除以 √8 ≈ 2.83。</li>
+    <li>一个都没多，还是 4D²。拆头只是把 64 维的输出看成 8 段。（加上 QK-Norm 会多 2 × 64 个归一化权重。）</li>
+    <li>5 // 4 = 1，KV 头 1。</li>
+    <li>新来的字要拿自己的 q 去和以前所有位置的 k 比、取它们的 v；以前位置的 q 不会再用到。</li>
+    <li>不会。RMSNorm 会把 q 除以它自己的均方根，放大多少倍都抵消掉。</li>
+  </ol>
+</details>
+
+<hr>
+
+<!-- ============================================================ -->
+<h2 id="code">二、写代码 <span class="time">23 分钟</span></h2>
+
+<p>打开 <code>day4_skeleton.py</code>，把 4 个 TODO 填完。</p>
+
+<div class="warn">
+  <div class="h">规则</div>
+  <ul style="margin:0">
+    <li>不能用 <code>F.scaled_dot_product_attention</code>、<code>nn.MultiheadAttention</code>、<code>torch.softmax</code> / <code>F.softmax</code> / <code>x.softmax</code>、<code>nn.Linear</code> / <code>F.linear</code>。</li>
+    <li>注意力直接调用 Day 3 的 <code>attention</code>，线性层用 <code>ManualLinear</code>，归一化用 Day 2 的 <code>RMSNorm</code>。</li>
+    <li>拆头、合头只用 <code>view</code>、<code>reshape</code>、<code>transpose</code>；复制 KV 头用 <code>repeat_interleave</code>。</li>
+    <li>每写完一个 TODO，删掉那一行 <code>raise NotImplementedError</code>。</li>
+  </ul>
+</div>
+
+<p>建议节奏：TODO 1 用 5 分钟，TODO 2 用 3 分钟，TODO 3 用 12 分钟，TODO 4 用 3 分钟。</p>
+
+<div class="todo">
+  <h3>TODO 1：<code>split_heads</code>、<code>merge_heads</code> <span class="time">5 分钟</span></h3>
+<pre><code>def split_heads(x, n_heads):          <span class="c"># [B, T, H * hd] -&gt; [B, H, T, hd]</span>
+    B, T, _ = x.shape
+    return x.view(B, T, n_heads, -1).transpose(1, 2)
+
+def merge_heads(x):                   <span class="c"># [B, H, T, hd] -&gt; [B, T, H * hd]</span>
+    B, H, T, hd = x.shape
+    return x.transpose(1, 2).reshape(B, T, H * hd)</code></pre>
+  <div class="warn">
+    <ul style="margin:0">
+      <li><strong>坑 1：</strong><code>x.view(B, n_heads, T, -1)</code>。形状对了，内容错了：不同位置的数混进了同一个头。测试会检查"头 1、位置 2 拿到的是不是位置 2 那个向量的第 3、4、5 个数"。</li>
+      <li><strong>坑 2：</strong>合头时用 <code>view</code>。<code>transpose</code> 以后张量在内存里不再连续，<code>view</code> 会报错，要用 <code>reshape</code>。</li>
+      <li><strong>坑 3：</strong>合头时忘了先 <code>transpose</code>，直接 <code>reshape(B, T, D)</code>。不报错，但不同位置的数又混在了一起。</li>
+    </ul>
+  </div>
+</div>
+
+<div class="todo">
+  <h3>TODO 2：<code>repeat_kv</code> <span class="time">3 分钟</span></h3>
+  <p>一行：<code>x.repeat_interleave(n_rep, dim=1)</code>。2 个 KV 头复制成 8 个，排成 0 0 0 0 1 1 1 1。</p>
+  <div class="warn">
+    <strong>坑：</strong><code>x.repeat(1, n_rep, 1, 1)</code> 排成 0 1 0 1 0 1 0 1。形状一样，分组错了：Q 头 1 本该和 Q 头 0 一组，却用了 KV 头 1。在自己的模型里训练不出问题，但装不进 Llama、OLMo 2 训练好的权重（Hugging Face 用的是 0 0 0 0 1 1 1 1）。
+  </div>
+</div>
+
+<div class="todo">
+  <h3>TODO 3：<code>MultiHeadAttention</code> <span class="time">12 分钟</span></h3>
+  <p><strong><code>__init__</code>：</strong></p>
+  <table>
+    <tr><th>名字</th><th>是什么</th><th>D = 64、8 个 Q 头、2 个 KV 头时的形状</th></tr>
+    <tr><td><code>q_proj</code></td><td><code>ManualLinear(D, n_heads * head_dim)</code></td><td>[64, 64]</td></tr>
+    <tr><td><code>k_proj</code>、<code>v_proj</code></td><td><code>ManualLinear(D, n_kv_heads * head_dim)</code></td><td>[16, 64]</td></tr>
+    <tr><td><code>o_proj</code></td><td><code>ManualLinear(n_heads * head_dim, D)</code></td><td>[64, 64]</td></tr>
+    <tr><td><code>q_norm</code></td><td><code>qk_norm</code> 为 True：<code>RMSNorm(n_heads * head_dim)</code>；否则 <code>nn.Identity()</code></td><td>64 个权重</td></tr>
+    <tr><td><code>k_norm</code></td><td><code>qk_norm</code> 为 True：<code>RMSNorm(n_kv_heads * head_dim)</code>；否则 <code>nn.Identity()</code></td><td>16 个权重</td></tr>
+  </table>
+  <p><strong><code>forward</code>：</strong></p>
+<pre><code>q = split_heads(self.q_norm(self.q_proj(x)), self.n_heads)
+k = split_heads(self.k_norm(self.k_proj(x)), self.n_kv_heads)
+v = split_heads(self.v_proj(x), self.n_kv_heads)
+n_rep = self.n_heads // self.n_kv_heads
+out, _ = attention(q, repeat_kv(k, n_rep), repeat_kv(v, n_rep))
+return self.o_proj(merge_heads(out))</code></pre>
+  <div class="warn">
+    <ul style="margin:0">
+      <li><strong>坑 1：</strong>忘了 <code>repeat_kv</code>。q 有 8 个头，k 只有 2 个，打分时形状对不上，会报错。</li>
+      <li><strong>坑 2：</strong><code>k_proj</code>、<code>v_proj</code> 也写成 D × D。能跑，但 GQA 什么都没省。</li>
+      <li><strong>坑 3：</strong>拆头以后每个头单独归一化（Qwen3 的做法）。也是一种合理的设计，但和 OLMo 2 不一样，测试按 OLMo 2 检查。</li>
+      <li><strong>坑 4：</strong>给 v 也做了归一化。QK-Norm 只管打分，v 是取回来的内容，不用管。</li>
+    </ul>
+  </div>
+</div>
+
+<div class="todo">
+  <h3>TODO 4：<code>kv_cache_bytes</code> <span class="time">3 分钟</span></h3>
+  <p>一行：<code>2 * n_layers * n_kv_heads * head_dim * seq_len * batch * bytes_per_value</code>。别忘了最前面的 2：K、V 是两份。</p>
+</div>
+
+<p><code>Block</code> 和 <code>MinimalLM</code> 是现成的：和 Day 3 一样，只是注意力换成了多头。</p>
+
+<hr>
+
+<!-- ============================================================ -->
+<h2 id="test">三、验收 <span class="time">3 分钟</span></h2>
+
+<pre><code>pytest -v test_day4.py</code></pre>
+
+<table>
+  <tr><th>测试</th><th>检查什么</th></tr>
+  <tr><td><code>test_split_merge_heads</code></td><td>TODO 1：头 h 拿到每个位置向量里的第 h 段；合回去和原来一模一样</td></tr>
+  <tr><td><code>test_repeat_kv</code></td><td>TODO 2：Q 头 i 用的是 KV 头 i // n_rep；和 Hugging Face 的写法一致</td></tr>
+  <tr><td><code>test_mha_matches_pytorch</code></td><td>TODO 3：不加 GQA、不加 QK-Norm 时，参数量 4D²，前向和梯度都与 <code>nn.MultiheadAttention</code> 一致</td></tr>
+  <tr class="hl"><td><code>test_gqa_with_qk_norm</code></td><td>TODO 3：8 个 Q 头配 2 个 KV 头、加 QK-Norm 时，形状和参数量对，前向和梯度都与 <code>F.scaled_dot_product_attention(enable_gqa=True)</code> 一致</td></tr>
+  <tr><td><code>test_qk_norm_fixes_the_scale</code></td><td>TODO 3：加了 QK-Norm，把 <code>W_q</code>、<code>W_k</code> 放大 100 倍，输出不变</td></tr>
+  <tr><td><code>test_multihead_is_causal</code></td><td>TODO 3：多头、GQA 时，改最后一个字，前面不变；改第一个字，后面全变</td></tr>
+  <tr class="hl"><td><code>test_kv_cache_bytes</code></td><td>TODO 4：Llama 3.1 8B 存 8192 个字是 1 GiB；OLMo 2 7B 存 4096 个字是 2 GiB</td></tr>
+  <tr><td><code>test_model_matches_day3_and_generates</code></td><td>1 个头、不加 QK-Norm 时，和 Day 3 的模型输出一模一样；GQA 的参数量；generate 能跑</td></tr>
+  <tr><td><code>test_no_forbidden_apis</code></td><td>规则：源码里没有用现成的注意力、softmax、线性层</td></tr>
+</table>
+
+<p>9 个全部通过后继续。</p>
+
+<hr>
+
+<!-- ============================================================ -->
+<h2 id="train">四、训练与实验 <span class="time">5 分钟</span></h2>
+
+<div class="note">
+  <div class="h">停一下，先猜</div>
+  跑之前先猜三件事，写下来再对答案：
+  <ol style="margin:6px 0 0">
+    <li>8 个头比 1 个头能好多少？</li>
+    <li>8 个 Q 头只配 2 个 KV 头，loss 会差多少？</li>
+    <li>学习率调大 10 倍（3e-2），不加 QK-Norm 的模型会怎样？</li>
+  </ol>
+</div>
+
+<pre><code>python train_day4.py</code></pre>
+
+<p>CPU 上约 70 秒，可以边跑边讲。下面是参考答案在一台 Mac 上的实际输出。换一台机器，loss 的第三位小数可能不一样，这不说明代码写错了。学习率和 Day 3 一样，都是 3e-3。</p>
+
+<h3>0. 手算的例子</h3>
+<pre class="out"><code>0. 手算的例子
+   x 的形状 (1, 2, 6)：位置 0 是 [0, 1, 2, 3, 4, 5]，位置 1 是 [6, 7, 8, 9, 10, 11]
+   拆成 3 个头以后 (1, 3, 2, 2)：
+     头 0：位置 0 [0, 1]，位置 1 [6, 7]
+     头 1：位置 0 [2, 3]，位置 1 [8, 9]
+     头 2：位置 0 [4, 5]，位置 1 [10, 11]
+   合回去和原来一样：True
+
+   GQA：8 个 Q 头共用 2 个 KV 头。repeat_kv 以后，Q 头 0–7 用到的 KV：[10, 10, 10, 10, 20, 20, 20, 20]
+
+   KV 缓存有多大（bf16，每个数 2 字节；一条序列）
+   模型             层  Q 头  KV 头   上下文     KV 缓存    每个 Q 头都有自己的 KV
+   Llama 3.1 8B     32    32      8  131,072      16 GiB                    64 GiB
+   OLMo 2 7B        32    32     32    4,096       2 GiB                     2 GiB
+   OLMo 2 32B       64    40      8    4,096       1 GiB                     5 GiB
+   （Llama 3.1 8B 的权重本身约 15 GiB：上下文拉满时，KV 缓存和整个模型差不多大）</code></pre>
+<p>拆头、合头、<code>repeat_kv</code> 的结果和 1.2、1.3 节手算的一样。KV 缓存那张表就是今天的验收。</p>
+
+<h3>1. 主实验：1 个头 vs 8 个头 vs GQA</h3>
+<pre class="out"><code>1. 主实验：1 个头 vs 8 个头；8 个头再让几个 Q 头共用 KV。Day 4 的两个都带 QK-Norm
+                 Q 头  KV 头     参数   每个字存的 K、V
+   Day3 单头        1      1   54,528          128 个数
+   8 头             8      8   54,656          128 个数
+   8 头 GQA         8      2   48,464           32 个数
+
+   验证集 loss（训练了多少步之后）
+  step       Day3 单头            8 头        8 头 GQA
+     0           4.195           4.194           4.182
+   500           2.424           2.417           2.412
+  1000           2.400           2.393           2.389
+  1500           2.393           2.368           2.372
+  2000           2.365           2.341           2.345
+
+最终 val loss：Day3 单头 2.365，8 头 2.341，8 头 GQA 2.345</code></pre>
+
+<div class="ladder">
+  <div class="lrow"><span>Day 3 单头</span><div class="lbar bad" style="width:60.8%"></div><span class="p">2.365</span></div>
+  <div class="lrow"><span>8 头</span><div class="lbar" style="width:56.8%"></div><span class="p">2.341</span></div>
+  <div class="lrow"><span><b>8 头 GQA</b></span><div class="lbar" style="width:57.5%"></div><span class="p"><b>2.345</b></span></div>
+  <div class="lrow ceil"><span>Bigram 天花板</span><div class="lbar floor" style="width:80.3%"></div><span class="p">2.482</span></div>
+</div>
+<div class="cap">条越短越好。横轴从 2.0 开始。</div>
+
+<ul>
+  <li><strong>参数：</strong>8 个头只比单头多 128 个，那是 <code>q_norm</code>、<code>k_norm</code> 的权重。GQA 的 <code>k_proj</code>、<code>v_proj</code> 小了，少了 6,192 个。</li>
+  <li><strong>GQA 几乎不掉分：</strong>2.345 对 2.341，每个字要存的 K、V 却从 128 个数降到 32 个。</li>
+  <li><strong>8 个头只比 1 个头好 0.02。</strong>换几个随机种子试过，差距一直在 0.01–0.02 左右，和随机波动差不多大。为什么？先看实验 2，原因留到课后思考题。</li>
+</ul>
+
+<h3>2. 每个头各找什么</h3>
+<pre class="out"><code>2. 每个头各找什么：8 个头各有一张打分表（只有一层、没有位置信息，打分只取决于两个字各是什么）
+         当前字是 'u'，最想看前面的……            当前字是空格，最想看前面的……
+   头 0  'o'(4.0) 'f'(3.3) 'r'(2.8) 's'(2.4)     'Q'(4.5) 'D'(4.4) 'J'(4.4) 'G'(4.0)
+   头 1  'I'(2.0) 'i'(1.7) 'e'(1.4) ' '(1.3)     ':'(6.8) '.'(6.2) '?'(6.2) '!'(6.0)
+   头 2  "'"(1.3) 'i'(1.0) 'u'(0.9) '.'(0.7)     'C'(2.1) 'V'(1.7) '-'(1.5) 'X'(1.3)
+   头 3  ';'(0.7) ','(0.6) '3'(0.5) 'Z'(0.5)     ','(2.0) ';'(2.0) 'k'(1.5) 'p'(1.1)
+   头 4  'q'(4.1) 'M'(2.1) 'z'(1.8) 'j'(1.7)     ';'(1.5) ','(1.4) 's'(1.3) ' '(1.2)
+   头 5  'Q'(2.9) 'Z'(2.8) 'J'(2.6) 'Y'(2.4)     "'"(1.3) ' '(1.2) 'h'(1.2) ','(1.2)
+   头 6  'T'(1.7) 'R'(1.6) 'N'(1.3) 'c'(1.2)     't'(1.5) 's'(1.3) 'w'(1.3) 'e'(1.1)
+   头 7  'B'(2.3) 'b'(1.9) 'Y'(1.6) 'p'(1.2)     ':'(4.3) 'K'(4.1) 'R'(3.0) 'E'(2.9)</code></pre>
+<p>和 Day 3 一样，只有一层、没有位置信息时，打分只取决于两个字各是什么，每个头可以列成一张 65 × 65 的表。上面是 8 张表里 'u' 和空格那两行的前 4 名。</p>
+<ul>
+  <li><strong>头 4 专找 'q'</strong>（4.1，远高于第二名）：Day 3 那个单头的本事，现在由一个头专门负责。</li>
+  <li><strong>头 0 找 'o'、'f'、'r'：</strong>"ou" 后面多半是空格或 r（you、your），"fu" 后面 77% 是 l（full），都和 "qu" 很不一样。</li>
+  <li><strong>空格时，头 1 专找标点</strong>（冒号、句号、问号、感叹号，6 分以上），头 7 找冒号和大写字母（"ROMEO:" 这样的人名行）。</li>
+  <li>也有的头对某个字打分很平，比如头 3 对 'u'，最高才 0.7，等于没在找什么特别的东西。</li>
+</ul>
+
+<h3 id="qkexp">3. QK-Norm：学习率调大 10 倍</h3>
+<pre class="out"><code>3. QK-Norm：学习率从 3e-3 调大到 3e-2，各训练 300 步
+                       val loss  最大的打分    最后一位只盯一个字
+   1 头                   3.137       5,672                   16%
+   1 头 + QK-Norm         2.622          10                    0%
+   8 头                   2.558       1,073                   29%
+   8 头 + QK-Norm         2.480          13                    0%
+   （1 头、不加 QK-Norm 的就是 Day 3 的模型。Bigram 天花板 2.48）</code></pre>
+<p>"最大的打分"是 q·k / √hd 的最大值；"最后一位只盯一个字"是最后一位（能看 64 个字）把 99% 以上的注意力给了同一个字的比例。</p>
+<ul>
+  <li><strong>不加 QK-Norm，打分失控：</strong>单头涨到 5,672，8 个头涨到 1,073。这么大的打分，softmax 就是"只选最大的"，很多时候一个字独占 99% 以上的注意力。</li>
+  <li><strong>Day 3 的模型训崩了：</strong>loss 3.14，比 Bigram 天花板 2.48 差得多。</li>
+  <li><strong>加上 QK-Norm，打分一直在 15 以内</strong>，没有一行被一个字独占，loss 也好得多。</li>
+  <li>1.4 节说过，这正是大模型训练崩溃的一种原因，OLMo 2 加 QK-Norm 就是为了训练更稳。</li>
+</ul>
+
+<hr>
+
+<!-- ============================================================ -->
+<h2 id="wrap">五、收尾讨论 <span class="time">2 分钟</span></h2>
+
+<div class="point">
+  <div class="h">今天学到了什么？</div>
+  <ul>
+    <li>多头：把 D 维切成 H 份，各做各的注意力，同时按 H 种标准去找。参数量不变。</li>
+    <li>GQA：几个 Q 头共用一份 K、V。生成时的 KV 缓存按比例变小，质量几乎不变。</li>
+    <li>QK-Norm：打分之前先给 q、k 做 RMSNorm，打分不会失控，大学习率也训得动。</li>
+  </ul>
+</div>
+
+<div class="point">
+  <div class="h">还差什么？</div>
+  <ul>
+    <li><strong>顺序。</strong>每个头都只能按内容去找，还是分不清哪个字紧挨着当前位置。课后思考题会看到这个限制有多大。Day 5 用 RoPE 把位置告诉模型。</li>
+  </ul>
+</div>
+
+<p><strong>loss 阶梯更新：</strong></p>
+<table>
+  <tr><th>天</th><th>模型</th><th class="num">val loss</th></tr>
+  <tr><td>—</td><td>Bigram 天花板（直接数数）</td><td class="num">2.48</td></tr>
+  <tr><td>1</td><td>Bigram，共享权重</td><td class="num">3.06</td></tr>
+  <tr><td>1</td><td>Bigram，不共享权重</td><td class="num">2.49</td></tr>
+  <tr><td>2</td><td>+ RMSNorm + SwiGLU（共享权重）</td><td class="num">2.49</td></tr>
+  <tr><td>3</td><td>+ 因果注意力（单头，还没有位置信息）</td><td class="num">2.37</td></tr>
+  <tr class="hl"><td>4</td><td>+ 多头（8 个 Q 头、2 个 KV 头）+ QK-Norm</td><td class="num">2.35</td></tr>
+</table>
+
+<hr>
+
+<h2 id="after">课后（可选）</h2>
+<ul>
+  <li>《Fast Transformer Decoding: One Write-Head is All You Need》（Shazeer, 2019）：MQA 的出处，也讲清楚了为什么生成时内存带宽是瓶颈。</li>
+  <li>《GQA》（Ainslie 等, 2023）：GQA 的出处。</li>
+  <li>《Small-scale proxies for large-scale Transformer training instabilities》（Wortsman 等, 2023）：小模型调大学习率，复现大模型"注意力打分越涨越大"的崩溃，再用 QK-Norm 修好。实验 3 就是它的迷你版。</li>
+  <li>《2 OLMo 2 Furious》（OLMo 团队, 2024）：OLMo 2 为了训练稳定做的几处改动，QK-Norm 是其中之一。</li>
+  <li><code>day4_guide.html</code>：参考答案逐行精讲，可以点着看拆头、<code>repeat_kv</code> 怎么搬数据。</li>
+  <li><strong>思考题：</strong>实验 2 里，8 个头分了工；可实验 1 里，loss 只比 1 个头好 0.02。分了工，为什么没好多少？
+    <details>
+      <summary>提示</summary>
+      头 0 找 'o'。当前字是 "you" 里的 'u'，前面有好几个 'o'，头 0 知道哪个 'o' 是紧挨着的吗？
+    </details>
+    <details>
+      <summary>答案</summary>
+      <p>每个头都只能按"是什么字"去找，不知道"在哪儿"。codelab 的最后一步可以亲眼看到：在 "quoth the queen to you" 里，看最后那个 'u'：</p>
+      <ul>
+        <li>头 0 把注意力平分给了前面三个 'o'（各 0.24），分不清哪个才是紧挨着的那个。</li>
+        <li>头 4 把注意力平分给了两个 'q'（各 0.44），可它们离得很远，和这个 'u' 没关系。</li>
+      </ul>
+      <p>分工再细，前文也还是"一袋字"。多几个头，只是从这袋字里多看出几种统计。</p>
+      <p>加上位置以后就不一样了：一个头可以专门看"上一个字"，另一个看"上两个字"。我们提前用 Day 5 的 RoPE 试过（同样训练 2000 步）：1 个头 1.91，8 个头 1.81，差距从 0.02 变成了 0.1。Day 5 会重做这个对比。</p>
+    </details>
+  </li>
+</ul>
+
+<footer>
+  mini-transformer · Day 4 · 由 <code>docs/day4.md</code> 生成。训练输出为参考答案在 Apple M1 Ultra 的 CPU（单线程）上的实测结果。
+</footer>
+
+</div>
+
+<script>
+// 代码块加"复制"按钮
+document.querySelectorAll('pre:not(.out)').forEach(pre => {
+  const b = document.createElement('button');
+  b.className = 'copy'; b.textContent = '复制';
+  b.onclick = () => navigator.clipboard.writeText(pre.innerText.replace(/复制$/, '').trim())
+    .then(() => { b.textContent = '已复制'; setTimeout(() => b.textContent = '复制', 1200); });
+  pre.appendChild(b);
+});
+// 目录高亮当前章节
+const links = [...document.querySelectorAll('nav.toc a')];
+const targets = links.map(a => document.querySelector(a.getAttribute('href')));
+const obs = new IntersectionObserver(es => {
+  es.forEach(e => {
+    if (e.isIntersecting) {
+      links.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + e.target.id));
+    }
+  });
+}, { rootMargin: '0px 0px -75% 0px' });
+targets.forEach(t => t && obs.observe(t));
+</script>
+</body>
+</html>
