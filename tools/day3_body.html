@@ -138,12 +138,28 @@ source .venv/bin/activate</code></pre>
 
 <p>为了好讲，这里一个位置是一个词（今天的模型一个位置是一个字符）。q、k 取 4 维，只用到前两维：√4 = 2，好算。v 用 Day 2 的三维：[名是 Michael, 姓是 Jordan, 篮球]。</p>
 
+<p>真模型里，这三个向量是用 <code>q_proj</code>、<code>k_proj</code>、<code>v_proj</code> 从每个位置的残差流算出来的。这里跳过这一步，直接写出训练好以后它们大概的样子。</p>
+
 <table>
   <tr><th class="num">位置</th><th>词</th><th>q：我在找什么</th><th>k：我是什么</th><th>v：我能提供什么</th></tr>
   <tr><td class="num">0</td><td>Michael</td><td><code>[0, 0, 0, 0]</code></td><td><code>[4, 0, 0, 0]</code>：我是名</td><td><code>[1, 0, 0]</code>：名是 Michael</td></tr>
   <tr><td class="num">1</td><td>Jordan</td><td><code>[2, 0, 0, 0]</code>：找名</td><td><code>[0, 4, 0, 0]</code>：我是姓</td><td><code>[0, 1, 0]</code>：姓是 Jordan</td></tr>
   <tr><td class="num">2</td><td>plays</td><td><code>[2, 2, 0, 0]</code>：找名和姓</td><td><code>[0, 0, 0, 0]</code></td><td><code>[0, 0, 0]</code></td></tr>
 </table>
+
+<p><strong>怎么读这张表：</strong></p>
+<ul>
+  <li><strong>q 和 k 说的是同一种"语言"。</strong>第 0 维代表"名"，第 1 维代表"姓"，后两维留给别的东西（比如"地名""动词"），这个例子用不到。q 的第 0 维大，意思是"我在找名"；k 的第 0 维大，意思是"我是名"。点积把对应的维相乘再相加，只有两边在同一维上都大，分数才高。</li>
+  <li><strong>k 和 v 分工不同。</strong>k 只说"我是哪一类"，用来配对；v 才是真正交出去的内容。换成 "Stephen Curry"，Stephen 的 k 还是 [4, 0, 0, 0]（我是名），v 却要换成"名是 Stephen"。所以 Jordan 不需要事先知道前面是谁，只管找"名"这一类，找到以后拿走的是具体的那个名字。</li>
+  <li><strong>数字的大小代表挑得多坚决。</strong>这里 q 取 2、k 取 4，打分是 4，Michael 拿到 98%。如果都取 1，打分只有 1 × 1 / 2 = 0.5，权重是 [0.62, 0.38]，Jordan 拿到的是名和姓混在一起的一团。这些数是训练时模型自己调出来的。</li>
+  <li><strong>几个 0：</strong>
+    <ul>
+      <li>Michael 是第一个词，只能看自己，权重一定是 1，q 取什么都一样，所以写成 0。</li>
+      <li>plays 的 k 是 0：这个例子里没有谁要找它。v 是 0：它也没有东西要交出去。</li>
+      <li>每个位置都能看到自己。plays 看自己的打分是 0，e<sup>0</sup> = 1，所以还是分到一点点（0.009）。</li>
+    </ul>
+  </li>
+</ul>
 
 <p>打分 q·k / 2，右上角挡住：</p>
 <table>
@@ -155,11 +171,27 @@ source .venv/bin/activate</code></pre>
 
 <figure class="fig">{{MJ_SVG}}</figure>
 
-<p>手算 Jordan 那一行：e<sup>4</sup> ≈ 54.6，权重 = 54.6 / (54.6 + 1) = 0.982。</p>
+<p><strong>手算 Jordan 那一行</strong>，四步：</p>
+<ol>
+  <li>打分：Jordan 的 q 是 [2, 0, 0, 0]。
+    <ul>
+      <li>和 Michael 的 k [4, 0, 0, 0] 点积：2 × 4 = 8，除以 √4 = 2，得 <strong>4</strong>。</li>
+      <li>和自己的 k [0, 4, 0, 0] 点积：2 × 0 + 0 × 4 = 0，得 0。</li>
+      <li>plays 在后面，挡住，填 −∞。</li>
+    </ul>
+  </li>
+  <li>取指数：[e<sup>4</sup>, e<sup>0</sup>, e<sup>−∞</sup>] = [54.6, 1, 0]，加起来是 55.6。</li>
+  <li>除以总和，得到权重：[54.6 / 55.6, 1 / 55.6, 0] = [<strong>0.982</strong>, 0.018, 0]。</li>
+  <li>按权重把 v 加起来：0.982 × [1, 0, 0] + 0.018 × [0, 1, 0] + 0 × [0, 0, 0] = [0.982, 0.018, 0]。</li>
+</ol>
+
+<p><strong>plays 那一行</strong>同样算：q = [2, 2, 0, 0]，和 Michael、Jordan 的 k 点积都是 8，除以 2 得 4；和自己的 k 点积是 0。权重 = [54.6, 54.6, 1] / 110.2 = [0.495, 0.495, 0.009]，输出是 [0.495, 0.495, 0]，意思是"我前面有名，也有姓"。</p>
+
+<p><strong>接到 Day 2 的 MLP</strong>（为了好算，先不管 <code>mlp_norm</code>）：</p>
 <ul>
-  <li><strong>Jordan</strong> 的 q 在找名，Michael 的 k 正好是名，几乎全部注意力（98%）都给了 Michael。Jordan 这一位的残差流原来是 [0, 1, 0]（姓是 Jordan），加上这份输出（o_proj 取单位矩阵），变成约 [0.98, 1.02, 0]：名是 Michael、姓是 Jordan 都满足了。这正是 Day 2 那个 MLP 例子需要的输入，MLP 接着往"篮球"那一维写入约 3.9。</li>
-  <li><strong>plays</strong> 找名和姓，一半给 Michael，一半给 Jordan。</li>
-  <li><strong>Michael</strong> 是第一个词，只能看自己，权重一定是 [1]。</li>
+  <li>Jordan 这一位的残差流原来是 [0, 1, 0]，只知道"姓是 Jordan"。加上注意力的输出（假设 <code>o_proj</code> 是单位矩阵，原样输出）：[0, 1, 0] + [0.982, 0.018, 0] = [0.982, 1.018, 0]。名是 Michael、姓是 Jordan，两条都有了。</li>
+  <li>Day 2 那个 MLP 通道：门看"名是不是 Michael"，SiLU(4 × 0.982) ≈ 3.85；再乘上"姓是 Jordan"的 1.018，往"篮球"那一维写入约 <strong>3.92</strong>。</li>
+  <li>如果没有注意力，Jordan 这一位只有 [0, 1, 0]：门是 SiLU(0) = 0，什么都不写，和 Day 2 里单独一个 Jordan（约旦）一样。注意力负责把信息搬过来，MLP 负责据此得出结论。</li>
 </ul>
 
 <div class="point">
