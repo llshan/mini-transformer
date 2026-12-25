@@ -285,7 +285,18 @@ x = embed(idx) + self.pos[:T]                        # 第 t 个字加上 P 的�
 
 <p><strong>整张点积表。</strong>6 个位置都放 q = k = (1, 0)，位置 n 上转 n × 30°。转完的 q 叠成 6 × 2 的 Q<sub>rot</sub>，k 叠成 K<sub>rot</sub>（这里两个一样）：</p>
 {{MX_QROT}}
-<p>S = Q<sub>rot</sub> K<sub>rot</sub><sup>T</sup> 是 6 × 6，第 m 行第 n 列 = Q<sub>rot</sub> 的第 m 行 · K<sub>rot</sub> 的第 n 行，也就是 q 在位置 m、k 在位置 n 的点积。右上角挡住：</p>
+<p><strong>点积矩阵 Q<sub>rot</sub> K<sub>rot</sub><sup>T</sup>：6 个 q 和 6 个 k 两两做点积，一次算完。</strong></p>
+<ul>
+  <li><strong>K<sub>rot</sub><sup>T</sup> 是什么：</strong>K<sub>rot</sub> 是 6 × 2，每个位置一行。转置（<sup>T</sup>）就是把它竖过来：K<sub>rot</sub> 的第 n 行变成 K<sub>rot</sub><sup>T</sup> 的第 n 列，所以 K<sub>rot</sub><sup>T</sup> 是 2 × 6，每个位置一列。</li>
+  <li><strong>为什么是 6 × 6：</strong>(6 × 2) × (2 × 6)，中间的 2 要对上：q、k 都是 2 个数，才能做点积。结果的行数取左边的 6（6 个 q），列数取右边的 6（6 个 k），所以是 6 × 6，一共 36 个点积。</li>
+  <li><strong>每一格是什么：</strong>第 m 行第 n 列 = Q<sub>rot</sub> 的第 m 行 · K<sub>rot</sub><sup>T</sup> 的第 n 列 = 位置 m 的 q · 位置 n 的 k。</li>
+</ul>
+{{MX_DOT}}
+<ul>
+  <li><strong>手算一格（蓝色）：</strong>第 2 行第 1 列 = Q<sub>rot</sub> 的第 2 行 · K<sub>rot</sub><sup>T</sup> 的第 1 列 = [0.5, 0.866] · [0.866, 0.5] = 0.5 × 0.866 + 0.866 × 0.5 = <strong>0.866</strong>，就是上面手算表的第一行（q 在 2、k 在 1）。</li>
+  <li>这里只看点积，还没除以 √d。真的打分是 S = Q K<sup>T</sup> / √d，和 1.1 节一样。</li>
+  <li>这里 q = k，所以矩阵沿对角线左右对称。右上角是 k 在 q 后面（n &gt; m），注意力不能看，要挡住。挡住以后就是下面这张表：</li>
+</ul>
 <table>
   <tr><th></th><th class="num">k 在 0</th><th class="num">k 在 1</th><th class="num">k 在 2</th><th class="num">k 在 3</th><th class="num">k 在 4</th><th class="num">k 在 5</th></tr>
   <tr><td>q 在 0</td><td class="num dg0"><strong>1</strong></td><td></td><td></td><td></td><td></td><td></td></tr>

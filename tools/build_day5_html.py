@@ -544,6 +544,15 @@ def mx_qrot():
                     ann=[f"转 {30 * n}°" for n in range(6)]))
 
 
+def mx_dot():
+    QR = [turn([1, 0], 30 * n) for n in range(6)]
+    KRT = [list(r) for r in zip(*QR)]
+    return (mxrow(mx(QR, nd=3, lab="Q<sub>rot</sub>：6 × 2", rlab=[f"位置 {n}" for n in range(6)], hl={(2, 0), (2, 1)}), "×",
+                  mx(KRT, nd=3, lab="K<sub>rot</sub><sup>T</sup>：2 × 6，第 n 列是位置 n 的 k", hl={(0, 1), (1, 1)})) +
+            mxrow("=", mx(mm(QR, KRT), nd=3, lab="Q<sub>rot</sub> K<sub>rot</sub><sup>T</sup>：6 × 6，第 m 行第 n 列 = 位置 m 的 q · 位置 n 的 k",
+                          rlab=[f"q 在 {n}" for n in range(6)], hl={(2, 1)})))
+
+
 def mx_toyou_rope():
     Q = [[0, 0, 0, 0]] * 5 + [Q_UP + [0, 0]]
     rot = lambda M: [turn(v[:2], 30 * n) + v[2:] for n, v in enumerate(M)]   # 第二对是 0，转完还是 0
@@ -633,7 +642,7 @@ flow = flow[: flow.index("\n```")]
 body = open(body_path, encoding="utf-8").read()
 rep = {"{{ROT_SVG}}": ROT_SVG, "{{PREV_SVG}}": PREV_SVG, "{{DIALS_SVG}}": DIALS_SVG, "{{HAND_SVG}}": HAND_SVG,
        "{{POSHEAD_SVG}}": POSHEAD_SVG, "{{STRIP_SVG}}": STRIP_SVG, "{{PAIR_SVG}}": PAIR_SVG, "{{CLOCK_SVG}}": CLOCK_SVG, "{{DIST_SVG}}": DIST_SVG, "{{LEN_SVG}}": LEN_SVG,
-       "{{MX_XW}}": mx_xw(), "{{MX_POSQK}}": mx_posqk(), "{{MX_QKT}}": mx_qkt(), "{{MX_S}}": mx_s(), "{{MX_RFORM}}": mx_rform(), "{{MX_REL}}": mx_rel(), "{{MX_QROT}}": mx_qrot(),
+       "{{MX_XW}}": mx_xw(), "{{MX_POSQK}}": mx_posqk(), "{{MX_QKT}}": mx_qkt(), "{{MX_S}}": mx_s(), "{{MX_RFORM}}": mx_rform(), "{{MX_REL}}": mx_rel(), "{{MX_QROT}}": mx_qrot(), "{{MX_DOT}}": mx_dot(),
        "{{MX_TOYOU_ROPE}}": mx_toyou_rope(), "{{MX_POSHEAD}}": mx_poshead(), "{{MX_BLOCK}}": mx_block(),
        "{{TAB_M8}}": tab_m8(), "{{TAB_SEQ}}": tab_seq(),
        "{{FLOW}}": esc(flow),
