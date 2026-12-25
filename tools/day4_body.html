@@ -150,12 +150,14 @@ out [B, H, T, hd]
 <figure class="fig">{{KV_SVG}}</figure>
 <p>Llama 3.1 8B 的权重本身约 15 GiB。上下文拉满时，光一条序列的 KV 缓存就和整个模型差不多大。要是每个 Q 头都配自己的 K、V，就是模型的 4 倍。</p>
 
-<p><strong>GQA（分组查询注意力）：</strong>让几个 Q 头共用一份 K、V。8 个 Q 头、2 个 KV 头时，相邻的 4 个 Q 头一组：</p>
+<p><strong>GQA（分组查询注意力）：</strong>让几个 Q 头共用一份 K、V。还是 Day 3 那张数据流图，换成 D = 64、8 个 Q 头、2 个 KV 头：</p>
 <figure class="fig">{{GQA_SVG}}</figure>
 <ul>
+  <li>和 Day 3 比，打分、挡住右上角、softmax、乘 v 都没变。多出来的是拆头与合头（1.2 节）、QK-Norm 的 <code>q_norm</code>、<code>k_norm</code>（1.4 节），还有 GQA 的 <code>repeat_kv</code>。</li>
+  <li><code>q_proj</code> 输出 64 维，拆成 8 个头 [B,8,T,8]。<code>k_proj</code>、<code>v_proj</code> 只输出 2 × 8 = 16 维，拆成 2 个头 [B,2,T,8]，这两个矩阵也从 D × D 变成 D × 16，参数少了一点。</li>
+  <li><code>repeat_kv</code> 把每个 KV 头复制 4 份，排成 0 0 0 0 1 1 1 1：相邻的 4 个 Q 头一组，Q 头 0–3 用 KV 头 0，Q 头 4–7 用 KV 头 1。凑够 8 个头，再交给 Day 3 的 <code>attention</code>。</li>
   <li>同一组的 Q 头还是各问各的问题，只是看的是同一套名牌（k）、取的是同一套内容（v）。</li>
-  <li>KV 缓存从 8 份降到 2 份，省了 3/4。<code>k_proj</code>、<code>v_proj</code> 也从 D × D 变成 D × 16，参数少了一点。</li>
-  <li>计算时用 <code>repeat_kv</code> 把每个 KV 头复制 4 份，排成 0 0 0 0 1 1 1 1，凑够 8 个头，再交给 Day 3 的 <code>attention</code>。</li>
+  <li>生成时缓存的是复制之前的 k、v，只有 2 个头，所以 KV 缓存从 8 份降到 2 份，省了 3/4。</li>
   <li>极端情况：所有 Q 头共用 1 份 K、V，叫 MQA（Shazeer, 2019）。省得最多，但大模型上质量会下降。GQA（Ainslie 等, 2023）是折中：质量接近普通多头，速度接近 MQA。</li>
 </ul>
 <table>

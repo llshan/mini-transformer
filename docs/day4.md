@@ -139,17 +139,27 @@ $$\text{KV 缓存} = 2 \times \text{层数} \times \text{KV 头数} \times \text
 
 Llama 3.1 8B 的权重本身约 15 GiB。上下文拉满时，光一条序列的 KV 缓存就和整个模型差不多大。要是每个 Q 头都配自己的 K、V，就是模型的 4 倍。
 
-**GQA（分组查询注意力）：** 让几个 Q 头共用一份 K、V。8 个 Q 头、2 个 KV 头时，相邻的 4 个 Q 头一组：
+**GQA（分组查询注意力）：** 让几个 Q 头共用一份 K、V。还是 Day 3 那张数据流图，换成 D = 64、8 个 Q 头、2 个 KV 头：
 
 ```
-Q 头    0  1  2  3     4  5  6  7
-         └────┬────┘     └────┬────┘
-KV 头         0               1
+x ─┬─ q_proj ─► q_norm ─► split_heads ──────────────► q ─┐
+   ├─ k_proj ─► k_norm ─► split_heads ─► repeat_kv ─► k ─┴─► scores = q @ kᵀ / √8      [B,8,T,T]
+   │                                                             │  挡住右上角（填 −∞）
+   │                                                             │  softmax
+   │                                                             ▼
+   │                                                         weights                   [B,8,T,T]
+   └─ v_proj ───────────► split_heads ─► repeat_kv ─► v ───────► weights @ v           [B,8,T,8]
+                                                                 │  merge_heads
+                                                                 │  o_proj
+                                                                 ▼
+                                                                输出                   [B,T,64]
 ```
 
+- 和 Day 3 比，打分、挡住右上角、softmax、乘 v 都没变。多出来的是拆头与合头（1.2 节）、QK-Norm 的 `q_norm`、`k_norm`（1.4 节），还有 GQA 的 `repeat_kv`。
+- `q_proj` 输出 64 维，拆成 8 个头 [B,8,T,8]。`k_proj`、`v_proj` 只输出 2 × 8 = 16 维，拆成 2 个头 [B,2,T,8]，这两个矩阵也从 D × D 变成 D × 16，参数少了一点。
+- `repeat_kv` 把每个 KV 头复制 4 份，排成 0 0 0 0 1 1 1 1：相邻的 4 个 Q 头一组，Q 头 0–3 用 KV 头 0，Q 头 4–7 用 KV 头 1。凑够 8 个头，再交给 Day 3 的 `attention`。
 - 同一组的 Q 头还是各问各的问题，只是看的是同一套名牌（k）、取的是同一套内容（v）。
-- KV 缓存从 8 份降到 2 份，省了 3/4。`k_proj`、`v_proj` 也从 D × D 变成 D × 16，参数少了一点。
-- 计算时用 `repeat_kv` 把每个 KV 头复制 4 份，排成 0 0 0 0 1 1 1 1，凑够 8 个头，再交给 Day 3 的 `attention`。
+- 生成时缓存的是复制之前的 k、v，只有 2 个头，所以 KV 缓存从 8 份降到 2 份，省了 3/4。
 - 极端情况：所有 Q 头共用 1 份 K、V，叫 MQA（Shazeer, 2019）。省得最多，但大模型上质量会下降。GQA（Ainslie 等, 2023）是折中：质量接近普通多头，速度接近 MQA。
 
 | 模型 | Q 头 | KV 头 |
