@@ -111,21 +111,66 @@ class WithPosition(nn.Module):
 t_start = time.time()
 
 # ---------- 0. 手算的例子 ----------
-print("0. 手算的例子")
+print("0. 手算的例子（白板上为了好算，每个位置转 30°）")
+deg = math.radians
+f3 = lambda t: f"{float(t):.3f}".replace("-0.000", "0.000")
+vec = lambda v: "(" + ", ".join(f3(t) for t in v) + ")"
 e1 = torch.tensor([1.0, 0.0])
-r90, r1 = m.rotate_2d(e1, math.pi / 2), m.rotate_2d(e1, 1.0)
-f3 = lambda t: f"{t:.3f}".replace("-0.000", "0.000")
-print(f"   rotate_2d：(1, 0) 转 90° -> ({f3(r90[0])}, {f3(r90[1])})；转 1 弧度 -> ({f3(r1[0])}, {f3(r1[1])})")
-print("   q = k = (1, 0)，每个位置转 1 弧度。打分 = q 转完 · k 转完：")
-for mq, nk in [(5, 3), (45, 43), (45, 3)]:
-    s = (m.rotate_2d(e1, float(mq)) * m.rotate_2d(e1, float(nk))).sum().item()
-    print(f"     q 在位置 {mq:>2}，k 在位置 {nk:>2}（差 {mq - nk:>2}）：打分 {s:+.3f}")
-print("   前两行一样：打分只看两个位置差多少，不看各自在哪儿")
+r34 = m.rotate_2d(torch.tensor([3.0, 4.0]), deg(90))
+print(f"   rotate_2d：(1, 0) 转 30° -> {vec(m.rotate_2d(e1, deg(30)))}；(3, 4) 转 90° -> {vec(r34)}，长度还是 {r34.norm():.0f}")
+turn = lambda v, pos, step=30: m.rotate_2d(v, deg(step * pos))  # 放到位置 pos 上：转 step° × pos
+print("   q = k = (1, 0)：")
+for mq, nk in [(2, 1), (4, 3), (4, 0)]:
+    q, k = turn(e1, mq), turn(e1, nk)
+    print(f"     q 在位置 {mq}，k 在位置 {nk}（差 {mq - nk}）：q -> {vec(q)}，k -> {vec(k)}，点积 {f3((q * k).sum())}")
+print("   前两行坐标全变了，点积一样：只看两个位置差多少")
+print("   整张点积表（第 m 行：q 在位置 m；第 n 列：k 在位置 n）：每条斜线上的数一样")
+f2 = lambda t, w=7: f"{float(t):>{w}.2f}".replace("-0.00", " 0.00")
+print("     " + " " * 8 + "".join(pad(f"k 在 {n}", 7, right=True) for n in range(6)))
+for mq in range(6):
+    print("     " + pad(f"q 在 {mq}", 8) + "".join(f2((turn(e1, mq) * turn(e1, n)).sum()) for n in range(mq + 1)))
+
+chars = "to you"
+k_o = torch.tensor([2.0, 0.0])                     # 'o' 的 k；别的字的 k 是 0
+q_day4 = torch.tensor([4.0, 0.0])                  # Day 4：只说"我找 'o'"
+q_rope = m.rotate_2d(q_day4, deg(-30))             # 少转一格：找上一个 'o'
+last = len(chars) - 1
+print(f"\n   \"{chars}\" 里最后的 'u' 找 'o'（'o' 的 k = (2, 0)，别的字的 k = (0, 0)，打分 = q·k / 2）：")
+print("     " + pad("", 30) + "".join(f"{repr(c):>7}" for c in chars))
+for name, q, rope in [(f"没有位置，q = {vec(q_day4)}", q_day4, False), (f"RoPE，q = {vec(q_rope)}", q_rope, True)]:
+    qq = turn(q, last) if rope else q
+    s_ = torch.tensor([(qq * (turn(k_o, n) if rope else k_o)).sum().item() / 2 if c == "o" else 0.0
+                       for n, c in enumerate(chars)])
+    w_ = torch.softmax(s_, dim=0)
+    print("     " + pad(name, 30) + "".join(f2(v) for v in s_.tolist()) + "   打分")
+    print("     " + pad("", 30) + "".join(f"{v:>7.3f}" for v in w_.tolist()) + "   权重")
+
+print("\n   只有一种速度会认错。'o' 隔 d 个字时，每一对的打分（q 比 k 少转一格；q 长 4，k 长 2，除以 2）：")
+ds = [1, 2, 7, 13]
+print("     " + pad("d =", 22) + "".join(f"{d:>7}" for d in ds))
+tot = [0.0] * len(ds)
+for name, step in [("快的一对（每位 30°）", 30), ("慢的一对（每位 3°）", 3)]:
+    q0 = m.rotate_2d(q_day4, deg(-step))
+    row = [(turn(q0, 20, step) * turn(k_o, 20 - d, step)).sum().item() / 2 for d in ds]
+    tot = [a + b for a, b in zip(tot, row)]
+    print("     " + pad(name, 22) + "".join(f2(v) for v in row))
+print("     " + pad("加起来", 22) + "".join(f2(v) for v in tot))
+print("   快的一对分不清隔 1 个和隔 13 个，慢的一对分不清隔 1 个和隔 2 个；加起来，隔 1 个最高")
+
+x8 = torch.arange(1.0, 9.0)
+c8, s8 = m.rope_cos_sin(2, 8)
+print("\n   apply_rope：x = [1, 2, ..., 8] 放在位置 1（真模型的转速）")
+row8 = lambda t: "[" + ", ".join(f3(v) for v in t.tolist()) + "]"
+print(f"     cos 表位置 1 那一行   {row8(c8[1])}")
+print(f"     sin 表位置 1 那一行   {row8(s8[1])}")
+print(f"     rotate_half(x)        {row8(m.rotate_half(x8))}")
+print(f"     apply_rope 的结果     {row8(m.apply_rope(x8, c8[1], s8[1]))}")
+print(f"   第 0 维和第 4 维这一对：rotate_2d((1, 5), 1 弧度) -> {vec(m.rotate_2d(torch.tensor([1.0, 5.0]), 1.0))}，一样")
 
 hd = 8
 cos, sin = m.rope_cos_sin(64, hd)
 theta = torch.atan2(sin[1, : hd // 2], cos[1, : hd // 2])  # 位置 1 上各对转的角度，就是 θ_i
-print(f"\n   频率表（head_dim = {hd}，base = 10000）：cos、sin 表的形状都是 {tuple(cos.shape)}")
+print(f"\n   真模型的频率表（head_dim = {hd}，base = 10000）：cos、sin 表的形状都是 {tuple(cos.shape)}")
 for i, th in enumerate(theta.tolist()):
     print(f"     第 {i} 对（第 {i} 维和第 {i + hd // 2} 维）：每个位置转 {th:g} 弧度，转一圈要 {2 * math.pi / th:,.1f} 个位置")
 dists = [0, 1, 2, 3, 4, 8, 16, 32, 63]

@@ -37,7 +37,7 @@ def rope_cos_sin(seq_len: int, head_dim: int, base: float = 10000.0) -> tuple[to
 
     head_dim = 8 时有 4 对数，第 i 对每个位置转 θ_i = base^(−2i / head_dim) 弧度：1、0.1、0.01、0.001。
     """
-    # TODO 2: 三步（白板 1.3、1.4 节）：
+    # TODO 2: 三步（白板 1.4、1.5 节）：
     # 1) inv_freq = 1.0 / (base ** (torch.arange(0, head_dim, 2).float() / head_dim))     -> [head_dim/2]，就是 θ_i
     # 2) angles = 位置 × θ：torch.arange(seq_len).float()[:, None] * inv_freq[None, :]   -> [seq_len, head_dim/2]
     # 3) 第 i 维和第 i + head_dim/2 维是一对，转同一个角度，所以把 angles 自己接一遍：

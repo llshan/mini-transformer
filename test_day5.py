@@ -38,7 +38,7 @@ def _ref_rope(x, base=10000.0):
 
 
 def test_rotate_2d():
-    """TODO 1：逆时针转；转完长度不变；两个向量各转一个角度，点积只取决于两个角度的差。"""
+    """TODO 1：逆时针转；转完长度不变；两个向量各转一个角度，点积只取决于两个角度的差；白板 1.2 节的手算。"""
     e1, e2 = torch.tensor([1.0, 0.0]), torch.tensor([0.0, 1.0])
     r = rotate_2d(e1, math.pi / 2)
     assert tuple(r.shape) == (2,), f"输出形状应该和输入一样是 (2,)，得到 {tuple(r.shape)}"
@@ -46,6 +46,8 @@ def test_rotate_2d():
         raise AssertionError("转反了：(1, 0) 逆时针转 90° 应该得到 (0, 1)。检查 sin 前面的正负号：x' = x·cos − y·sin，y' = x·sin + y·cos")
     assert torch.allclose(r, e2, atol=1e-6), f"(1, 0) 转 90° 应该得到 (0, 1)，得到 {r.tolist()}"
     assert torch.allclose(rotate_2d(e2, math.pi / 2), -e1, atol=1e-6), "(0, 1) 转 90° 应该得到 (-1, 0)"
+    r34 = rotate_2d(torch.tensor([3.0, 4.0]), math.pi / 2)
+    assert torch.allclose(r34, torch.tensor([-4.0, 3.0]), atol=1e-5), f"白板 1.2 节：(3, 4) 转 90° 应该得到 (-4, 3)，得到 {r34.tolist()}"
     torch.manual_seed(0)
     v, ang = torch.randn(5, 2), torch.randn(5)
     out = rotate_2d(v, ang)  # 每一行转自己的角度
@@ -55,6 +57,10 @@ def test_rotate_2d():
     q, k = torch.randn(2), torch.randn(2)
     dot = lambda m, n: (rotate_2d(q, m * 1.0) * rotate_2d(k, n * 1.0)).sum().item()  # 每个位置转 1 弧度
     assert abs(dot(5, 3) - dot(45, 43)) < 1e-4, "q 在位置 5、k 在位置 3，和 q 在 45、k 在 43，打分应该一样：只看差 2"
+    # 白板 1.2 节的手算表：q = k = (1, 0)，每个位置转 30°
+    d30 = lambda m, n: (rotate_2d(e1, math.radians(30 * m)) * rotate_2d(e1, math.radians(30 * n))).sum().item()
+    got = [round(d30(2, 1), 3), round(d30(4, 3), 3), round(d30(4, 0), 3)]
+    assert got == [0.866, 0.866, -0.5], f"白板 1.2 节的手算表应该是 0.866、0.866、-0.5，得到 {got}"
 
 
 def test_rope_cos_sin():
@@ -90,7 +96,7 @@ def test_rotate_half():
 
 
 def test_apply_rope():
-    """TODO 3：每一对 (x_i, x_{i+hd/2}) 按位置转一个角度；和复数乘法的写法一致；每个向量的长度不变。"""
+    """TODO 3：每一对 (x_i, x_{i+hd/2}) 按位置转一个角度；和复数乘法的写法一致；每个向量的长度不变；白板 1.5 节的手算。"""
     torch.manual_seed(0)
     x = torch.randn(2, 3, 12, 8)
     cos, sin = _ref_cos_sin(12, 8)  # 用参考的 cos、sin，只测 apply_rope 本身
@@ -100,6 +106,12 @@ def test_apply_rope():
         "和复数乘法的写法不一致：应该是 x * cos + rotate_half(x) * sin"
     assert torch.allclose(out.norm(dim=-1), x.norm(dim=-1), atol=1e-4), "RoPE 只是旋转，每个向量的长度应该不变"
     assert torch.allclose(out[..., 0, :], x[..., 0, :]), "位置 0 不转"
+    # 白板 1.5 节的手算表：x = [1, 2, …, 8] 放在位置 1
+    c1, s1 = _ref_cos_sin(2, 8)
+    got = apply_rope(torch.arange(1.0, 9.0), c1[1], s1[1])
+    expect = torch.tensor([-3.667, 1.391, 2.930, 3.992, 3.543, 6.170, 7.030, 8.004])
+    assert torch.allclose(got, expect, atol=1e-3), \
+        f"白板 1.5 节：[1, 2, …, 8] 在位置 1 应该得到 {expect.tolist()}，得到 {[round(v, 3) for v in got.tolist()]}"
 
 
 def test_scores_depend_only_on_distance():

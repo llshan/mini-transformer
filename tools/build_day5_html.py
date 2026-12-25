@@ -47,7 +47,7 @@ svg .hand{stroke:var(--accent);stroke-width:2.2;stroke-linecap:round}
 svg .heat{fill:var(--accent)}
 svg .sbar{fill:var(--accent)} svg .sbarhi{fill:var(--warn-bd)}
 svg .ref{stroke:var(--ok);stroke-width:1.5;stroke-dasharray:5 4}
-.timeline .s1{flex:12} .timeline .s2{flex:23} .timeline .s3{flex:3} .timeline .s4{flex:7}
+.timeline .s1{flex:16} .timeline .s2{flex:19} .timeline .s3{flex:3} .timeline .s4{flex:7}
 details.more>summary{color:var(--accent);font-weight:600}
 """
 
@@ -63,30 +63,76 @@ def pt(cx, cy, r, deg):
 
 
 # ---------- 旋转：两个都往后挪，夹角不变 ----------
-def rot_panel(cx, cy, m, n, title):
-    th = 20  # 为了看得清，这里每个位置转 20°
+TH = 30  # 和白板上的手算一样，每个位置转 30°
+
+
+def anchor(deg):
+    """标签放在箭头外侧：箭头朝左就右对齐，朝右就左对齐。"""
+    c = math.cos(math.radians(deg))
+    return "end" if c < -0.2 else "start" if c > 0.2 else "middle"
+
+
+def frame(cx, cy, title):
     s = f'<text class="tcb" x="{cx}" y="22" text-anchor="middle">{title}</text>'
     s += f'<line class="axis" x1="{cx - 110}" y1="{cy}" x2="{cx + 110}" y2="{cy}"/><line class="axis" x1="{cx}" y1="{cy + 30}" x2="{cx}" y2="{cy - 110}"/>'
-    s += f'<circle cx="{cx}" cy="{cy}" r="95" fill="none" class="grid"/>'
-    for deg, cls, lab in [(m * th, "q", f"q 转了 {m}θ"), (n * th, "k", f"k 转了 {n}θ")]:
-        x, y = pt(cx, cy, 95, deg)
-        s += f'<line class="v{cls}" x1="{cx}" y1="{cy}" x2="{x:.1f}" y2="{y:.1f}" marker-end="url(#a{cls})"/>'
-        lx, ly = pt(cx, cy, 118, deg)
-        s += f'<text class="t{cls}" x="{lx:.1f}" y="{ly + 4:.1f}" text-anchor="middle">{lab}</text>'
-    x1, y1 = pt(cx, cy, 42, n * th)
-    x2, y2 = pt(cx, cy, 42, m * th)
-    s += f'<path class="arc" d="M{x1:.1f},{y1:.1f} A42,42 0 0 0 {x2:.1f},{y2:.1f}"/>'
-    lx, ly = pt(cx, cy, 60, (m + n) * th / 2)
-    s += f'<text class="tarc" x="{lx:.1f}" y="{ly + 4:.1f}" text-anchor="middle">{m - n}θ</text>'
-    return s
+    return s + f'<circle cx="{cx}" cy="{cy}" r="95" fill="none" class="grid"/>'
 
 
-ROT_SVG = (f'<svg viewBox="0 0 720 290" role="img" aria-label="左：q 在位置 3 转了 3θ，k 在位置 1 转了 1θ，夹角 2θ；'
-           f'右：两个都往后挪 3 位，q 转了 6θ，k 转了 4θ，夹角还是 2θ">'
+def arrow(cx, cy, deg, cls, r=95):
+    x, y = pt(cx, cy, r, deg)
+    return f'<line class="v{cls}" x1="{cx}" y1="{cy}" x2="{x:.1f}" y2="{y:.1f}" marker-end="url(#a{cls})"/>'
+
+
+def label(cx, cy, deg, cls, text, r=110):
+    lx, ly = pt(cx, cy, r, deg)
+    return f'<text class="t{cls}" x="{lx:.1f}" y="{ly + 4:.1f}" text-anchor="{anchor(deg)}">{text}</text>'
+
+
+def arc(cx, cy, d1, d2, text, r=42):
+    x1, y1 = pt(cx, cy, r, d1)
+    x2, y2 = pt(cx, cy, r, d2)
+    lx, ly = pt(cx, cy, r + 18, (d1 + d2) / 2)
+    return (f'<path class="arc" d="M{x1:.1f},{y1:.1f} A{r},{r} 0 0 0 {x2:.1f},{y2:.1f}"/>'
+            f'<text class="tarc" x="{lx:.1f}" y="{ly + 4:.1f}" text-anchor="middle">{text}</text>')
+
+
+def rot_panel(cx, cy, m, n, title):
+    s = frame(cx, cy, title)
+    for deg, cls, lab in [(m * TH, "q", f"q 转了 {m * TH}°"), (n * TH, "k", f"k 转了 {n * TH}°")]:
+        s += arrow(cx, cy, deg, cls) + label(cx, cy, deg, cls, lab)
+    return s + arc(cx, cy, n * TH, m * TH, f"{(m - n) * TH}°")
+
+
+ROT_SVG = (f'<svg viewBox="0 0 720 290" role="img" aria-label="每个位置转 30°。左：q 在位置 2 转了 60°，k 在位置 1 转了 30°，夹角 30°；'
+           f'右：两个都往后挪 2 位，q 转了 120°，k 转了 90°，夹角还是 30°">'
            f'<defs>{marker("aq", "aq")}{marker("ak", "ak")}</defs>'
-           f'{rot_panel(180, 175, 3, 1, "q 在位置 3，k 在位置 1")}'
-           f'{rot_panel(540, 175, 6, 4, "都往后挪 3 位：q 在 6，k 在 4")}'
+           f'{rot_panel(180, 175, 2, 1, "q 在位置 2，k 在位置 1")}'
+           f'{rot_panel(540, 175, 4, 3, "都往后挪 2 位：q 在 4，k 在 3")}'
            f'<line class="axis" x1="360" y1="10" x2="360" y2="280"/></svg>')
+
+
+# ---------- "to you"：q 比 k 少转一格，只和紧挨着的 'o' 对齐 ----------
+def prev_svg():
+    cx, cy = 180, 175
+    s = frame(cx, cy, "没有位置：q = (4, 0)")
+    s += arrow(cx, cy, 0, "q") + label(cx, cy, 0, "q", "'u' 的 q", r=100)
+    s += arrow(cx, cy, 0, "k", r=55)
+    s += f'<text class="tk" x="{cx + 28}" y="{cy + 22}" text-anchor="middle">两个 \'o\' 的 k 重合</text>'
+    s += f'<text class="tcm" x="{cx}" y="{cy + 50}" text-anchor="middle">夹角都是 0°，打分都是 4</text>'
+    cx = 540
+    q_deg = -TH + 5 * TH
+    s += frame(cx, cy, "RoPE：q = (3.46, −2)，每个位置转 30°")
+    s += arrow(cx, cy, q_deg, "q") + label(cx, cy, q_deg, "q", "'u' 的 q（位置 5）")
+    s += arrow(cx, cy, 4 * TH, "k", r=58)
+    x, y = pt(cx, cy, 40, 4 * TH)
+    s += f'<text class="tk" x="{x - 14:.1f}" y="{y + 16:.1f}" text-anchor="end">\'o\' 的 k（位置 4）</text>'
+    s += arrow(cx, cy, 1 * TH, "k", r=58) + label(cx, cy, 1 * TH, "k", "\'o\' 的 k（位置 1）", r=66)
+    s += arc(cx, cy, 1 * TH, q_deg, "90°", r=30)
+    return (f'<svg viewBox="0 0 720 290" role="img" aria-label="左：没有位置时，q 和两个 o 的 k 都指向 0°，打分一样。'
+            f'右：加上 RoPE，u 的 q 转到 120°，和位置 4 的 o 的 k 同向，和位置 1 的 o 的 k 差 90°">'
+            f'<defs>{marker("aq2", "aq")}{marker("ak2", "ak")}</defs>'
+            + s.replace("url(#aq)", "url(#aq2)").replace("url(#ak)", "url(#ak2)")
+            + '<line class="axis" x1="360" y1="10" x2="360" y2="280"/></svg>')
 
 
 # ---------- 4 对数，4 种速度：每个格子是一个钟面，指针指向这一对在这个位置上转到的角度 ----------
@@ -198,13 +244,13 @@ def sized(svg):
     return svg.replace("<svg ", f'<svg width="{vbw}" ', 1)
 
 
-ROT_SVG, CLOCK_SVG, DIST_SVG, LEN_SVG = map(sized, [ROT_SVG, clock_svg(), dist_svg(), len_svg()])
+ROT_SVG, PREV_SVG, CLOCK_SVG, DIST_SVG, LEN_SVG = map(sized, [ROT_SVG, prev_svg(), clock_svg(), dist_svg(), len_svg()])
 flow = open(f"{repo}/docs/day5.md", encoding="utf-8").read()
 flow = flow[flow.index("x ─┬─ q_proj ─► q_norm ─► split_heads ─► apply_rope"):]
 flow = flow[: flow.index("\n```")]
 
 body = open(body_path, encoding="utf-8").read()
-rep = {"{{ROT_SVG}}": ROT_SVG, "{{CLOCK_SVG}}": CLOCK_SVG, "{{DIST_SVG}}": DIST_SVG, "{{LEN_SVG}}": LEN_SVG,
+rep = {"{{ROT_SVG}}": ROT_SVG, "{{PREV_SVG}}": PREV_SVG, "{{CLOCK_SVG}}": CLOCK_SVG, "{{DIST_SVG}}": DIST_SVG, "{{LEN_SVG}}": LEN_SVG,
        "{{FLOW}}": esc(flow),
        "{{OUT_HAND}}": esc(hand), "{{OUT_MAIN}}": esc(main), "{{OUT_HEADS}}": esc(heads), "{{OUT_ORDER}}": esc(order),
        "{{W_D4}}": w(V4), "{{W_POS}}": w(VPOS), "{{W_1H}}": w(V1), "{{W_8H}}": w(V8), "{{W_FLOOR}}": w(FLOOR),

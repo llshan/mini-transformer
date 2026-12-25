@@ -309,19 +309,46 @@ print("检查工具已就绪。")
 '''
 
 WARMUP = r'''
-# ① 平面上的旋转：旋转矩阵 [[cos, −sin], [sin, cos]]，把 (1, 0) 逆时针转 90°
-def R(theta):
-    return torch.tensor([[math.cos(theta), -math.sin(theta)], [math.sin(theta), math.cos(theta)]])
+# ① 平面上的旋转：旋转矩阵 [[cos, −sin], [sin, cos]]，逆时针转 deg 度
+def R(deg):
+    a = math.radians(deg)
+    return torch.tensor([[math.cos(a), -math.sin(a)], [math.sin(a), math.cos(a)]])
 
+show = lambda v: "(" + ", ".join(f"{x:.3f}".replace("-0.000", "0.000") for x in v.tolist()) + ")"
+print("(1, 0) 转 30°：", show(R(30) @ torch.tensor([1.0, 0.0])))
+print("(3, 4) 转 90°：", show(R(90) @ torch.tensor([3.0, 4.0])))
+
+# ② 白板 1.2 节：q = k = (1, 0)，每个位置转 30°，点积只看差
 e1 = torch.tensor([1.0, 0.0])
-print("(1, 0) 转 90°：", [round(v, 3) + 0.0 for v in (R(math.pi / 2) @ e1).tolist()])
+for m_, n_ in [(2, 1), (4, 3), (4, 0)]:          # ← 换几组试试
+    q, k = R(30 * m_) @ e1, R(30 * n_) @ e1
+    print(f"q 在位置 {m_}，k 在位置 {n_}（差 {m_ - n_}）：q -> {show(q)}，k -> {show(k)}，点积 {q @ k:+.3f}")
 
-# ② 打分只看差：q = k = (1, 0)，位置 m 上转 m 弧度
-for m_, n_ in [(5, 3), (45, 43), (45, 3)]:          # ← 换几组试试
-    s = ((R(m_) @ e1) @ (R(n_) @ e1)).item()
-    print(f"q 在位置 {m_:>2}，k 在位置 {n_:>2}（差 {m_ - n_:>2}）：打分 {s:+.3f}")
+# ③ 整张点积表：每条斜线上的数一样
+print("整张点积表（第 m 行：q 在位置 m；第 n 列：k 在位置 n）：")
+for m_ in range(6):
+    row = [f"{(R(30 * m_) @ e1) @ (R(30 * n_) @ e1):6.2f}".replace("-0.00", " 0.00") for n_ in range(m_ + 1)]
+    print(f"  q 在 {m_}", "".join(row))
 
-# ③ head_dim = 8 有 4 对数，第 i 对每个位置转 θ_i = 10000^(−2i/8)
+# ④ 白板 1.3 节的 "to you"：最后的 'u' 找 'o'。'o' 的 k = (2, 0)，别的字的 k = (0, 0)，打分 = q·k / 2
+chars, k_o = "to you", torch.tensor([2.0, 0.0])
+for name, q, rope in [("没有位置，q = (4, 0)", torch.tensor([4.0, 0.0]), False),
+                      ("RoPE，q = (3.46, −2)", R(-30) @ torch.tensor([4.0, 0.0]), True)]:   # 少转一格：找上一个字
+    qq = R(30 * 5) @ q if rope else q                                                       # 'u' 在位置 5
+    scores = torch.tensor([(qq @ (R(30 * n) @ k_o if rope else k_o)).item() / 2 if c == "o" else 0.0
+                           for n, c in enumerate(chars)])
+    print(f"{name}  打分 {[round(v, 2) + 0.0 for v in scores.tolist()]}  权重 {[round(v, 3) for v in stable_softmax(scores).tolist()]}")
+
+# ⑤ 白板 1.4 节：只有一种速度会认错。'o' 隔 d 个字时每一对的打分（q 比 k 少转一格）
+def pair_score(step, d, pos=20):                 # 'u' 在位置 pos，'o' 在位置 pos − d，每个位置转 step 度
+    q = R(step * pos - step) @ torch.tensor([4.0, 0.0])
+    k = R(step * (pos - d)) @ k_o
+    return (q @ k).item() / 2
+for d in [1, 2, 7, 13]:
+    f, s = pair_score(30, d), pair_score(3, d)
+    print(f"隔 {d:>2} 个字：快的一对（30°）{f:+.2f}，慢的一对（3°）{s:+.2f}，加起来 {f + s:+.2f}")
+
+# ⑥ 真模型：head_dim = 8 有 4 对数，第 i 对每个位置转 θ_i = 10000^(−2i/8)
 for i in range(4):
     th = 10000 ** (-2 * i / 8)
     print(f"第 {i} 对：每个位置转 {th:g} 弧度，转一圈要 {2 * math.pi / th:,.1f} 个位置")
@@ -535,7 +562,7 @@ def build(filled: bool):
         md('''
 # Codelab · Day 5：位置信息 RoPE
 
-这是 Day 5 教程（`docs/day5.html`）的动手部分。白板讲解（12 分钟）先按教程讲完，再从这里开始。
+这是 Day 5 教程（`docs/day5.html`）的动手部分。白板讲解（16 分钟）先按教程讲完，再从这里开始。
 
 **做法：** 和前几天一样，每一步先读说明，把 TODO 填完，再运行下面的检查单元。全部 ✅ 再进入下一步。
 
@@ -549,9 +576,9 @@ def build(filled: bool):
 | 步 | 内容 | 时间 |
 |---|---|---|
 | 0 | 准备环境 | 1 分钟 |
-| 1 | 热身：转一转、打分只看差、4 种速度 | 2 分钟 |
-| 2 | TODO 1：rotate_2d | 4 分钟 |
-| 3 | TODO 2：rope_cos_sin | 7 分钟 |
+| 1 | 热身：把白板上的手算跑一遍 | 2 分钟 |
+| 2 | TODO 1：rotate_2d | 3 分钟 |
+| 3 | TODO 2：rope_cos_sin | 6 分钟 |
 | 4 | TODO 3：rotate_half、apply_rope | 5 分钟 |
 | 5 | TODO 4：带 RoPE 的 MultiHeadAttention | 5 分钟 |
 | 6 | 训练：位置信息从哪儿来 | 2 分钟 |
@@ -591,14 +618,17 @@ def build(filled: bool):
         md('''
 ## 第 1 步：热身 ⏱ 2 分钟
 
-用旋转矩阵把白板上的三件事过一遍：
-1. (1, 0) 逆时针转 90° 是 (0, 1)。
-2. q 在位置 5、k 在位置 3，和 q 在 45、k 在 43，打分一样：只看差。
-3. 4 对数各转多快。
+用旋转矩阵把白板上的手算跑一遍（白板上为了好算，每个位置转 30°），和你在白板上算的对一下：
+1. (1, 0) 转 30° 是 (0.866, 0.5)；(3, 4) 转 90° 是 (−4, 3)，长度还是 5。
+2. 1.2 节的手算表：q 在 2、k 在 1，和 q 在 4、k 在 3，坐标全变了，点积都是 0.866。
+3. 整张点积表：每条斜线上的数一样，打分只看隔了几个字。
+4. 1.3 节的 "to you"：没有位置时，两个 'o' 各分到 0.482；加上 RoPE、q 少转一格，紧挨着的 'o' 分到 0.916。
+5. 1.4 节的快慢两对：快的一对分不清隔 1 个和隔 13 个，慢的一对分不清隔 1 个和隔 2 个，加起来隔 1 个最高。
+6. 真模型的 4 对数各转多快。
 '''),
         code(WARMUP),
         md('''
-## 第 2 步：rotate_2d ⏱ 4 分钟
+## 第 2 步：rotate_2d ⏱ 3 分钟
 
 **TODO 1：** 白板 1.2 节的公式：x′ = x cos θ − y sin θ，y′ = x sin θ + y cos θ。
 
@@ -614,7 +644,7 @@ return torch.stack([x * c - y * s, x * s + y * c], dim=-1)
         code(t("todo1"), codelab="todo1"),
         code("check_rotate_2d(rotate_2d)"),
         md('''
-## 第 3 步：rope_cos_sin ⏱ 7 分钟
+## 第 3 步：rope_cos_sin ⏱ 6 分钟
 
 **TODO 2：** 三步。
 
@@ -623,6 +653,16 @@ inv_freq = 1.0 / (base ** (torch.arange(0, head_dim, 2).float() / head_dim))   #
 angles = torch.arange(seq_len).float()[:, None] * inv_freq[None, :]           # [T, hd/2]：位置 × θ
 angles = torch.cat([angles, angles], dim=-1)                                  # [T, hd]
 return angles.cos(), angles.sin()
+```
+
+前三行就是白板 1.5 节的角度表：第一行算出 4 对的速度 [1, 0.1, 0.01, 0.001]；第二行用 `[:, None]` 和 `[None, :]` 把位置（竖着排）和速度（横着排）乘成一张 [T, 4] 的表，第 t 行第 i 列是 t × θ_i；第三行左右接一遍，变成 [T, 8]。前 4 个位置：
+
+```
+角度       第 0 维  第 1 维  第 2 维  第 3 维 | 第 4 维  第 5 维  第 6 维  第 7 维
+位置 0       0       0       0       0     |   0       0       0       0
+位置 1       1       0.1     0.01    0.001 |   1       0.1     0.01    0.001
+位置 2       2       0.2     0.02    0.002 |   2       0.2     0.02    0.002
+位置 3       3       0.3     0.03    0.003 |   3       0.3     0.03    0.003
 ```
 
 最后接一遍，是因为第 i 维和第 i + 4 维是一对，要转同一个角度。
@@ -650,9 +690,20 @@ return x * cos + rotate_half(x) * sin      # apply_rope
 **两个坑：** `rotate_half` 写成 `[x2, -x1]`；`apply_rope` 写成 `x * cos - rotate_half(x) * sin`。两种都是转反了。
 
 检查的最后一项就是 RoPE 的核心：同一个 q、k 同时往后挪一位，打分不变。
+
+检查全部 ✅ 以后，运行下面那个单元：把白板 1.5 节的 [1, 2, …, 8] 放在位置 1 算一遍。第 0 维应该是 −3.667，第 4 维应该是 3.543，和用 `rotate_2d` 把 (1, 5) 转 1 弧度一样。
 '''),
         code(t("todo3"), codelab="todo3"),
         code("check_rope(rotate_half, apply_rope, rope_cos_sin)"),
+        code('''# 白板 1.5 节的手算：x = [1, 2, …, 8] 放在位置 1
+cos, sin = rope_cos_sin(2, 8)
+fmt = lambda v: [round(t, 3) + 0.0 for t in v.tolist()]
+x8 = torch.arange(1.0, 9.0)
+print("cos 表位置 1 那一行：", fmt(cos[1]))
+print("sin 表位置 1 那一行：", fmt(sin[1]))
+print("rotate_half(x)：     ", fmt(rotate_half(x8)))
+print("apply_rope 的结果：  ", fmt(apply_rope(x8, cos[1], sin[1])))
+print("rotate_2d((1, 5), 1 弧度)：", fmt(rotate_2d(torch.tensor([1.0, 5.0]), 1.0)))'''),
         md('''
 ## 第 5 步：带 RoPE 的 MultiHeadAttention ⏱ 5 分钟
 
