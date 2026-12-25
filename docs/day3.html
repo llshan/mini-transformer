@@ -386,7 +386,29 @@ source .venv/bin/activate</code></pre>
 
 <p>为了好讲，这里一个位置是一个词（今天的模型一个位置是一个字符）。q、k 取 4 维，只用到前两维：√4 = 2，好算。v 用 Day 2 的三维：[名是 Michael, 姓是 Jordan, 篮球]。</p>
 
-<p>真模型里，这三个向量是用 <code>q_proj</code>、<code>k_proj</code>、<code>v_proj</code> 从每个位置的残差流算出来的。这里跳过这一步，直接写出训练好以后它们大概的样子。</p>
+<p><strong>输入 x 写成矩阵。</strong>每个位置的残差流 x 是一行，三个位置叠起来，就是一个 3 × 4 的矩阵 X（为了好算，先不管 <code>attn_norm</code>）。x 的前三维是 Day 2 的 [名是 Michael, 姓是 Jordan, 篮球]，再加一维"是动词"：</p>
+<table>
+  <tr><th>X</th><th class="num">名是 Michael</th><th class="num">姓是 Jordan</th><th class="num">篮球</th><th class="num">是动词</th></tr>
+  <tr><td>位置 0：Michael</td><td class="num">1</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr>
+  <tr><td>位置 1：Jordan</td><td class="num">0</td><td class="num">1</td><td class="num">0</td><td class="num">0</td></tr>
+  <tr><td>位置 2：plays</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">1</td></tr>
+</table>
+
+<p>q、k、v 都是 X 乘一个矩阵：Q = X W<sub>q</sub>，K = X W<sub>k</sub>，V = X W<sub>v</sub>。W<sub>q</sub>、W<sub>k</sub> 是 4 × 4，W<sub>v</sub> 是 4 × 3。矩阵的第 i 行，意思是"x 的第 i 维是 1 时，往 q（k、v）里加什么"：</p>
+<table>
+  <tr><th>W 的这一行</th><th>W<sub>q</sub>：往 q 里加</th><th>W<sub>k</sub>：往 k 里加</th><th>W<sub>v</sub>：往 v 里加</th></tr>
+  <tr><td>名是 Michael</td><td><code>[0, 0, 0, 0]</code></td><td><code>[4, 0, 0, 0]</code></td><td><code>[1, 0, 0]</code></td></tr>
+  <tr><td>姓是 Jordan</td><td><code>[2, 0, 0, 0]</code></td><td><code>[0, 4, 0, 0]</code></td><td><code>[0, 1, 0]</code></td></tr>
+  <tr><td>篮球</td><td><code>[0, 0, 0, 0]</code></td><td><code>[0, 0, 0, 0]</code></td><td><code>[0, 0, 0]</code></td></tr>
+  <tr><td>是动词</td><td><code>[2, 2, 0, 0]</code></td><td><code>[0, 0, 0, 0]</code></td><td><code>[0, 0, 0]</code></td></tr>
+</table>
+<ul>
+  <li>X 的每一行只有一个 1，所以 X 乘 W，就是从 W 里挑出对应的那一行。Jordan 的 x 是"姓是 Jordan"，挑出 W<sub>q</sub> 的第 2 行 [2, 0, 0, 0]：姓要去找名。plays 是动词，挑出 [2, 2, 0, 0]：动词要去找主语的名和姓。</li>
+  <li>真模型里 x 不会这么干净，一行里很多维都有数。这时 q 就是 W<sub>q</sub> 的各行按 x 里的数加权相加。W<sub>q</sub>、W<sub>k</sub>、W<sub>v</sub> 都是训练学出来的。</li>
+  <li>代码里 <code>q_proj.weight</code> 的形状是 [输出, 输入]，存的是 W<sub>q</sub> 的转置，所以 <code>ManualLinear</code> 写成 <code>x @ W.T</code>。</li>
+</ul>
+
+<p>算出来的 Q、K、V，每一行是一个位置：</p>
 
 <table>
   <tr><th class="num">位置</th><th>词</th><th>q：我在找什么</th><th>k：我是什么</th><th>v：我能提供什么</th></tr>
@@ -399,11 +421,11 @@ source .venv/bin/activate</code></pre>
 <ul>
   <li><strong>q 和 k 说的是同一种"语言"。</strong>第 0 维代表"名"，第 1 维代表"姓"，后两维留给别的东西（比如"地名""动词"），这个例子用不到。q 的第 0 维大，意思是"我在找名"；k 的第 0 维大，意思是"我是名"。点积把对应的维相乘再相加，只有两边在同一维上都大，分数才高。</li>
   <li><strong>k 和 v 分工不同。</strong>k 只说"我是哪一类"，用来配对；v 才是真正交出去的内容。换成 "Stephen Curry"，Stephen 的 k 还是 [4, 0, 0, 0]（我是名），v 却要换成"名是 Stephen"。所以 Jordan 不需要事先知道前面是谁，只管找"名"这一类，找到以后拿走的是具体的那个名字。</li>
-  <li><strong>数字的大小代表挑得多坚决。</strong>这里 q 取 2、k 取 4，打分是 4，Michael 拿到 98%。如果都取 1，打分只有 1 × 1 / 2 = 0.5，权重是 [0.62, 0.38]，Jordan 拿到的是名和姓混在一起的一团。这些数是训练时模型自己调出来的。</li>
+  <li><strong>数字的大小代表挑得多坚决。</strong>这里 q 取 2、k 取 4，打分是 4，Michael 拿到 98%。如果都取 1，打分只有 1 × 1 / 2 = 0.5，权重是 [0.62, 0.38]，Jordan 拿到的是名和姓混在一起的一团。这些数来自 W_q、W_k，是训练时模型自己调出来的。</li>
   <li><strong>几个 0：</strong>
     <ul>
-      <li>Michael 是第一个词，只能看自己，权重一定是 1，q 取什么都一样，所以写成 0。</li>
-      <li>plays 的 k 是 0：这个例子里没有谁要找它。v 是 0：它也没有东西要交出去。</li>
+      <li>Michael 是第一个词，只能看自己，权重一定是 1，q 取什么都一样，所以 W_q 的"名是 Michael"那一行取 0。</li>
+      <li>plays 的 k 是 0：这个例子里没有谁要找它（W_k 的"是动词"那一行是 0）。v 是 0：它也没有东西要交出去。</li>
       <li>每个位置都能看到自己。plays 看自己的打分是 0，e<sup>0</sup> = 1，所以还是分到一点点（0.009）。</li>
     </ul>
   </li>
@@ -443,11 +465,26 @@ source .venv/bin/activate</code></pre>
 
 <p><strong>plays 那一行</strong>同样算：q = [2, 2, 0, 0]，和 Michael、Jordan 的 k 点积都是 8，除以 2 得 4；和自己的 k 点积是 0。权重 = [54.6, 54.6, 1] / 110.2 = [0.495, 0.495, 0.009]，输出是 [0.495, 0.495, 0]，意思是"我前面有名，也有姓"。</p>
 
-<p><strong>接到 Day 2 的 MLP</strong>（为了好算，先不管 <code>mlp_norm</code>）：</p>
+<p><strong>整段写成矩阵。</strong>上面是一行一行算的。代码里所有位置一次算完，正好是 Day 3 <code>attention</code> 里的四步：打分、挡住、softmax、乘 V。</p>
+<pre><code>S = Q K^T / 2      mask: fill -inf        softmax: W             O = W V
+[[0, 0, 0],        [[0, -inf, -inf],      [[1,     0,     0    ],    [[1,     0,     0],
+ [4, 0, 0],    -&gt;   [4,    0, -inf],  -&gt;   [0.982, 0.018, 0    ], -&gt;  [0.982, 0.018, 0],
+ [4, 4, 0]]         [4,    4,    0]]       [0.495, 0.495, 0.009]]     [0.495, 0.495, 0]]</code></pre>
+<p>Q 是 3 × 4，K<sup>T</sup> 是 4 × 3，所以 S 是 3 × 3：第 i 行第 j 列是"第 i 位看第 j 位的打分"。W 也是 3 × 3，V 是 3 × 3，O = W V 还是每个位置一行。</p>
+
+<p><strong>加回残差流，接到 Day 2 的 MLP</strong>（为了好算，先不管 <code>mlp_norm</code>）：</p>
+<p>O 只有三维，<code>o_proj</code> 的矩阵 W<sub>o</sub>（3 × 4）把它原样放回 x 的前三维。新的 X = X + O W<sub>o</sub>：</p>
+<table>
+  <tr><th>X + O W<sub>o</sub></th><th class="num">名是 Michael</th><th class="num">姓是 Jordan</th><th class="num">篮球</th><th class="num">是动词</th></tr>
+  <tr><td>Michael</td><td class="num">2</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr>
+  <tr class="hl"><td>Jordan</td><td class="num"><strong>0.982</strong></td><td class="num"><strong>1.018</strong></td><td class="num">0</td><td class="num">0</td></tr>
+  <tr><td>plays</td><td class="num">0.495</td><td class="num">0.495</td><td class="num">0</td><td class="num">1</td></tr>
+</table>
 <ul>
-  <li>Jordan 这一位的残差流原来是 [0, 1, 0]，只知道"姓是 Jordan"。加上注意力的输出（假设 <code>o_proj</code> 是单位矩阵，原样输出）：[0, 1, 0] + [0.982, 0.018, 0] = [0.982, 1.018, 0]。名是 Michael、姓是 Jordan，两条都有了。</li>
-  <li>Day 2 那个 MLP 通道：门看"名是不是 Michael"，SiLU(4 × 0.982) ≈ 3.85；再乘上"姓是 Jordan"的 1.018，往"篮球"那一维写入约 <strong>3.92</strong>。</li>
-  <li>如果没有注意力，Jordan 这一位只有 [0, 1, 0]：门是 SiLU(0) = 0，什么都不写，和 Day 2 里单独一个 Jordan（约旦）一样。注意力负责把信息搬过来，MLP 负责据此得出结论。</li>
+  <li>Jordan 这一行原来只有"姓是 Jordan"，现在名是 Michael、姓是 Jordan，两条都有了。</li>
+  <li>Day 2 那个 MLP 通道只看前三维：门看"名是不是 Michael"，SiLU(4 × 0.982) ≈ 3.85；再乘上"姓是 Jordan"的 1.018，往"篮球"那一维写入约 <strong>3.92</strong>。</li>
+  <li>如果没有注意力，Jordan 这一行只有 [0, 1, 0, 0]：门是 SiLU(0) = 0，什么都不写，和 Day 2 里单独一个 Jordan（约旦）一样。注意力负责把信息搬过来，MLP 负责据此得出结论。</li>
+  <li>Michael 这一行变成 2：它只能看自己，把自己的内容又加了一遍。plays 这一行知道了"前面有名，也有姓"。</li>
 </ul>
 
 <div class="point">

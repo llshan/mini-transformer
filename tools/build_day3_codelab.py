@@ -339,12 +339,21 @@ for d in [4, 64, 4096]:
 
 MJ_RUN = r'''
 # 用你写的 attention 跑白板上的 Michael Jordan 例子
-q = torch.tensor([[0.0, 0, 0, 0], [2, 0, 0, 0], [2, 2, 0, 0]])   # 我在找什么
-k = torch.tensor([[4.0, 0, 0, 0], [0, 4, 0, 0], [0, 0, 0, 0]])   # 我是什么
-v = torch.tensor([[1.0, 0, 0], [0, 1, 0], [0, 0, 0]])            # 我能提供什么：[名是 Michael, 姓是 Jordan, 篮球]
+# 输入 X：每个位置一行，4 维 = [名是 Michael, 姓是 Jordan, 篮球, 是动词]
+X = torch.tensor([[1.0, 0, 0, 0],    # Michael
+                  [0, 1, 0, 0],      # Jordan
+                  [0, 0, 0, 1]])     # plays
+Wq = torch.tensor([[0.0, 0, 0, 0], [2, 0, 0, 0], [0, 0, 0, 0], [2, 2, 0, 0]])   # 第 i 行：x 的第 i 维是 1 时，往 q 里加什么
+Wk = torch.tensor([[4.0, 0, 0, 0], [0, 4, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]])
+Wv = torch.tensor([[1.0, 0, 0], [0, 1, 0], [0, 0, 0], [0, 0, 0]])
+q, k, v = X @ Wq, X @ Wk, X @ Wv     # 我在找什么、我是什么、我能提供什么
+print("Q = X @ Wq =", q.tolist())
 out, w = attention(q, k, v)
 for name, wr, o in zip(["Michael", "Jordan", "plays"], w.tolist(), out.tolist()):
     print(f"{name:<8} 权重 {[round(x, 3) for x in wr]}   输出 {[round(x, 2) for x in o]}")
+
+Wo = torch.tensor([[1.0, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]])   # o_proj：把三维的输出放回 x 的前三维
+print("\n加回残差流 X + out @ Wo：Jordan 那一行变成", [round(x, 3) for x in (X + out @ Wo)[1].tolist()])
 
 _, w_nomask = attention(q, k, v, causal=False)
 print("\n不加 mask 时 Michael 那一行：", [round(x, 3) for x in w_nomask[0].tolist()], "← 它提前看到了后面的 Jordan 和 plays")
