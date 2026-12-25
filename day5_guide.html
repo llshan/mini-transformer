@@ -1,0 +1,3139 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Mini-Transformer Day 5 逐行代码精讲（带具体举例）</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --surface-2: #f1f5f9;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #475569;
+    --subtle: #64748b;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+    --accent-border: #bfdbfe;
+    --warn-bg: #fffbeb;
+    --warn-border: #fcd34d;
+    --warn-text: #92400e;
+    --good-bg: #ecfdf5;
+    --good-border: #6ee7b7;
+    --good-text: #065f46;
+    --ex-bg: #f0f9ff;
+    --ex-border: #38bdf8;
+    --ex-label: #0369a1;
+    --code-bg: #0f172a;
+    --code-text: #e2e8f0;
+    --code-ln: #64748b;
+    --kw: #c084fc;
+    --fn: #60a5fa;
+    --str: #86efac;
+    --num: #fbbf24;
+    --cmt: #64748b;
+    --cls: #38bdf8;
+    --dec: #f472b6;
+    --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 4px 14px rgba(15, 23, 42, 0.04);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.65;
+  }
+
+  body.hide-ex .ex { display: none; }
+
+  .container {
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 28px 20px 64px;
+  }
+
+  header {
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+    color: #fff;
+    border-radius: 16px;
+    padding: 28px 32px;
+    margin-bottom: 24px;
+    box-shadow: var(--shadow);
+  }
+
+  header h1 {
+    margin: 0 0 8px;
+    font-size: 26px;
+    letter-spacing: -0.01em;
+  }
+
+  header p {
+    margin: 0;
+    color: #cbd5e1;
+    font-size: 15px;
+  }
+
+  .pipeline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+  }
+
+  .pipe-node {
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 10px;
+    padding: 7px 12px;
+    font-size: 13px;
+  }
+
+  .pipe-node strong {
+    display: block;
+    color: #fff;
+    font-size: 13px;
+  }
+
+  .pipe-node span {
+    color: #93c5fd;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+  }
+
+  .pipe-arrow {
+    color: #93c5fd;
+    font-weight: 700;
+    font-size: 16px;
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 18px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 4px 12px;
+  }
+
+  .pill code {
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 20px;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: rgba(248, 250, 252, 0.94);
+    backdrop-filter: blur(8px);
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tab-btn {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    padding: 9px 15px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .tab-btn:hover {
+    border-color: var(--accent-border);
+    color: var(--accent);
+  }
+
+  .tab-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.28);
+  }
+
+  .toggle-ex-btn {
+    margin-left: auto;
+    border: 1px solid var(--ex-border);
+    background: var(--ex-bg);
+    color: var(--ex-label);
+    padding: 8px 13px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .toggle-ex-btn:hover {
+    background: #e0f2fe;
+  }
+
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  .section-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    margin-bottom: 22px;
+    overflow: hidden;
+    box-shadow: var(--shadow);
+  }
+
+  .section-head {
+    padding: 16px 22px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-2);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .section-head h2 {
+    margin: 0;
+    font-size: 17px;
+    color: var(--text);
+  }
+
+  .section-head .range {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    color: var(--accent);
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    padding: 2px 9px;
+    border-radius: 999px;
+  }
+
+  .section-summary {
+    padding: 12px 22px;
+    font-size: 14px;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+    background: #fcfdff;
+  }
+
+  .line-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .line-row {
+    border-bottom: 1px solid var(--border);
+    transition: background 0.12s ease;
+  }
+
+  .line-row:last-child { border-bottom: none; }
+
+  .line-row.blank-row td.code-cell {
+    padding-top: 3px;
+    padding-bottom: 3px;
+  }
+
+  .line-row.blank-row td.note-cell {
+    padding-top: 3px;
+    padding-bottom: 3px;
+    color: #cbd5e1;
+    font-size: 12px;
+  }
+
+  .line-row:not(.blank-row):hover td.note-cell { background: #f8fbff; }
+  .line-row:not(.blank-row):hover td.code-cell { background: #172554; }
+  .line-row.selected td.note-cell { background: #dbeafe; }
+  .line-row.selected td.code-cell { background: #1e3a8a; }
+
+  td.code-cell {
+    width: 47%;
+    background: var(--code-bg);
+    color: var(--code-text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    font-size: 13px;
+    line-height: 1.55;
+    padding: 8px 14px 8px 0;
+    vertical-align: top;
+    white-space: pre;
+    overflow-x: auto;
+    border-right: 1px solid #1e293b;
+  }
+
+  .code-inner {
+    display: flex;
+    align-items: flex-start;
+  }
+
+  .ln {
+    display: inline-block;
+    width: 44px;
+    flex-shrink: 0;
+    text-align: right;
+    padding-right: 12px;
+    color: var(--code-ln);
+    user-select: none;
+  }
+
+  .src {
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  td.note-cell {
+    width: 53%;
+    padding: 9px 18px;
+    vertical-align: top;
+    font-size: 14px;
+    color: var(--text);
+  }
+
+  .note-cell code, .callout code, .lab-card code, .section-summary code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12.5px;
+    background: #eef2ff;
+    color: #1e40af;
+    padding: 1px 5px;
+    border-radius: 5px;
+  }
+
+  .ex {
+    margin-top: 7px;
+    padding: 7px 11px;
+    background: var(--ex-bg);
+    border-left: 3px solid var(--ex-border);
+    border-radius: 0 8px 8px 0;
+    font-size: 13px;
+    color: #1e293b;
+    line-height: 1.55;
+  }
+
+  .ex-tag {
+    display: inline-block;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--ex-label);
+    background: #e0f2fe;
+    padding: 0 6px;
+    border-radius: 4px;
+    margin-right: 6px;
+  }
+
+  .ex pre {
+    margin: 5px 0 0;
+    padding: 6px 9px;
+    background: #ffffff;
+    border: 1px solid #bae6fd;
+    border-radius: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.45;
+    overflow-x: auto;
+    color: #0f172a;
+  }
+
+  .shape-tag {
+    display: inline-block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11.5px;
+    font-weight: 600;
+    background: var(--good-bg);
+    color: var(--good-text);
+    border: 1px solid var(--good-border);
+    padding: 0 6px;
+    border-radius: 6px;
+    margin-left: 4px;
+  }
+
+  .callout {
+    margin: 0;
+    padding: 13px 22px;
+    font-size: 13.5px;
+    border-top: 1px solid var(--border);
+  }
+
+  .callout.warn {
+    background: var(--warn-bg);
+    color: var(--warn-text);
+    border-top-color: var(--warn-border);
+  }
+
+  .callout.info {
+    background: var(--accent-soft);
+    color: #1e3a8a;
+    border-top-color: var(--accent-border);
+  }
+
+  /* Syntax colors */
+  .tok-kw { color: var(--kw); font-weight: 600; }
+  .tok-fn { color: var(--fn); }
+  .tok-cls { color: var(--cls); font-weight: 600; }
+  .tok-str { color: var(--str); }
+  .tok-num { color: var(--num); }
+  .tok-cmt { color: var(--cmt); font-style: italic; }
+  .tok-dec { color: var(--dec); }
+
+  /* Interactive Labs */
+  .lab-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+    gap: 20px;
+  }
+
+  .lab-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px 22px;
+    box-shadow: var(--shadow);
+  }
+
+  .lab-card h3 { margin: 0 0 8px; font-size: 17px; }
+  .lab-card p.desc { margin: 0 0 16px; font-size: 13.5px; color: var(--muted); }
+
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  .slider-row input[type="range"] { flex: 1; accent-color: var(--accent); }
+
+  .temp-badge {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-weight: 700;
+    font-size: 15px;
+    color: var(--accent);
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    padding: 3px 10px;
+    border-radius: 8px;
+    min-width: 78px;
+    text-align: center;
+  }
+
+  .bar-list { display: flex; flex-direction: column; gap: 9px; margin-bottom: 14px; }
+
+  .bar-item {
+    display: grid;
+    grid-template-columns: 44px 1fr 56px;
+    align-items: center;
+    gap: 10px;
+    font-size: 13.5px;
+  }
+
+  .char-box {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-weight: 700;
+    text-align: center;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 3px 0;
+  }
+
+  .bar-track { height: 22px; background: var(--surface-2); border-radius: 6px; overflow: hidden; }
+  .bar-fill { height: 100%; background: linear-gradient(90deg, #3b82f6, #2563eb); border-radius: 6px; transition: width 0.12s ease; }
+  .bar-pct { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; text-align: right; color: var(--muted); font-size: 13px; }
+
+  .stat-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 12px;
+    background: var(--surface-2);
+    border-radius: 10px;
+    font-size: 13.5px;
+  }
+
+  .shift-demo { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow-x: auto; }
+  .char-strip { display: flex; gap: 4px; margin: 8px 0; flex-wrap: wrap; }
+
+  .ch-cell {
+    width: 30px;
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.12s ease;
+  }
+
+  .ch-cell.in-x { background: #dbeafe; border-color: #60a5fa; color: #1e40af; }
+  .ch-cell.in-y { background: #dcfce7; border-color: #4ade80; color: #166534; }
+  .ch-cell.active-pair { transform: translateY(-2px); box-shadow: 0 2px 6px rgba(37, 99, 235, 0.3); border-width: 2px; }
+
+  .btn-group { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+  .mini-btn { border: 1px solid var(--border); background: var(--surface); padding: 4px 10px; border-radius: 7px; font-size: 12.5px; cursor: pointer; }
+  .mini-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  footer { margin-top: 28px; text-align: center; font-size: 13px; color: var(--subtle); }
+
+  @media (max-width: 860px) {
+    .line-table, .line-table tbody, .line-row, td.code-cell, td.note-cell { display: block; width: 100%; }
+    td.code-cell { border-right: none; border-bottom: 1px dashed #334155; }
+    td.note-cell { padding: 8px 14px 12px; }
+    .line-row.blank-row { display: none; }
+    .toggle-ex-btn { margin-left: 0; }
+  }
+
+  /* Day 2 additions */
+  .line-table { table-layout: fixed; }
+  .mini-table { border-collapse: collapse; margin: 8px 0 6px; font-size: 13px; background: #fff; color: var(--text); }
+  .mini-table th, .mini-table td { border: 1px solid var(--border); padding: 4px 10px; text-align: left; vertical-align: top; }
+  .mini-table th { background: var(--surface-2); font-weight: 600; }
+  .mini-table td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; white-space: nowrap; }
+  .mini-table tr.hit td { background: #dbeafe; }
+  .lab-card .mini-table { width: 100%; }
+
+  .calc-grid {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 6px 14px;
+    align-items: baseline;
+    padding: 12px 14px;
+    background: var(--surface-2);
+    border-radius: 10px;
+    font-size: 13.5px;
+    margin-bottom: 12px;
+  }
+  .calc-grid .k { color: var(--muted); }
+  .calc-grid .v { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+
+  .lab-note { padding: 9px 12px; border-radius: 10px; font-size: 13px; border: 1px solid; }
+  .lab-note.warn { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn-text); }
+  .lab-note.good { background: var(--good-bg); border-color: var(--good-border); color: var(--good-text); }
+  .lab-note code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; }
+
+  .mini-btn.on, .mini-btn.on:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  /* Day 3 additions */
+  .lab-card.lab-wide { grid-column: 1 / -1; }
+  .grp-label { font-size: 12.5px; color: var(--muted); font-weight: 600; align-self: center; margin-right: 2px; }
+
+  .mask-wrap { overflow-x: auto; }
+  .mask-table { border-collapse: separate; border-spacing: 3px; margin: 2px 0 12px; font-size: 12.5px; }
+  .mask-table th { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-weight: 600; color: var(--muted); padding: 0 4px; }
+  .mask-table th.row-head { text-align: right; white-space: nowrap; cursor: pointer; }
+  .mask-table th.row-sel, .mask-table th.col-sel { color: var(--accent); }
+  .mcell { width: 30px; height: 28px; text-align: center; border-radius: 6px; border: 1px solid var(--border); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-weight: 700; cursor: pointer; transition: all 0.12s ease; }
+  .mcell.on { background: #dbeafe; border-color: #93c5fd; color: #1e40af; }
+  .mcell.off { background: var(--surface-2); color: #94a3b8; }
+  .mcell.in-row { box-shadow: inset 0 0 0 1px var(--accent); }
+  .mcell.picked { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  .att-io { overflow-x: auto; margin-bottom: 10px; }
+  .att-in td, .att-in th { text-align: center; }
+  .att-in td { padding: 3px 4px; }
+  .num-in { width: 48px; padding: 3px 4px; border: 1px solid var(--border); border-radius: 6px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; text-align: right; }
+  .num-in:focus { outline: 2px solid var(--accent-border); border-color: var(--accent); }
+  .mat-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+  .mat-box { background: var(--surface-2); border-radius: 10px; padding: 8px 10px; }
+  .mat-title { font-size: 12.5px; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+  .mat { border-collapse: collapse; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; }
+  .mat td { padding: 3px 7px; text-align: right; border: 1px solid var(--border); background: #fff; min-width: 48px; }
+  .mat th { padding: 2px 6px; color: var(--muted); font-weight: 600; font-size: 11.5px; text-align: right; }
+  .mat td.ninf { color: #94a3b8; }
+  .mat td.leak { box-shadow: inset 0 0 0 2px #f59e0b; }
+  .mat td.sum { background: transparent; border: none; color: var(--muted); }
+
+  .spark { display: flex; align-items: flex-end; gap: 1px; height: 90px; padding: 4px; background: var(--surface-2); border-radius: 8px; }
+  .spark-bar { flex: 1; min-height: 1px; background: linear-gradient(180deg, #3b82f6, #2563eb); border-radius: 2px 2px 0 0; }
+  .spark-cap { font-size: 12px; color: var(--subtle); margin: 4px 0 12px; }
+
+  .cc-cols { display: flex; gap: 3px; flex-wrap: wrap; margin: 4px 0 12px; }
+  .cc-col { width: 24px; display: flex; flex-direction: column; align-items: center; }
+  .cc-track { width: 100%; height: 60px; background: var(--surface-2); border-radius: 6px; display: flex; align-items: flex-end; overflow: hidden; }
+  .cc-fill { width: 100%; background: linear-gradient(180deg, #f59e0b, #d97706); }
+  .cc-val { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 10px; color: var(--muted); margin-top: 2px; white-space: nowrap; }
+  .ch-cell.changed { background: #fef3c7; border-color: #f59e0b; color: #92400e; }
+  #cc-base, #cc-mod { gap: 3px; }
+  #cc-base .ch-cell, #cc-mod .ch-cell { width: 24px; }
+
+  /* Day 4 additions */
+  .nc { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 26px; padding: 0 3px; border-radius: 5px; border: 1px solid var(--border); background: var(--surface-2); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; font-weight: 600; }
+  .nc.p0 { background: #dbeafe; border-color: #93c5fd; color: #1e40af; }
+  .nc.p1 { background: #dcfce7; border-color: #86efac; color: #166534; }
+  .nc.p2 { background: #fef3c7; border-color: #fcd34d; color: #92400e; }
+  .nc.p3 { background: #ede9fe; border-color: #c4b5fd; color: #5b21b6; }
+  .nc.bad { box-shadow: inset 0 0 0 2px #f97316; }
+  .nc.future { box-shadow: inset 0 0 0 2px #dc2626; }
+  .sm-wrap { overflow-x: auto; margin-bottom: 10px; }
+  .sm-block { background: var(--surface-2); border-radius: 10px; padding: 8px 10px; margin-bottom: 10px; display: inline-block; min-width: 100%; }
+  .sm-title { font-size: 12.5px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+  .sm-row { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
+  .sm-lab { width: 46px; flex: none; font-size: 12px; color: var(--muted); text-align: right; white-space: nowrap; }
+  .sm-grp { display: inline-flex; gap: 2px; padding: 2px; border-radius: 6px; }
+  .sm-grp.g-on { background: #fff; box-shadow: inset 0 0 0 1px var(--border); }
+  .sm-gl { display: inline-flex; justify-content: center; font-size: 11px; color: var(--subtle); }
+  .sm-heads { display: flex; flex-wrap: wrap; gap: 10px; }
+  .sm-head { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; }
+  .sm-legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; color: var(--muted); margin: 2px 0 10px; align-items: center; }
+  .sm-legend .nc { min-width: 22px; height: 20px; }
+
+  .kv-rows { overflow-x: auto; margin-bottom: 10px; }
+  .kv-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+  .kv-lab { width: 150px; flex: none; font-size: 12.5px; color: var(--muted); }
+  .kv-cells { display: flex; flex-wrap: wrap; gap: 3px; }
+  .kvc { width: 30px; height: 34px; border-radius: 6px; border: 1px solid rgba(15, 23, 42, 0.12); display: inline-flex; flex-direction: column; align-items: center; justify-content: center; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; cursor: pointer; line-height: 1.1; }
+  .kvc small { font-size: 9px; opacity: 0.75; }
+  .kvc b { font-size: 12px; }
+  .kvc.sel { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .kvc.dim { opacity: 0.35; }
+
+  .kvcalc-in { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 14px; margin-bottom: 12px; font-size: 13px; }
+  .kvcalc-in label { display: flex; flex-direction: column; gap: 3px; color: var(--muted); }
+  .kvcalc-in .num-in { width: 100%; }
+  .big-num { font-size: 20px; font-weight: 700; color: var(--accent); }
+
+  .qk-table td, .qk-table th { text-align: center; vertical-align: middle; }
+  .qk-table .bar-track { width: 110px; height: 14px; display: inline-block; vertical-align: middle; }
+  .qk-table .bar-fill { display: block; }
+  .qk-table td.lbl { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-weight: 700; }
+
+  /* Day 5 additions */
+  .ra-wrap { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+  .ra-svg { width: 260px; height: 260px; flex: none; background: var(--surface-2); border-radius: 10px; }
+  .ra-side { flex: 1; min-width: 260px; }
+  .svg-lab { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; fill: var(--text); }
+  .svg-lab.muted { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; font-size: 11.5px; font-weight: 600; fill: var(--muted); }
+  .svg-lab.tick { font-size: 11px; font-weight: 400; fill: var(--subtle); }
+  .svg-lab { paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; }
+
+  .clock-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .clock { background: var(--surface-2); border-radius: 10px; padding: 6px 8px; text-align: center; font-size: 11.5px; line-height: 1.45; color: var(--muted); min-width: 104px; }
+  .clock.small { min-width: 0; width: 50px; padding: 3px 2px; font-size: 10px; line-height: 1.3; }
+  .clock b { color: var(--text); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .clock svg { display: block; margin: 0 auto 3px; }
+  .clock.slow { box-shadow: inset 0 0 0 1.5px var(--accent-border); }
+  .num-in.wide { width: 96px; }
+
+  .chart-wrap { width: 100%; overflow-x: auto; margin-bottom: 8px; }
+  .chart-svg { width: 100%; min-width: 560px; height: auto; display: block; background: #fff; border: 1px solid var(--border); border-radius: 10px; }
+
+  .rc-rows { overflow-x: auto; margin-bottom: 10px; }
+  .rc-row { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+  .rc-lab { width: 150px; flex: none; font-size: 12.5px; color: var(--muted); text-align: right; white-space: nowrap; }
+  .rc-cells { display: flex; gap: 3px; }
+  .nc.rc { min-width: 62px; height: 36px; flex-direction: column; line-height: 1.15; font-weight: 400; }
+  .nc.rc b { font-size: 12px; }
+  .nc.rc small { font-size: 9.5px; opacity: 0.8; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Mini-Transformer Day 5 逐行代码精讲（带具体举例）</h1>
+    <p>左代码、右精讲 + 蓝色“举例”块，完整覆盖 <code>solutions/day5_solution.py</code>，并对照 <code>day5_skeleton.py</code> 的 4 个 TODO。页面上的计算结果都是用 PyTorch 实际跑出来的；loss 等训练结果引自 <code>train_day5.py</code> 用参考答案跑出的实际输出（换一台机器，第三位小数可能不一样）。点击任意行可锁定高亮。</p>
+    <div class="pipeline">
+      <div class="pipe-node"><strong>idx</strong><span>[32, 64]</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>embed → attn_norm</strong><span>[32, 64, 64]</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>投影 → q_norm、k_norm → 拆头</strong><span>q [32, 8, 64, 8]，k、v [32, 2, 64, 8]</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>rope_cos_sin(64, 8)</strong><span>cos、sin [64, 8]</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>apply_rope：只转 q、k</strong><span>q [32, 8, 64, 8]，k [32, 2, 64, 8]</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>repeat_kv</strong><span>k、v [32, 8, 64, 8]</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>attention（Day 3）</strong><span>打分 [32, 8, 64, 64]</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>merge_heads → o_proj</strong><span>[32, 64, 64]</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>MLP → norm_f → x @ w.T</strong><span>[32, 64, 65]</span></div>
+    </div>
+  </header>
+
+  <div class="legend">
+    <span class="pill"><code>B</code> batch：一次喂几段文字（32）</span>
+    <span class="pill"><code>T</code> 每段几个字符（64）</span>
+    <span class="pill"><code>D</code> 残差流宽度 <code>d_model</code>（64）</span>
+    <span class="pill"><code>H</code> Q 头数（8），<code>n_kv</code> KV 头数（2）</span>
+    <span class="pill"><code>hd</code> 每个头的维数 <code>head_dim</code>（8，配成 4 对）</span>
+    <span class="pill"><code>m</code>、<code>n</code> q、k 所在的位置</span>
+    <span class="pill"><code>θ<sub>i</sub></code> 第 i 对每个位置转的弧度 = base<sup>−2i/hd</sup></span>
+    <span class="pill"><code>base</code> 默认 10,000（OLMo 2 是 500,000）</span>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab-btn active" data-tab="sol">1. solutions/day5_solution.py（76 行）</button>
+    <button class="tab-btn" data-tab="todo">2. day5_skeleton.py 的 4 个 TODO</button>
+    <button class="tab-btn" data-tab="pit">3. 常见坑（错误写法实测）</button>
+    <button class="tab-btn" data-tab="shape">4. 形状、频率、参数量</button>
+    <button class="tab-btn" data-tab="lab">5. 互动图解（旋转 / 钟表 / 打分曲线 / 逐格）</button>
+    <button class="toggle-ex-btn" id="toggle-ex" type="button">隐藏举例</button>
+  </div>
+
+  <div id="tab-sol" class="tab-panel active"></div>
+  <div id="tab-todo" class="tab-panel"></div>
+  <div id="tab-pit" class="tab-panel"></div>
+  <div id="tab-shape" class="tab-panel"></div>
+
+  <div id="tab-lab" class="tab-panel">
+    <div class="lab-grid">
+      <div class="lab-card lab-wide">
+        <h3>实验 A：平面上转一转，打分只看 m − n</h3>
+        <p class="desc">q、k 都是平面上的向量（一对数）。q 在位置 m，逆时针转 m·θ；k 在位置 n，逆时针转 n·θ。打分是转完以后的点积，和 <code>rotate_2d</code> 的算法一样。浅色的箭头是转之前的 q、k。拖动 m、n、θ，看打分什么时候变、什么时候不变。</p>
+        <div class="btn-group">
+          <span class="grp-label">q、k</span>
+          <button class="mini-btn ra-preset" data-p="0">q = k = (1, 0)（训练脚本第 0 部分）</button>
+          <button class="mini-btn ra-preset" data-p="1">q = (2, 1)，k = (1, 3)</button>
+          <button class="mini-btn ra-preset" data-p="2">q = (1, 1)，k = (−1, 0.5)</button>
+        </div>
+        <div class="slider-row">
+          <label for="ra-m"><strong>m</strong></label>
+          <input id="ra-m" type="range" min="0" max="50" step="1" value="5" />
+          <span class="temp-badge" id="ra-m-val">m = 5</span>
+          <label for="ra-n"><strong>n</strong></label>
+          <input id="ra-n" type="range" min="0" max="50" step="1" value="3" />
+          <span class="temp-badge" id="ra-n-val">n = 3</span>
+        </div>
+        <div class="slider-row">
+          <label for="ra-t"><strong>θ</strong></label>
+          <input id="ra-t" type="range" min="0" max="314" step="1" value="100" />
+          <span class="temp-badge" id="ra-t-val">θ = 1.00</span>
+        </div>
+        <div class="btn-group">
+          <span class="grp-label">一起动</span>
+          <button class="mini-btn" id="ra-plus" type="button">m、n 同时 +5</button>
+          <button class="mini-btn" id="ra-minus" type="button">m、n 同时 −5</button>
+          <button class="mini-btn" id="ra-swap" type="button">交换 m、n</button>
+          <button class="mini-btn" id="ra-one" type="button">θ = 1 弧度</button>
+        </div>
+        <div class="ra-wrap">
+          <svg class="ra-svg" id="ra-svg" viewBox="0 0 260 260" role="img" aria-label="转动前后的 q、k"></svg>
+          <div class="ra-side">
+            <div class="calc-grid" id="ra-calc"></div>
+            <div class="lab-note good" id="ra-note"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="lab-card lab-wide">
+        <h3>实验 B：频率钟表：每一对转多快</h3>
+        <p class="desc">一个头的 hd 个数配成 hd/2 对，每一对是一个钟表。第 i 对每过一个位置，指针逆时针转 θ<sub>i</sub> = base<sup>−2i/hd</sup> 弧度；位置 m 上一共转 m·θ<sub>i</sub>。指针朝右是角度 0。下面的 cos 就是 <code>rope_cos_sin</code> 那张表第 m 行的数。</p>
+        <div class="btn-group" id="fc-hd-btns">
+          <span class="grp-label">head_dim</span>
+          <button class="mini-btn fc-hd" data-hd="8">8（今天的模型）</button>
+          <button class="mini-btn fc-hd" data-hd="16">16</button>
+          <button class="mini-btn fc-hd" data-hd="128">128（OLMo 2）</button>
+        </div>
+        <div class="btn-group">
+          <span class="grp-label">base</span>
+          <button class="mini-btn fc-base" data-b="10000">10,000（今天的模型）</button>
+          <button class="mini-btn fc-base" data-b="500000">500,000（OLMo 2、Llama 3.1）</button>
+        </div>
+        <div class="slider-row">
+          <label for="fc-m"><strong>位置 m</strong></label>
+          <input id="fc-m" type="range" min="0" max="256" step="1" value="1" />
+          <input class="num-in wide" id="fc-m-num" type="number" min="0" max="1000000" step="1" value="1" aria-label="位置 m" />
+        </div>
+        <div class="btn-group">
+          <span class="grp-label">跳到</span>
+          <button class="mini-btn fc-jump" data-m="0">0</button>
+          <button class="mini-btn fc-jump" data-m="1">1</button>
+          <button class="mini-btn fc-jump" data-m="2">2</button>
+          <button class="mini-btn fc-jump" data-m="63">63（训练时最后一位）</button>
+          <button class="mini-btn fc-jump" data-m="4095">4,095（OLMo 2 最后一位）</button>
+          <button class="mini-btn fc-jump" data-m="100000">100,000</button>
+        </div>
+        <div class="clock-grid" id="fc-view"></div>
+        <div class="calc-grid" id="fc-calc"></div>
+        <div class="lab-note good" id="fc-note"></div>
+      </div>
+
+      <div class="lab-card lab-wide">
+        <h3>实验 C：打分随距离怎么变</h3>
+        <p class="desc">同一个 q、同一个 k，k 在 q 前面 d 个字（q 在位置 m，k 在位置 m − d）。曲线是打分 q'·k'（没除以 √hd）随 d 的变化；有了 RoPE，它只和 d 有关，和 m 无关。浅蓝色是训练时见过的距离：每段 64 个字，两个字最远隔 63 个。在图上移动鼠标，或者拖下面的滑块读数。</p>
+        <div class="btn-group">
+          <span class="grp-label">q、k</span>
+          <button class="mini-btn sc-preset" data-p="test">seed 0（hd = 8 时就是打分测试里那组）</button>
+          <button class="mini-btn sc-preset" data-p="rand">换一组随机的</button>
+          <button class="mini-btn sc-preset" data-p="ones">q = k = 全 1</button>
+          <button class="mini-btn sc-preset" data-p="p0">只有第 0 对（最快的）</button>
+          <button class="mini-btn sc-preset" data-p="plast">只有最后一对（最慢的）</button>
+        </div>
+        <div class="btn-group">
+          <span class="grp-label">head_dim</span>
+          <button class="mini-btn sc-hd" data-hd="8">8</button>
+          <button class="mini-btn sc-hd" data-hd="16">16</button>
+          <span class="grp-label">base</span>
+          <button class="mini-btn sc-base" data-b="10000">10,000</button>
+          <button class="mini-btn sc-base" data-b="500000">500,000</button>
+          <span class="grp-label">d 画到</span>
+          <button class="mini-btn sc-max" data-d="63">63</button>
+          <button class="mini-btn sc-max" data-d="256">256</button>
+          <button class="mini-btn sc-max" data-d="1024">1,024</button>
+          <button class="mini-btn sc-max" data-d="4096">4,096</button>
+        </div>
+        <div class="chart-wrap"><svg class="chart-svg" id="sc-svg" viewBox="0 0 760 250" role="img" aria-label="打分随距离 d 变化的曲线"></svg></div>
+        <div class="slider-row">
+          <label for="sc-d"><strong>d</strong></label>
+          <input id="sc-d" type="range" min="0" max="256" step="1" value="2" />
+          <span class="temp-badge" id="sc-d-val">d = 2</span>
+        </div>
+        <div class="calc-grid" id="sc-calc"></div>
+        <div class="att-io"><table class="mini-table" id="sc-table"></table></div>
+        <div class="lab-note good" id="sc-note"></div>
+      </div>
+
+      <div class="lab-card lab-wide">
+        <h3>实验 D：apply_rope 一格一格算</h3>
+        <p class="desc">按答案 L33 的三步算：<code>x * cos</code>，<code>rotate_half(x) * sin</code>，再相加。颜色表示 <code>rotate_half</code> 把哪两维当成一对。cos、sin 格子下面的小字是这一格用的角度。切换到坑里的写法，看哪一步出了问题：转完以后每一对的长度还对不对。</p>
+        <div class="btn-group">
+          <span class="grp-label">x</span>
+          <button class="mini-btn rd-x" data-x="seq">[1, 2, …, hd]</button>
+          <button class="mini-btn rd-x" data-x="e0">只有第 0 维是 1</button>
+          <button class="mini-btn rd-x" data-x="rand">seed 0 的 q（hd = 8 时就是打分测试里的 q）</button>
+          <span class="grp-label">head_dim</span>
+          <button class="mini-btn rd-hd" data-hd="4">4</button>
+          <button class="mini-btn rd-hd" data-hd="8">8</button>
+        </div>
+        <div class="slider-row">
+          <label for="rd-m"><strong>位置 m</strong></label>
+          <input id="rd-m" type="range" min="0" max="63" step="1" value="1" />
+          <span class="temp-badge" id="rd-m-val">m = 1</span>
+        </div>
+        <div class="btn-group">
+          <span class="grp-label">写法</span>
+          <button class="mini-btn rd-mode" data-mode="ref">参考答案</button>
+          <button class="mini-btn rd-mode" data-mode="interleave">坑 2：cos、sin 用 repeat_interleave</button>
+          <button class="mini-btn rd-mode" data-mode="sign">坑 4：rotate_half 写成 [x2, −x1]</button>
+          <button class="mini-btn rd-mode" data-mode="adjacent">坑 5：rotate_half 相邻配对</button>
+          <button class="mini-btn rd-mode" data-mode="both">两处都按相邻配对</button>
+        </div>
+        <div class="rc-rows" id="rd-view"></div>
+        <div class="calc-grid" id="rd-calc"></div>
+        <div class="lab-note good" id="rd-note"></div>
+      </div>
+    </div>
+
+    <div class="section-card" style="margin-top:20px;">
+      <div class="section-head">
+        <h2>RoPE：一页纸</h2>
+        <span class="range">核心直觉</span>
+      </div>
+      <div style="padding:16px 22px;font-size:14px;color:var(--text);">
+        <p style="margin-top:0;"><strong>做法：</strong>每个头的 hd 个数配成 hd/2 对（第 i 维和第 i + hd/2 维）。位置 m 上，第 i 对逆时针转 m·θ<sub>i</sub>，θ<sub>i</sub> = base<sup>−2i/hd</sup>。只转 q 和 k，不转 v：</p>
+        <p style="font-family:ui-monospace,Menlo,monospace;background:var(--surface-2);padding:10px 14px;border-radius:8px;margin:10px 0;">
+          q'<sub>m</sub> = q<sub>m</sub> · cos(m·θ) + rotate_half(q<sub>m</sub>) · sin(m·θ)，k' 同样，　打分 = q'<sub>m</sub> · k'<sub>n</sub> / √hd
+        </p>
+        <p><strong>为什么有用：</strong>转完的长度不变，两个向量的夹角多了 (m − n)·θ<sub>i</sub>，所以打分只取决于两个字隔多远，不看各自在哪儿。快的对（θ<sub>0</sub> = 1）分辨近处；慢的对在远处也不会转回来。RoPE 没有参数，也不存表。</p>
+        <p><strong>放在哪儿：</strong>投影 → q_norm、k_norm → 拆头 → q、k 各自转 → repeat_kv → Day 3 的 attention。和 Hugging Face 的 OLMo 2 顺序一样；KV 缓存存的是转好、还没复制的 k。</p>
+        <p><strong>训练结果（训练脚本第 1 部分）：</strong>1 层、2000 步，Day4 无位置 2.345，位置向量 1.853，1 头 RoPE 1.908，8 头 RoPE 1.824。8 头 RoPE 和 Day4 无位置的参数一模一样。头 6 专看前一个字（0.58），头 4 专看前 2 个字（0.39）。换 seed 1、2 结论一样；base 改成 500,000，在 64 个字的规模上没有区别。</p>
+        <p style="margin-bottom:0;"><strong>更长的文本：</strong>训练时每段 64 个字。8 头 RoPE 在 T = 128、256 上 loss 涨到 2.087、2.708；只让每个位置看最近 64 个字，回到 1.837、1.823。RoPE 不怕位置编号大，怕的是没见过的距离。真实模型的 base 大得多：OLMo 2 和 Llama 3.1 是 500,000，Qwen3-8B 是 1,000,000；Llama 3.1 还用 rope_scaling 把慢的那些对再调慢。</p>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    Mini-Transformer Day 5 逐行精讲（带具体举例）· 源码路径：<code>solutions/day5_solution.py</code> &amp; <code>day5_skeleton.py</code> · 教程：<code>docs/day5.md</code> · 测试：<code>test_day5.py</code> · 训练：<code>train_day5.py</code>
+  </footer>
+</div>
+
+<script>
+// Tuple format: [lineNumber, sourceCode, explanationHtml, optionalExampleHtml]
+
+const SOL_SECTIONS = [
+ {
+  "title": "1. 模块说明与导入",
+  "range": "L1 – L12",
+  "summary": "Day 1–4 的部件全部从参考答案导入。今天新写的只有 4 个函数（<code>rotate_2d<\/code>、<code>rope_cos_sin<\/code>、<code>rotate_half<\/code>、<code>apply_rope<\/code>）和 <code>forward<\/code> 里的三行；注意力、Block、模型都继承或照抄 Day 4。",
+  "lines": [
+   [
+    1,
+    "\"\"\"Day 5 参考答案。先自己写，写完或卡住再看。\"\"\"",
+    "模块 docstring。和前几天一样：先自己写，写完或卡住再看。"
+   ],
+   [
+    2,
+    "import torch",
+    "导入 PyTorch。这个文件里用到的张量操作有 <code>torch.as_tensor<\/code>、<code>torch.cos<\/code> / <code>torch.sin<\/code>（以及 <code>.cos()<\/code>、<code>.sin()<\/code>）、<code>torch.stack<\/code>、<code>torch.cat<\/code>、<code>chunk<\/code>、<code>torch.arange<\/code>。"
+   ],
+   [
+    3,
+    "import torch.nn as nn",
+    "导入 <code>nn<\/code>。<code>Block<\/code> 继承 <code>nn.Module<\/code>，<code>MinimalLM<\/code> 用 <code>nn.ModuleList<\/code> 装 block。"
+   ],
+   [
+    4,
+    "",
+    ""
+   ],
+   [
+    5,
+    "from solutions.day1_solution import CharTokenizer, ManualEmbedding, stable_softmax  # noqa: F401",
+    "从 Day 1 导入三个部件。这个文件里一个都没直接用，是给训练脚本用的：它写的是 <code>m.CharTokenizer<\/code>，第 3 部分还用 <code>m.stable_softmax<\/code> 算概率。<code># noqa: F401<\/code> 告诉代码检查工具“导入了没用到”是故意的。"
+   ],
+   [
+    6,
+    "from solutions.day2_solution import ManualLinear, RMSNorm, SwiGLU, swiglu_hidden_dim  # noqa: F401",
+    "从 Day 2 导入。<code>RMSNorm<\/code>、<code>SwiGLU<\/code> 在 Block 里用（L58–L61），<code>swiglu_hidden_dim<\/code> 在 L74 用。<code>ManualLinear<\/code> 这里没直接用：4 个投影由 Day 4 的 <code>__init__<\/code> 建。"
+   ],
+   [
+    7,
+    "from solutions.day3_solution import attention, causal_mask  # noqa: F401",
+    "Day 3 的 <code>attention<\/code>，L50 调用，一行都不用改。<code>causal_mask<\/code> 这里没用到。",
+    "训练脚本第 3 部分临时写了一句 <code>m.attention = windowed(64)<\/code>，把它换成“只看最近 64 个字”的版本，模型就跟着变了。能这样换，是因为 L50 每次运行时才去这个模块里找 <code>attention<\/code> 这个名字。换了以后的结果（T = 64、128、256）：1.824、1.837、1.823。"
+   ],
+   [
+    8,
+    "from solutions.day4_solution import split_heads, merge_heads, repeat_kv  # noqa: F401",
+    "Day 4 的拆头、合头、复制 KV 头，<code>forward<\/code> 里都要用（L43–L45、L50–L51）。训练脚本第 2 部分算注意力权重时，也用 <code>m.split_heads<\/code>、<code>m.repeat_kv<\/code>。"
+   ],
+   [
+    9,
+    "from solutions.day4_solution import MultiHeadAttention as Day4MHA",
+    "Day 4 的多头注意力改名成 <code>Day4MHA<\/code> 导入。L36 继承它，<code>__init__<\/code> 就不用重写。"
+   ],
+   [
+    10,
+    "from solutions.day4_solution import MinimalLM as Day4LM",
+    "Day 4 的模型改名成 <code>Day4LM<\/code> 导入。L68 继承它，只换掉 <code>blocks<\/code>。"
+   ],
+   [
+    11,
+    "",
+    ""
+   ],
+   [
+    12,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "2. rotate_2d：平面上转一个角度",
+  "range": "L13 – L19 · TODO 1",
+  "summary": "把平面上的向量 v = (x, y) 逆时针转 angle 弧度。这是 RoPE 的基本动作：q、k 里的每两个数看成平面上的一个点，按位置转一个角度。模型里不直接调用它（L33 用的是同一个公式，一次转完所有的对），<code>test_rotate_2d<\/code> 和训练脚本第 0 部分用它。",
+  "callout": {
+   "type": "info",
+   "html": "<strong>为什么转完以后，打分只看两个位置差多少：<\/strong>两个平面向量的点积 = 长度 × 长度 × cos(夹角)。q 在位置 m，转 m·θ；k 在位置 n，转 n·θ。转完以后两者的长度不变，夹角变成“原来的夹角 + (m − n)·θ”，所以点积只和 m − n 有关，和 m、n 各是多少无关。训练脚本第 0 部分的实际输出（q = k = (1, 0)，θ = 每个位置 1 弧度）：<table class='mini-table'><tr><th>q 的位置 m<\/th><th>k 的位置 n<\/th><th>m − n<\/th><th>打分<\/th><\/tr><tr><td class='mono'>5<\/td><td class='mono'>3<\/td><td class='mono'>2<\/td><td class='mono'>−0.416<\/td><\/tr><tr><td class='mono'>45<\/td><td class='mono'>43<\/td><td class='mono'>2<\/td><td class='mono'>−0.416<\/td><\/tr><tr><td class='mono'>45<\/td><td class='mono'>3<\/td><td class='mono'>42<\/td><td class='mono'>−0.400<\/td><\/tr><\/table>−0.416 就是 cos 2，−0.400 是 cos 42。“互动图解”实验 A 可以拖动 m、n、θ 看。"
+  },
+  "lines": [
+   [
+    13,
+    "def rotate_2d(v: torch.Tensor, angle) -> torch.Tensor:",
+    "输入 <span class='shape-tag'>[..., 2]<\/span>，最后一维是 (x, y)。<code>angle<\/code> 可以是一个数，也可以是张量（每一行转自己的角度）。输出和 v 形状一样。"
+   ],
+   [
+    14,
+    "    angle = torch.as_tensor(angle, dtype=v.dtype)",
+    "把 angle 变成张量：<code>torch.cos<\/code> 只收张量，直接传 Python 的数会报错。<code>dtype=v.dtype<\/code> 让角度和 v 用同一种精度。",
+    "<code>torch.cos(1.0)<\/code> 实测报 <code>TypeError: cos(): argument 'input' (position 1) must be Tensor, not float<\/code>。v 是 float64 时，输出实测也是 float64。angle 本来就是同样 dtype 的张量时，<code>as_tensor<\/code> 不复制，返回的就是原来那个张量。"
+   ],
+   [
+    15,
+    "    c, s = torch.cos(angle), torch.sin(angle)",
+    "算出 cos θ 和 sin θ。angle 是张量时，c、s 也是同样形状的张量。",
+    "angle = π/2（float32）：c 实测是 −4.37e-08，不是正好 0，因为 float32 存不下精确的 π/2；s 是 1.0。所以训练脚本打印时只留 3 位小数，还把“-0.000”换成“0.000”。"
+   ],
+   [
+    16,
+    "    x, y = v[..., 0], v[..., 1]",
+    "取出 x、y。<code>...<\/code> 表示前面有几维都行。",
+    "v 是 <code>[5, 2]<\/code> 时，x、y 都是 <code>[5]<\/code>。"
+   ],
+   [
+    17,
+    "    return torch.stack([x * c - y * s, x * s + y * c], dim=-1)",
+    "旋转公式：x' = x·cos θ − y·sin θ，y' = x·sin θ + y·cos θ。<code>torch.stack(..., dim=-1)<\/code> 把两个结果放回最后一维，形状变回 <span class='shape-tag'>[..., 2]<\/span>。",
+    "(1, 0) 转 1 弧度 → (0.540, 0.841)，训练脚本第 0 部分打印的就是这个。(3, 4) 转 90° → (−4, 3)；转 30° → (0.598, 4.964)，长度还是 5。<br>一次转三个，各转各的：<code>rotate_2d(torch.tensor([[1., 0], [0, 1], [3, 4]]), torch.tensor([π/2, π/2, π]))<\/code> 实测得 (0, 1)、(−1, 0)、(−3, −4)（0 的位置实际是 −4.37e-08 这样的小数）。"
+   ],
+   [
+    18,
+    "",
+    ""
+   ],
+   [
+    19,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "3. rope_cos_sin：每个位置、每一对转多少",
+  "range": "L20 – L26 · TODO 2",
+  "summary": "一个头有 hd 个数，配成 hd/2 对：第 i 维和第 i + hd/2 维是一对（Hugging Face 的 OLMo 2 就是这样配的）。第 i 对每过一个位置转 θ<sub>i<\/sub> = base<sup>−2i/hd<\/sup> 弧度，在位置 m 上一共转 m·θ<sub>i<\/sub>。这个函数一次算出所有位置、所有维的 cos 和 sin，形状都是 <span class='shape-tag'>[T, hd]<\/span>。",
+  "callout": [
+   {
+    "type": "info",
+    "html": "<strong>4 对数转得一个比一个慢（训练脚本第 0 部分的输出，hd = 8，base = 10,000）：<\/strong>右边 7 列是“隔 d 个字时，这一对贡献的打分 cos(d·θ<sub>i<\/sub>)”（这一对的 q、k 都是 (1, 0) 时）。<table class='mini-table'><tr><th>第 i 对<\/th><th>哪两维<\/th><th>每个位置转 θ<sub>i<\/sub><\/th><th>转一圈要几个位置<\/th><th>d = 1<\/th><th>2<\/th><th>4<\/th><th>8<\/th><th>16<\/th><th>32<\/th><th>63<\/th><\/tr><tr><td>0<\/td><td>0 和 4<\/td><td class='mono'>1<\/td><td class='mono'>6.3<\/td><td class='mono'>0.54<\/td><td class='mono'>−0.42<\/td><td class='mono'>−0.65<\/td><td class='mono'>−0.15<\/td><td class='mono'>−0.96<\/td><td class='mono'>0.83<\/td><td class='mono'>0.99<\/td><\/tr><tr><td>1<\/td><td>1 和 5<\/td><td class='mono'>0.1<\/td><td class='mono'>62.8<\/td><td class='mono'>1.00<\/td><td class='mono'>0.98<\/td><td class='mono'>0.92<\/td><td class='mono'>0.70<\/td><td class='mono'>−0.03<\/td><td class='mono'>−1.00<\/td><td class='mono'>1.00<\/td><\/tr><tr><td>2<\/td><td>2 和 6<\/td><td class='mono'>0.01<\/td><td class='mono'>628.3<\/td><td class='mono'>1.00<\/td><td class='mono'>1.00<\/td><td class='mono'>1.00<\/td><td class='mono'>1.00<\/td><td class='mono'>0.99<\/td><td class='mono'>0.95<\/td><td class='mono'>0.81<\/td><\/tr><tr><td>3<\/td><td>3 和 7<\/td><td class='mono'>0.001<\/td><td class='mono'>6,283.2<\/td><td class='mono'>1.00<\/td><td class='mono'>1.00<\/td><td class='mono'>1.00<\/td><td class='mono'>1.00<\/td><td class='mono'>1.00<\/td><td class='mono'>1.00<\/td><td class='mono'>1.00<\/td><\/tr><\/table>第 0 对转得最快，隔 1、2、3 个字的打分差别最大，最能分清相邻的几个字；但隔 63 个字时它又转回到 0.99，和隔 0 个字差不多。第 3 对几乎不动，64 个字以内都接近 1。快的对分辨近处，慢的对在远处也不会转回来，合起来才能分清各种距离。“互动图解”实验 B 把每一对画成一个钟表。"
+   },
+   {
+    "type": "info",
+    "html": "<strong>真实模型的 base：<\/strong><table class='mini-table'><tr><th>模型<\/th><th>head_dim<\/th><th>base（config 里叫 rope_theta）<\/th><th>最快的一对转一圈<\/th><th>最慢的一对转一圈<\/th><th>max_position_embeddings<\/th><\/tr><tr class='hit'><td>今天的模型<\/td><td class='mono'>8<\/td><td class='mono'>10,000<\/td><td class='mono'>6.3 个位置<\/td><td class='mono'>6,283<\/td><td>训练时每段 64 个字<\/td><\/tr><tr><td>OLMo 2（1B、7B、32B）<\/td><td class='mono'>128<\/td><td class='mono'>500,000<\/td><td class='mono'>6.3<\/td><td class='mono'>约 2,559,196<\/td><td class='mono'>4,096<\/td><\/tr><tr><td>Qwen3-8B<\/td><td class='mono'>128<\/td><td class='mono'>1,000,000<\/td><td class='mono'>6.3<\/td><td class='mono'>约 5,063,256<\/td><td class='mono'>40,960<\/td><\/tr><\/table>OLMo 2 的 64 对里，有 32 对在 4,096 个位置以内转不满一圈。Llama 3.1 8B 的 rope_theta 也是 500,000，config 里另外写了 rope_scaling（llama3 类型，factor 8，original_max_position_embeddings 8,192），max_position_embeddings 是 131,072。按 Hugging Face 的实现（<code>_compute_llama3_parameters<\/code>），64 对里转一圈不到 2,048 个位置的 29 对不变，超过 8,192 个位置的 29 对转速除以 8，中间 6 对平滑过渡：只把慢的对调得更慢。"
+   },
+   {
+    "type": "warn",
+    "html": "<strong>三个容易错的地方（实测见“常见坑”第 2、3 条）：<\/strong>① L23 写成 <code>repeat_interleave<\/code>：排成 θ<sub>0<\/sub> θ<sub>0<\/sub> θ<sub>1<\/sub> θ<sub>1<\/sub> …，和 L29 的配对对不上，挂 3 个测试。② 漏了 L23：cos、sin 只有 hd/2 宽，挂 5 个。③ L21 漏了 <code>arange(0, hd, 2)<\/code> 的步长 2，挂 2 个；把 base 写死成 10000，挂 1 个。"
+   }
+  ],
+  "lines": [
+   [
+    20,
+    "def rope_cos_sin(seq_len: int, head_dim: int, base: float = 10000.0) -> tuple[torch.Tensor, torch.Tensor]:",
+    "三个参数：位置个数、每个头的维数、base。返回两个张量：cos 表和 sin 表。base 默认 10,000，今天的模型都用默认值；OLMo 2 用 500,000。"
+   ],
+   [
+    21,
+    "    inv_freq = 1.0 / (base ** (torch.arange(0, head_dim, 2).float() / head_dim))  # [hd/2]",
+    "θ<sub>i<\/sub> = 1 / base<sup>2i/hd<\/sup>，i = 0, 1, …, hd/2 − 1。<code>arange(0, hd, 2)<\/code> 直接给出 0, 2, 4, …，也就是 2i。名字 <code>inv_freq<\/code> 和 Hugging Face 一样，它就是第 i 对每个位置转多少弧度。",
+    "hd = 8：<code>arange(0, 8, 2)<\/code> = [0, 2, 4, 6]；除以 8 得 [0, 0.25, 0.5, 0.75]；<code>10000.0 ** …<\/code> 得 [1, 10, 100, 1000]；取倒数得 <strong>[1, 0.1, 0.01, 0.001]<\/strong>。转一圈（2π 弧度）分别要 6.3、62.8、628.3、6,283.2 个位置。<br>hd = 16 时是 8 对：[1, 0.316, 0.1, 0.0316, 0.01, 0.00316, 0.001, 0.000316]，每隔一对小 10 倍。指数 2i/hd 从 0 走到接近 1，所以最快的一对总是 1，最慢的一对接近 1/base。"
+   ],
+   [
+    22,
+    "    angles = torch.arange(seq_len).float()[:, None] * inv_freq[None, :]          # [T, hd/2]",
+    "位置 × θ。<code>[:, None]<\/code> 把位置变成一列 <span class='shape-tag'>[T, 1]<\/span>，<code>[None, :]<\/code> 把 θ 变成一行 <span class='shape-tag'>[1, hd/2]<\/span>，相乘时广播成 <span class='shape-tag'>[T, hd/2]<\/span>：第 m 行第 i 列就是 m·θ<sub>i<\/sub>。",
+    "T = 64、hd = 8：形状 <code>[64, 4]<\/code>。第 3 行 [3, 0.3, 0.03, 0.003]；第 63 行 [63, 6.3, 0.63, 0.063]。到第 63 位，第 0 对已经转了 63 弧度（约 10.03 圈），第 3 对只转了 0.063 弧度（约 3.6°）。"
+   ],
+   [
+    23,
+    "    angles = torch.cat([angles, angles], dim=-1)                                  # [T, hd]",
+    "每一对的两个数（第 i 维和第 i + hd/2 维）转同一个角度，所以把这 hd/2 列自己接一遍，得 <span class='shape-tag'>[T, hd]<\/span>：前一半和后一半一模一样。",
+    "第 3 行变成 [3, 0.3, 0.03, 0.003, 3, 0.3, 0.03, 0.003]：第 0 维和第 4 维都转 3 弧度。<br>写成 <code>angles.repeat_interleave(2, dim=-1)<\/code> 会得到 [3, 3, 0.3, 0.3, …]：那是“相邻两维配对”的排法，和 L29 的 <code>rotate_half<\/code> 配不上。见“常见坑”第 2 条。"
+   ],
+   [
+    24,
+    "    return angles.cos(), angles.sin()",
+    "返回 cos 表和 sin 表。L33 每个位置、每一维都要用到，这里一次算好。",
+    "<code>rope_cos_sin(64, 8)<\/code>：两个都是 <code>[64, 8]<\/code>、float32。第 0 行 cos 全是 1，sin 全是 0：位置 0 不转。第 1 行 cos = [0.5403, 0.9950, 0.99995, 0.9999995] 接两遍，sin = [0.8415, 0.0998, 0.0100, 0.0010] 接两遍。<br>今天的模型每次 forward、每一层都重算这张表（L47）。Hugging Face 的 OLMo 2 是在整个模型的 forward 里算一次，再传给每一层。"
+   ],
+   [
+    25,
+    "",
+    ""
+   ],
+   [
+    26,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "4. rotate_half：每一对转 90°",
+  "range": "L27 – L31 · TODO 3",
+  "summary": "把最后一维切成前后两半 x1、x2，拼成 [−x2, x1]。对每一对 (a, b) = (第 i 维, 第 i + hd/2 维)，它给出 (−b, a)，正好是 (a, b) 逆时针转 90°。L33 靠它把旋转公式写成整块的乘法和加法。",
+  "lines": [
+   [
+    27,
+    "def rotate_half(x: torch.Tensor) -> torch.Tensor:",
+    "输入任意形状，只动最后一维。最后一维的长度 hd 要是偶数（每两维一对）。"
+   ],
+   [
+    28,
+    "    x1, x2 = x.chunk(2, dim=-1)",
+    "<code>chunk(2, dim=-1)<\/code>：最后一维平均切成两块。",
+    "[1, 2, 3, 4, 5, 6, 7, 8] → x1 = [1, 2, 3, 4]，x2 = [5, 6, 7, 8]。切出来的是原张量的一部分（view），不复制：x1 的 <code>data_ptr()<\/code> 实测和 x 相同。"
+   ],
+   [
+    29,
+    "    return torch.cat([-x2, x1], dim=-1)",
+    "拼成 [−x2, x1]。",
+    "[1..8] → [−5, −6, −7, −8, 1, 2, 3, 4]，<code>test_rotate_half<\/code> 查的就是这个。看第 0 对：(1, 5) 变成 (−5, 1)，就是逆时针转 90°。转两次是 180°：<code>rotate_half(rotate_half(x))<\/code> 实测等于 −x。<br>写成 <code>[x2, −x1]<\/code> 就是顺时针转 90°，见“常见坑”第 4 条。"
+   ],
+   [
+    30,
+    "",
+    ""
+   ],
+   [
+    31,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "5. apply_rope：所有的对一起转",
+  "range": "L32 – L35 · TODO 3",
+  "summary": "一行：<code>x * cos + rotate_half(x) * sin<\/code>。对一对数 (a, b)，角度 φ = m·θ<sub>i<\/sub>：前一半得 a·cos φ − b·sin φ，后一半得 b·cos φ + a·sin φ，正是 L17 的旋转公式。Hugging Face 的 OLMo 2 也是这样写的：<code>q_embed = q * cos + rotate_half(q) * sin<\/code>。",
+  "callout": {
+   "type": "info",
+   "html": "<strong>逐格算一遍（x = [1, 2, …, 8]，位置 1）：<\/strong><table class='mini-table'><tr><th><\/th><th>维 0<\/th><th>1<\/th><th>2<\/th><th>3<\/th><th>4<\/th><th>5<\/th><th>6<\/th><th>7<\/th><\/tr><tr><td>x<\/td><td class='mono'>1<\/td><td class='mono'>2<\/td><td class='mono'>3<\/td><td class='mono'>4<\/td><td class='mono'>5<\/td><td class='mono'>6<\/td><td class='mono'>7<\/td><td class='mono'>8<\/td><\/tr><tr><td>cos（第 1 行）<\/td><td class='mono'>0.5403<\/td><td class='mono'>0.9950<\/td><td class='mono'>1.0000<\/td><td class='mono'>1.0000<\/td><td class='mono'>0.5403<\/td><td class='mono'>0.9950<\/td><td class='mono'>1.0000<\/td><td class='mono'>1.0000<\/td><\/tr><tr><td>x * cos<\/td><td class='mono'>0.540<\/td><td class='mono'>1.990<\/td><td class='mono'>3.000<\/td><td class='mono'>4.000<\/td><td class='mono'>2.702<\/td><td class='mono'>5.970<\/td><td class='mono'>7.000<\/td><td class='mono'>8.000<\/td><\/tr><tr><td>rotate_half(x)<\/td><td class='mono'>−5<\/td><td class='mono'>−6<\/td><td class='mono'>−7<\/td><td class='mono'>−8<\/td><td class='mono'>1<\/td><td class='mono'>2<\/td><td class='mono'>3<\/td><td class='mono'>4<\/td><\/tr><tr><td>sin（第 1 行）<\/td><td class='mono'>0.8415<\/td><td class='mono'>0.0998<\/td><td class='mono'>0.0100<\/td><td class='mono'>0.0010<\/td><td class='mono'>0.8415<\/td><td class='mono'>0.0998<\/td><td class='mono'>0.0100<\/td><td class='mono'>0.0010<\/td><\/tr><tr><td>rotate_half(x) * sin<\/td><td class='mono'>−4.207<\/td><td class='mono'>−0.599<\/td><td class='mono'>−0.070<\/td><td class='mono'>−0.008<\/td><td class='mono'>0.841<\/td><td class='mono'>0.200<\/td><td class='mono'>0.030<\/td><td class='mono'>0.004<\/td><\/tr><tr class='hit'><td>相加<\/td><td class='mono'>−3.667<\/td><td class='mono'>1.391<\/td><td class='mono'>2.930<\/td><td class='mono'>3.992<\/td><td class='mono'>3.543<\/td><td class='mono'>6.170<\/td><td class='mono'>7.030<\/td><td class='mono'>8.004<\/td><\/tr><\/table>第 0 对 (1, 5) 变成 (−3.667, 3.543)，和 <code>rotate_2d(torch.tensor([1., 5.]), 1.0)<\/code> 实测一样。第 3 对 (4, 8) 每个位置只转 0.001 弧度，几乎不动。长度：转之前 √204 ≈ 14.283，在位置 0、1、2、3 转完都还是 14.283。<br>为什么不直接调用 <code>rotate_2d<\/code>：那样要先把每一对的两个数取出来拼成 <code>[..., 2]<\/code>，转完再拆回去。这样写只用整块的乘法和加法，<code>[B, H, T, hd]<\/code> 一次算完。“互动图解”实验 D 可以换位置、换 x，一格一格看。"
+  },
+  "lines": [
+   [
+    32,
+    "def apply_rope(x: torch.Tensor, cos: torch.Tensor, sin: torch.Tensor) -> torch.Tensor:",
+    "x：<span class='shape-tag'>[B, H, T, hd]<\/span>；cos、sin：<span class='shape-tag'>[T, hd]<\/span>。q、k 都用它转。"
+   ],
+   [
+    33,
+    "    return x * cos + rotate_half(x) * sin",
+    "三步都是逐个元素算的。cos、sin 只有后两维，PyTorch 自动广播到前面的 B、H：同一个位置，所有 batch、所有头用同一组角度。",
+    "模型里：<code>[32, 8, 64, 8] * [64, 8]<\/code> 得 <code>[32, 8, 64, 8]<\/code>。<br><code>test_apply_rope<\/code> 拿复数乘法的写法来比（把每对 (a, b) 看成复数 a + b·i，乘上 e<sup>i·mθ<\/sup>），实测最大差 2.4e-07；每个向量的长度最多变 4.8e-07，只是浮点舍入；位置 0 一点不变。"
+   ],
+   [
+    34,
+    "",
+    ""
+   ],
+   [
+    35,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "6. MultiHeadAttention.__init__：只多两个设置（现成的）",
+  "range": "L36 – L41",
+  "summary": "继承 Day 4 的 <code>MultiHeadAttention<\/code>，<code>__init__<\/code> 只多存两个设置。RoPE 没有要学的参数：角度全由位置和 base 算出来。骨架里这一段已经写好。",
+  "lines": [
+   [
+    36,
+    "class MultiHeadAttention(Day4MHA):",
+    "继承 Day 4 的多头注意力：4 个投影、<code>q_norm<\/code>、<code>k_norm<\/code> 都由父类建好，这里只改写 <code>forward<\/code>。"
+   ],
+   [
+    37,
+    "    def __init__(self, d_model: int, n_heads: int, n_kv_heads: int | None = None, qk_norm: bool = True,",
+    "前四个参数和 Day 4 一样。"
+   ],
+   [
+    38,
+    "                 rope: bool = True, rope_base: float = 10000.0):",
+    "新增两个：<code>rope<\/code>（默认 True）和 <code>rope_base<\/code>（默认 10,000）。"
+   ],
+   [
+    39,
+    "        super().__init__(d_model, n_heads, n_kv_heads, qk_norm)",
+    "交给 Day 4 的 <code>__init__<\/code>，建出 6 个部件。",
+    "<code>MultiHeadAttention(64, 8, 2)<\/code> 实测 10,320 个参数，和 Day 4 一样，参数名也一样：<code>q_proj<\/code>、<code>k_proj<\/code>、<code>v_proj<\/code>、<code>o_proj<\/code>、<code>q_norm<\/code>、<code>k_norm<\/code> 的 weight。<code>test_mha_with_rope_matches_reference<\/code> 第一步就查参数量。"
+   ],
+   [
+    40,
+    "        self.rope, self.rope_base = rope, rope_base",
+    "存下两个设置，<code>forward<\/code> 里用。<code>rope=False<\/code> 时 <code>forward<\/code> 和 Day 4 完全一样。",
+    "<code>named_buffers()<\/code> 实测是空的：cos、sin 表也不存，每次 forward 现算。<code>test_model_matches_day4_and_generates<\/code> 里，<code>rope=False<\/code> 的模型装上 Day 4 模型的参数，输出实测最大差 0。"
+   ],
+   [
+    41,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "7. forward：拆完头，q、k 各转一次",
+  "range": "L42 – L53 · TODO 4",
+  "summary": "Day 4 的 forward 加三行（L46–L48）。顺序：投影 → q_norm、k_norm → 拆头 → q、k 转 → repeat_kv → attention → 合头 → o_proj。和 Hugging Face 的 OLMo 2 一样：先对整条向量做 q_norm、k_norm，再拆头，再 <code>apply_rotary_pos_emb<\/code>；<code>repeat_kv<\/code> 到算 attention 时才做。下面的举例都按 B = 32、T = 64、D = 64、8 个 Q 头、2 个 KV 头、hd = 8。",
+  "callout": [
+   {
+    "type": "info",
+    "html": "<strong>有了 RoPE，模型分得清顺序了：<\/strong>每个头的打分 = 转过的 q<sub>m<\/sub> · 转过的 k<sub>n<\/sub> / √hd，每一对的贡献都只和 m − n 有关（再加上 q、k 本身的内容）。<code>test_order_now_matters<\/code> 实测：把前 11 个字打乱、最后一个字不动，最后一位的 logits 最多变了 0.081；<code>rope=False<\/code> 时只变 4.1e-08，等于没变。<br>训练好的模型（训练脚本第 3 部分）：“First Citizen:\\nBefore we proceed”的前面打乱，最后一个字 'd' 不动。Day4 无位置的预测一点没变：原文、打乱都是 ' ' 0.42、'e' 0.16、's' 0.08；8 头 RoPE 从 ' ' 0.33、's' 0.17、',' 0.12 变成 ',' 0.30、' ' 0.29、's' 0.12。"
+   },
+   {
+    "type": "warn",
+    "html": "<strong>常见错误（实测见“常见坑”第 6、7、8 条）：<\/strong>① 忘了加 RoPE，或者只转了 q：<code>test_order_now_matters<\/code> 报“加了 RoPE，打乱前面的字，最后一位的输出应该变：模型现在知道顺序了”。② v 也转了：只挂 1 个。③ L47 用 <code>x.shape[0]<\/code>（那是 B）当 T：B = 1 时不报错，等于没转。④ 先 <code>repeat_kv<\/code> 再转：结果一样，9 个测试全过，只是多转了 6 份复制品。"
+   }
+  ],
+  "lines": [
+   [
+    42,
+    "    def forward(self, x: torch.Tensor) -> torch.Tensor:",
+    "<span class='shape-tag'>[B, T, D]<\/span> → <span class='shape-tag'>[B, T, D]<\/span>。"
+   ],
+   [
+    43,
+    "        q = split_heads(self.q_norm(self.q_proj(x)), self.n_heads)",
+    "= Day 4 L40：投影，对整个 64 维做 RMSNorm，拆成 8 个头。",
+    "<code>[32, 64, 64]<\/code> → <code>[32, 8, 64, 8]<\/code>。"
+   ],
+   [
+    44,
+    "        k = split_heads(self.k_norm(self.k_proj(x)), self.n_kv_heads)",
+    "= Day 4 L41：k 拆成 2 个 KV 头。",
+    "<code>[32, 64, 16]<\/code> → <code>[32, 2, 64, 8]<\/code>。"
+   ],
+   [
+    45,
+    "        v = split_heads(self.v_proj(x), self.n_kv_heads)",
+    "= Day 4 L42：v 只投影、拆头。",
+    "<code>[32, 2, 64, 8]<\/code>。"
+   ],
+   [
+    46,
+    "        if self.rope:",
+    "<code>rope=False<\/code> 时跳过下面两行，就是 Day 4 的模型。<code>test_order_now_matters<\/code> 拿它做对照。"
+   ],
+   [
+    47,
+    "            cos, sin = rope_cos_sin(x.shape[1], self.head_dim, self.rope_base)",
+    "算这段文字的 cos、sin 表。T 从 x 取：x 是 <span class='shape-tag'>[B, T, D]<\/span>，<code>x.shape[1]<\/code> 才是 T。宽度是每个头的维数 <code>self.head_dim<\/code>，不是 D。",
+    "<code>rope_cos_sin(64, 8, 10000.0)<\/code>：cos、sin 都是 <code>[64, 8]<\/code>，一共 1,024 个数。<br>写成 <code>x.shape[0]<\/code> 就成了 B = 32，实测报 <code>The size of tensor a (64) must match the size of tensor b (32) at non-singleton dimension 2<\/code>。B = 1 时更糟：不报错，cos、sin 只有位置 0 那一行，广播到所有位置，等于没转。见“常见坑”第 7 条。"
+   ],
+   [
+    48,
+    "            q, k = apply_rope(q, cos, sin), apply_rope(k, cos, sin)",
+    "q、k 各转一次，v 不转。同一个位置，8 个 Q 头、2 个 KV 头用同一组角度。",
+    "q <code>[32, 8, 64, 8]<\/code>，131,072 个数；k <code>[32, 2, 64, 8]<\/code>，32,768 个数。先转再复制，k 只转 2 个头。转完长度不变：每个头、每个位置的向量长度实测最多变 9.5e-07。<br>v 为什么不转：位置只该影响“看谁”（打分），不该影响“取回什么”。v 也转的话，同一个字在不同的位置取回来的内容就不一样了，见“常见坑”第 6 条。"
+   ],
+   [
+    49,
+    "        n_rep = self.n_heads // self.n_kv_heads",
+    "= Day 4 L43：每个 KV 头复制几份。",
+    "8 // 2 = 4。"
+   ],
+   [
+    50,
+    "        out, _ = attention(q, repeat_kv(k, n_rep), repeat_kv(v, n_rep))",
+    "= Day 4 L44。Day 3 的 <code>attention<\/code> 一行没改：打分 q·k / √hd 用的已经是转过的 q、k，位置信息就这样进了打分。",
+    "打分 <code>[32, 8, 64, 64]<\/code>，输出 <code>[32, 8, 64, 8]<\/code>。<br>位置 0 只能看自己，权重总是 1，所以加不加 RoPE，位置 0 的结果都一样：同一组参数分别装进 Day 4 的模型和今天的模型（<code>[2, 9]<\/code> 的输入），位置 0 的 logits 实测最大差 0，整个输出最多差 0.18。"
+   ],
+   [
+    51,
+    "        return self.o_proj(merge_heads(out))",
+    "= Day 4 L45：合头，再过 <code>o_proj<\/code>。",
+    "<code>[32, 8, 64, 8]<\/code> → <code>[32, 64, 64]<\/code>。"
+   ],
+   [
+    52,
+    "",
+    ""
+   ],
+   [
+    53,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "8. Block：多传两个参数（现成的）",
+  "range": "L54 – L67",
+  "summary": "和 Day 4 的 Block 一样的两次 Pre-Norm 残差，只是多了 <code>rope<\/code>、<code>rope_base<\/code> 两个参数，一路传给注意力。骨架里这一段已经写好。",
+  "lines": [
+   [
+    54,
+    "class Block(nn.Module):",
+    "一个完整的 Transformer block。"
+   ],
+   [
+    55,
+    "    def __init__(self, d_model: int, hidden_dim: int, n_heads: int, n_kv_heads: int | None = None,",
+    "前五个参数和 Day 4 一样。"
+   ],
+   [
+    56,
+    "                 qk_norm: bool = True, rope: bool = True, rope_base: float = 10000.0):",
+    "多了 <code>rope<\/code>、<code>rope_base<\/code>。"
+   ],
+   [
+    57,
+    "        super().__init__()",
+    "初始化父类。"
+   ],
+   [
+    58,
+    "        self.attn_norm = RMSNorm(d_model)",
+    "注意力前面的 RMSNorm。"
+   ],
+   [
+    59,
+    "        self.attn = MultiHeadAttention(d_model, n_heads, n_kv_heads, qk_norm, rope, rope_base)",
+    "唯一的改动：多传两个参数给今天的 <code>MultiHeadAttention<\/code>。",
+    "<code>Block(64, 176, 8, 2)<\/code> 实测 44,240 个参数，和 Day 4 一样。"
+   ],
+   [
+    60,
+    "        self.mlp_norm = RMSNorm(d_model)",
+    "MLP 前面的 RMSNorm。"
+   ],
+   [
+    61,
+    "        self.mlp = SwiGLU(d_model, hidden_dim)",
+    "Day 2 的 SwiGLU。"
+   ],
+   [
+    62,
+    "",
+    ""
+   ],
+   [
+    63,
+    "    def forward(self, x: torch.Tensor) -> torch.Tensor:",
+    "<span class='shape-tag'>[B, T, D]<\/span> → <span class='shape-tag'>[B, T, D]<\/span>。"
+   ],
+   [
+    64,
+    "        x = x + self.attn(self.attn_norm(x))",
+    "第一次残差：注意力的结果加回 x。"
+   ],
+   [
+    65,
+    "        return x + self.mlp(self.mlp_norm(x))",
+    "第二次残差：MLP 的结果加回 x。"
+   ],
+   [
+    66,
+    "",
+    ""
+   ],
+   [
+    67,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "9. MinimalLM：Day 4 的模型换上新 block（现成的）",
+  "range": "L68 – L76",
+  "summary": "继承 Day 4 的 <code>MinimalLM<\/code>，只把 <code>blocks<\/code> 换成今天的 Block。<code>forward<\/code>、<code>generate<\/code> 一行没写。骨架里这一段已经写好。",
+  "callout": [
+   {
+    "type": "info",
+    "html": "<strong>主实验（训练脚本第 1 部分：1 层、学习率 3e-3、2000 步，验证集 loss）：<\/strong>8 头的都是 8 个 Q 头、2 个 KV 头、QK-Norm。<table class='mini-table'><tr><th>模型<\/th><th>位置信息<\/th><th>参数<\/th><th>第 0 步<\/th><th>500<\/th><th>1000<\/th><th>1500<\/th><th>2000<\/th><\/tr><tr><td>Day4 无位置<\/td><td>没有<\/td><td class='mono'>48,464<\/td><td class='mono'>4.182<\/td><td class='mono'>2.412<\/td><td class='mono'>2.389<\/td><td class='mono'>2.372<\/td><td class='mono'>2.345<\/td><\/tr><tr><td>位置向量<\/td><td>每个位置学一个向量，加到输入上<\/td><td class='mono'>52,560<\/td><td class='mono'>4.183<\/td><td class='mono'>2.144<\/td><td class='mono'>1.954<\/td><td class='mono'>1.905<\/td><td class='mono'>1.853<\/td><\/tr><tr><td>1 头 RoPE<\/td><td>RoPE，只有 1 个头<\/td><td class='mono'>54,656<\/td><td class='mono'>4.195<\/td><td class='mono'>2.062<\/td><td class='mono'>1.975<\/td><td class='mono'>1.943<\/td><td class='mono'>1.908<\/td><\/tr><tr class='hit'><td>8 头 RoPE<\/td><td>RoPE<\/td><td class='mono'>48,464<\/td><td class='mono'>4.182<\/td><td class='mono'>2.002<\/td><td class='mono'>1.926<\/td><td class='mono'>1.879<\/td><td class='mono'><strong>1.824<\/strong><\/td><\/tr><\/table>8 头 RoPE 和 Day4 无位置的参数一模一样，loss 从 2.345 降到 1.824。位置向量（GPT-2 的做法）多了 64 × 64 = 4,096 个参数，1.853。1 头 RoPE 是 1.908：有了位置，多头的好处也显出来了（Day 4 没有位置时，1 头和 8 头只差 0.02）。<br>换 seed 1、2 重跑，结论一样：<table class='mini-table'><tr><th>seed<\/th><th>Day4 无位置<\/th><th>位置向量<\/th><th>1 头 RoPE<\/th><th>8 头 RoPE<\/th><\/tr><tr><td class='mono'>0（训练脚本）<\/td><td class='mono'>2.345<\/td><td class='mono'>1.853<\/td><td class='mono'>1.908<\/td><td class='mono'>1.824<\/td><\/tr><tr><td class='mono'>1<\/td><td class='mono'>2.369<\/td><td class='mono'>1.895<\/td><td class='mono'>1.920<\/td><td class='mono'>1.838<\/td><\/tr><tr><td class='mono'>2<\/td><td class='mono'>2.361<\/td><td class='mono'>1.894<\/td><td class='mono'>1.930<\/td><td class='mono'>1.838<\/td><\/tr><\/table>把 base 改成 500,000，8 头 RoPE 是 1.845（seed 1）和 1.821（seed 2）：在只有 64 个字的规模上，和 10,000 没有区别。"
+   },
+   {
+    "type": "info",
+    "html": "<strong>每个头看多远（训练脚本第 2 部分）：<\/strong>每个位置把注意力分给了多远的字，每行加起来是 1。<table class='mini-table'><tr><th>第 16–63 位平均<\/th><th>自己<\/th><th>前 1 个<\/th><th>前 2 个<\/th><th>前 3 个<\/th><th>前 4–7 个<\/th><th>更远<\/th><\/tr><tr><td>8 头 RoPE：头 0<\/td><td class='mono'>0.05<\/td><td class='mono'>0.06<\/td><td class='mono'>0.07<\/td><td class='mono'>0.08<\/td><td class='mono'>0.21<\/td><td class='mono'>0.52<\/td><\/tr><tr><td>8 头 RoPE：头 4<\/td><td class='mono'>0.16<\/td><td class='mono'>0.22<\/td><td class='mono'><strong>0.39<\/strong><\/td><td class='mono'>0.15<\/td><td class='mono'>0.04<\/td><td class='mono'>0.04<\/td><\/tr><tr><td>8 头 RoPE：头 6<\/td><td class='mono'>0.25<\/td><td class='mono'><strong>0.58<\/strong><\/td><td class='mono'>0.11<\/td><td class='mono'>0.01<\/td><td class='mono'>0.02<\/td><td class='mono'>0.03<\/td><\/tr><tr><td>1 头 RoPE<\/td><td class='mono'>0.23<\/td><td class='mono'>0.38<\/td><td class='mono'>0.20<\/td><td class='mono'>0.05<\/td><td class='mono'>0.04<\/td><td class='mono'>0.10<\/td><\/tr><\/table>头 6 有 0.58 给了前一个字，头 4 有 0.39 给了前 2 个字，头 0 有 0.52 给了 8 个字以外。1 层的 Day 4 模型做不到这一点：它的打分只看字是什么，分不出哪个是“前一个字”。"
+   },
+   {
+    "type": "info",
+    "html": "<strong>比训练时更长的文本（训练脚本第 3 部分）：<\/strong>训练时每段 64 个字，拿 128、256 个字的验证集来测：<table class='mini-table'><tr><th>验证集每段几个字<\/th><th>T = 64<\/th><th>T = 128<\/th><th>T = 256<\/th><\/tr><tr><td>8 头 RoPE<\/td><td class='mono'>1.824<\/td><td class='mono'>2.087<\/td><td class='mono'>2.708<\/td><\/tr><tr class='hit'><td>8 头 RoPE，只看最近 64 个字<\/td><td class='mono'>1.824<\/td><td class='mono'>1.837<\/td><td class='mono'>1.823<\/td><\/tr><tr><td>位置向量<\/td><td class='mono'>1.853<\/td><td colspan='2'>跑不了：只学了 64 个位置<\/td><\/tr><\/table>第二行只改了一处：每个位置只看最近 64 个字（滑动窗口），T = 256 时回到 1.823。同一个 T = 256 的 batch 里按位置分段看 loss：第 0–63 位 1.84，64–127 位 2.30，128–191 位 3.20，192–255 位 3.52。所以 RoPE 不怕位置编号大，怕的是训练时没见过的距离：64 个字的段落里，两个字最远隔 63 个字。位置向量连 128 个字都跑不了。“互动图解”实验 C 画出了打分随距离变化的曲线，标出了见过和没见过的距离。"
+   }
+  ],
+  "lines": [
+   [
+    68,
+    "class MinimalLM(Day4LM):",
+    "继承 Day 4 的模型。方法查找顺序实测：Day 5 → Day 4 → Day 3 → Day 2 → Day 1 的 <code>MinimalLM<\/code> → <code>nn.Module<\/code>。",
+    "<code>forward<\/code> 实测来自 Day 2（<code>solutions.day2_solution<\/code>），<code>generate<\/code> 来自 Day 1。"
+   ],
+   [
+    69,
+    "    def __init__(self, vocab_size: int, d_model: int, n_layers: int = 1, n_heads: int = 8,",
+    "默认 1 层、8 个头。"
+   ],
+   [
+    70,
+    "                 n_kv_heads: int | None = None, qk_norm: bool = True, rope: bool = True,",
+    "默认普通多头（<code>n_kv_heads=None<\/code>）、带 QK-Norm、带 RoPE。"
+   ],
+   [
+    71,
+    "                 rope_base: float = 10000.0, hidden_dim: int | None = None, tie_weights: bool = True):",
+    "<code>rope_base<\/code> 默认 10,000；<code>hidden_dim<\/code>、<code>tie_weights<\/code> 和以前一样。"
+   ],
+   [
+    72,
+    "        super().__init__(vocab_size, d_model, n_layers=0, n_heads=n_heads, n_kv_heads=n_kv_heads,",
+    "先跑 Day 4 的构造函数，传 <code>n_layers=0<\/code>：Embedding、<code>norm_f<\/code> 照建，block 一个也不建，下面马上换掉。"
+   ],
+   [
+    73,
+    "                         qk_norm=qk_norm, hidden_dim=hidden_dim, tie_weights=tie_weights)",
+    "其余参数原样传过去。因为 n_layers = 0，Day 4 那边的 <code>n_heads<\/code>、<code>qk_norm<\/code> 其实没用上，L75 建 block 时再传一次。"
+   ],
+   [
+    74,
+    "        hidden_dim = hidden_dim or swiglu_hidden_dim(d_model)",
+    "不传 <code>hidden_dim<\/code> 就用 <code>swiglu_hidden_dim(d_model)<\/code>。",
+    "D = 64 时是 176。"
+   ],
+   [
+    75,
+    "        self.blocks = nn.ModuleList([Block(d_model, hidden_dim, n_heads, n_kv_heads, qk_norm, rope, rope_base)",
+    "建 <code>n_layers<\/code> 个今天的 Block，换掉空列表。",
+    "<code>MinimalLM(65, 64, n_layers=2, n_heads=8, n_kv_heads=2)<\/code> 实测 92,704 个参数，和 Day 4 一样，<code>test_model_matches_day4_and_generates<\/code> 查的就是这个。"
+   ],
+   [
+    76,
+    "                                     for _ in range(n_layers)])",
+    "<code>for _ in range(n_layers)<\/code>：每层各建一个，参数不共享。",
+    "Day 1 的 <code>generate<\/code> 每一步都把整段文字重新喂一遍，不截断。RoPE 的 cos、sin 按实际长度现算，多长都能跑：测试从 3 个字续写 100 个，得 <code>[2, 103]<\/code>，比训练时的 64 个字长。训练脚本里的位置向量只学了 64 行，128 个字实测报 <code>The size of tensor a (128) must match the size of tensor b (64) at non-singleton dimension 1<\/code>，训练脚本打印“位置向量：只学了 64 个位置，128 个字根本跑不了”。"
+   ]
+  ]
+ }
+];
+
+const TODO_SECTIONS = [
+ {
+  "title": "0. 文件头：规则与导入",
+  "range": "骨架 L1 – L20",
+  "summary": "先看规则：哪些现成的东西不能用，写完怎么验收。导入和答案一模一样。",
+  "lines": [
+   [
+    1,
+    "\"\"\"Day 5：位置信息 RoPE。按位置把 q、k 转一个角度，打分就只取决于两个字隔了多远。",
+    "今天的主题，一句话：按位置把 q、k 转一个角度，打分就只取决于两个字隔了多远。"
+   ],
+   [
+    2,
+    "",
+    ""
+   ],
+   [
+    3,
+    "规则：禁用 F.scaled_dot_product_attention / nn.MultiheadAttention、torch.softmax / F.softmax / x.softmax、",
+    "禁用清单和 Day 4 一样：现成的注意力、现成的 softmax、<code>nn.Linear<\/code> / <code>F.linear<\/code>。<code>test_no_forbidden_apis<\/code> 会读源码检查。"
+   ],
+   [
+    4,
+    "nn.Linear / F.linear。cos、sin 用 torch.cos / torch.sin（或 x.cos()、x.sin()）自己算。",
+    "cos、sin 自己用 <code>torch.cos<\/code> / <code>torch.sin<\/code> 算，不用别的库现成的 RoPE。"
+   ],
+   [
+    5,
+    "注意力直接调用 Day 3 的 attention，拆头、合头、复制 KV 头用 Day 4 的函数。",
+    "注意力直接调用 Day 3 的 <code>attention<\/code>；拆头、合头、复制 KV 头直接用 Day 4 的函数。今天只管“转”。"
+   ],
+   [
+    6,
+    "把 4 个 TODO 填完（记得删掉 raise）。",
+    "4 个 TODO，每写完一个，删掉那一行 <code>raise NotImplementedError<\/code>。"
+   ],
+   [
+    7,
+    "验收：pytest -v test_day5.py，然后 python train_day5.py",
+    "验收：先 <code>pytest -v test_day5.py<\/code>，再 <code>python train_day5.py<\/code>。想用参考答案跑测试：<code>IMPL=solutions.day5_solution pytest -v test_day5.py<\/code>，实测 9 个全过。"
+   ],
+   [
+    8,
+    "\"\"\"",
+    "docstring 结束。"
+   ],
+   [
+    9,
+    "import torch",
+    "= 答案 L2。"
+   ],
+   [
+    10,
+    "import torch.nn as nn",
+    "= 答案 L3。"
+   ],
+   [
+    11,
+    "",
+    ""
+   ],
+   [
+    12,
+    "# Day 1–4 的部件直接用参考答案，保证今天的结果不受前几天代码的影响。",
+    "Day 1–4 的部件直接用参考答案，今天的结果不受你前几天代码的影响。"
+   ],
+   [
+    13,
+    "from solutions.day1_solution import CharTokenizer, ManualEmbedding, stable_softmax  # noqa: F401",
+    "= 答案 L5。"
+   ],
+   [
+    14,
+    "from solutions.day2_solution import ManualLinear, RMSNorm, SwiGLU, swiglu_hidden_dim  # noqa: F401",
+    "= 答案 L6。"
+   ],
+   [
+    15,
+    "from solutions.day3_solution import attention, causal_mask  # noqa: F401",
+    "= 答案 L7。"
+   ],
+   [
+    16,
+    "from solutions.day4_solution import split_heads, merge_heads, repeat_kv  # noqa: F401",
+    "= 答案 L8。"
+   ],
+   [
+    17,
+    "from solutions.day4_solution import MultiHeadAttention as Day4MHA",
+    "= 答案 L9。"
+   ],
+   [
+    18,
+    "from solutions.day4_solution import MinimalLM as Day4LM",
+    "= 答案 L10。"
+   ],
+   [
+    19,
+    "",
+    ""
+   ],
+   [
+    20,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "TODO 1：rotate_2d",
+  "range": "骨架 L21 – L34 → 答案 L13 – L17",
+  "summary": "三行。对应测试 <code>test_rotate_2d<\/code>：方向是逆时针；angle 可以是张量；长度不变；两个向量各转一个角度，点积只看角度差。",
+  "lines": [
+   [
+    21,
+    "def rotate_2d(v: torch.Tensor, angle) -> torch.Tensor:",
+    "= 答案 L13。"
+   ],
+   [
+    22,
+    "    \"\"\"把平面上的向量 v = (x, y) 逆时针转 angle 弧度。v: [..., 2]；angle 是一个数，或者能和 v[..., 0] 广播的张量。",
+    "形状约定：v 的最后一维是 (x, y)；angle 可以是一个数，也可以是能和 <code>v[..., 0]<\/code> 广播的张量。"
+   ],
+   [
+    23,
+    "",
+    ""
+   ],
+   [
+    24,
+    "    例子：(1, 0) 转 90°（π/2 弧度）变成 (0, 1)；(0, 1) 再转 90° 变成 (-1, 0)。",
+    "两个手算的例子，<code>test_rotate_2d<\/code> 前两个检查就是它们。",
+    "(1, 0) 转 90° 得 (0, 1)，(0, 1) 再转 90° 得 (−1, 0)：逆时针走。"
+   ],
+   [
+    25,
+    "    \"\"\"",
+    "docstring 结束。"
+   ],
+   [
+    26,
+    "    # TODO 1: 旋转公式（白板 1.2 节）：",
+    "旋转公式，下面两行。"
+   ],
+   [
+    27,
+    "    #   x' = x·cos θ − y·sin θ",
+    "x' 这一行：x·cos θ − y·sin θ。"
+   ],
+   [
+    28,
+    "    #   y' = x·sin θ + y·cos θ",
+    "y' 这一行：x·sin θ + y·cos θ。两行里 sin 前面的正负号最容易写反。",
+    "写反（x' = x·cos + y·sin，y' = −x·sin + y·cos）实测只挂 1 个：<code>test_rotate_2d<\/code> 报“转反了：(1, 0) 逆时针转 90° 应该得到 (0, 1)”。见“常见坑”第 1 条。"
+   ],
+   [
+    29,
+    "    # 1) angle = torch.as_tensor(angle, dtype=v.dtype)，c、s = torch.cos(angle)、torch.sin(angle)",
+    "→ 答案 L14–L15。"
+   ],
+   [
+    30,
+    "    # 2) x, y = v[..., 0], v[..., 1]",
+    "→ 答案 L16。"
+   ],
+   [
+    31,
+    "    # 3) 用 torch.stack([x', y'], dim=-1) 拼回 [..., 2]",
+    "→ 答案 L17。"
+   ],
+   [
+    32,
+    "    raise NotImplementedError",
+    "换成答案 L14–L17 四行。"
+   ],
+   [
+    33,
+    "",
+    ""
+   ],
+   [
+    34,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "TODO 2：rope_cos_sin",
+  "range": "骨架 L35 – L47 → 答案 L20 – L24",
+  "summary": "四行。对应测试 <code>test_rope_cos_sin<\/code>：形状 <code>[T, hd]<\/code>；位置 0 不转；4 对每个位置转 1、0.1、0.01、0.001 弧度；第 i 维和第 i + hd/2 维转同一个角度；用了传进来的 base。",
+  "lines": [
+   [
+    35,
+    "def rope_cos_sin(seq_len: int, head_dim: int, base: float = 10000.0) -> tuple[torch.Tensor, torch.Tensor]:",
+    "= 答案 L20。"
+   ],
+   [
+    36,
+    "    \"\"\"RoPE 的 cos、sin 表，形状都是 [seq_len, head_dim]。第 m 行是位置 m 上每一维要转的角度的 cos、sin。",
+    "形状约定：两张表都是 <code>[seq_len, head_dim]<\/code>，第 m 行是位置 m。"
+   ],
+   [
+    37,
+    "",
+    ""
+   ],
+   [
+    38,
+    "    head_dim = 8 时有 4 对数，第 i 对每个位置转 θ_i = base^(−2i / head_dim) 弧度：1、0.1、0.01、0.001。",
+    "hd = 8 时 4 对的转速。",
+    "θ<sub>i<\/sub> = 10000<sup>−2i/8<\/sup>：i = 0、1、2、3 时是 10000<sup>0<\/sup>、10000<sup>−0.25<\/sup>、10000<sup>−0.5<\/sup>、10000<sup>−0.75<\/sup>，也就是 1、0.1、0.01、0.001。"
+   ],
+   [
+    39,
+    "    \"\"\"",
+    "docstring 结束。"
+   ],
+   [
+    40,
+    "    # TODO 2: 三步（白板 1.3、1.4 节）：",
+    "三步。"
+   ],
+   [
+    41,
+    "    # 1) inv_freq = 1.0 / (base ** (torch.arange(0, head_dim, 2).float() / head_dim))     -> [head_dim/2]，就是 θ_i",
+    "→ 答案 L21。<code>arange(0, head_dim, 2)<\/code> 的步长 2 别漏。",
+    "漏了 2，写成 <code>arange(head_dim // 2)<\/code>：得到 [1, 0.316, 0.1, 0.0316]，实测挂 2 个，<code>test_rope_cos_sin<\/code> 报“head_dim = 8 时，4 对数每个位置各转 1、0.1、0.01、0.001 弧度，得到 [1.0, 0.3162, 0.1, 0.0316]”。见“常见坑”第 3 条。"
+   ],
+   [
+    42,
+    "    # 2) angles = 位置 × θ：torch.arange(seq_len).float()[:, None] * inv_freq[None, :]   -> [seq_len, head_dim/2]",
+    "→ 答案 L22。"
+   ],
+   [
+    43,
+    "    # 3) 第 i 维和第 i + head_dim/2 维是一对，转同一个角度，所以把 angles 自己接一遍：",
+    "→ 答案 L23：为什么要接两遍。"
+   ],
+   [
+    44,
+    "    #    torch.cat([angles, angles], dim=-1) -> [seq_len, head_dim]，再返回它的 cos()、sin()",
+    "→ 答案 L23–L24。",
+    "漏了这一步，cos、sin 只有 4 列：实测挂 5 个，<code>test_rope_cos_sin<\/code> 报“cos、sin 的形状都应为 [seq_len, head_dim] = (16, 8)，得到 (16, 4)、(16, 4)”。写成 <code>repeat_interleave<\/code> 挂 3 个，报“第 i 维和第 i + hd/2 维是一对，要转同一个角度：最后一步是 torch.cat([angles, angles], dim=-1)”。"
+   ],
+   [
+    45,
+    "    raise NotImplementedError",
+    "换成答案 L21–L24 四行。"
+   ],
+   [
+    46,
+    "",
+    ""
+   ],
+   [
+    47,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "TODO 3：rotate_half、apply_rope",
+  "range": "骨架 L48 – L64 → 答案 L27 – L33",
+  "summary": "各一两行。对应测试 <code>test_rotate_half<\/code>、<code>test_apply_rope<\/code>，以及把 TODO 2、3 合起来查的 <code>test_scores_depend_only_on_distance<\/code>。",
+  "lines": [
+   [
+    48,
+    "def rotate_half(x: torch.Tensor) -> torch.Tensor:",
+    "= 答案 L27。"
+   ],
+   [
+    49,
+    "    \"\"\"把最后一维切成前后两半 x1、x2，拼成 [−x2, x1]。",
+    "切成前后两半，不是奇偶两组。"
+   ],
+   [
+    50,
+    "",
+    ""
+   ],
+   [
+    51,
+    "    例子：[1, 2, 3, 4, 5, 6, 7, 8] -> [−5, −6, −7, −8, 1, 2, 3, 4]",
+    "<code>test_rotate_half<\/code> 的第一个检查。",
+    "按相邻两维配对写成 [−x1, x0, −x3, x2, …]，实测得 [−2, 1, −4, 3, −6, 5, −8, 7]，挂 4 个。见“常见坑”第 5 条。"
+   ],
+   [
+    52,
+    "    \"\"\"",
+    "docstring 结束。"
+   ],
+   [
+    53,
+    "    # TODO 3: 两行。x1, x2 = x.chunk(2, dim=-1)，再 torch.cat([-x2, x1], dim=-1)",
+    "→ 答案 L28–L29。",
+    "写成 <code>[x2, -x1]<\/code>：实测挂 3 个，<code>test_rotate_half<\/code> 报“正负号反了：应该是 [−x2, x1]，不是 [x2, −x1]”。"
+   ],
+   [
+    54,
+    "    raise NotImplementedError",
+    "换成答案 L28–L29 两行。"
+   ],
+   [
+    55,
+    "",
+    ""
+   ],
+   [
+    56,
+    "",
+    ""
+   ],
+   [
+    57,
+    "def apply_rope(x: torch.Tensor, cos: torch.Tensor, sin: torch.Tensor) -> torch.Tensor:",
+    "= 答案 L32。"
+   ],
+   [
+    58,
+    "    \"\"\"x: [B, H, T, hd]；cos、sin: [T, hd]。把位置 t 上的每一对 (x_i, x_{i+hd/2}) 都转一个角度。\"\"\"",
+    "形状约定：cos、sin 是 <code>[T, hd]<\/code>，x 是 <code>[B, H, T, hd]<\/code>。"
+   ],
+   [
+    59,
+    "    # TODO 3: 一行：x * cos + rotate_half(x) * sin",
+    "→ 答案 L33。",
+    "加号写成减号：实测挂 2 个，<code>test_apply_rope<\/code> 报“和复数乘法的写法不一致：应该是 x * cos + rotate_half(x) * sin”。它和 rotate_half 正负号写反是同一个错，见“常见坑”第 4 条。"
+   ],
+   [
+    60,
+    "    # 对一对数 (x1, x2) 展开看：前一半得到 x1·cos − x2·sin，后一半得到 x2·cos + x1·sin，正是 rotate_2d 的公式",
+    "展开看一对数，就是 TODO 1 的公式。",
+    "x1 = 1、x2 = 5、位置 1（转 1 弧度）：前一半 1 × 0.5403 − 5 × 0.8415 = −3.667，后一半 5 × 0.5403 + 1 × 0.8415 = 3.543。"
+   ],
+   [
+    61,
+    "    # cos、sin 是 [T, hd]，会自动广播到 [B, H, T, hd]",
+    "广播：cos、sin 前面补上 B、H 两维。"
+   ],
+   [
+    62,
+    "    raise NotImplementedError",
+    "换成答案 L33。"
+   ],
+   [
+    63,
+    "",
+    ""
+   ],
+   [
+    64,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "TODO 4：MultiHeadAttention.forward",
+  "range": "骨架 L65 – L82 → 答案 L36 – L51",
+  "summary": "<code>__init__<\/code> 是现成的，只写 <code>forward<\/code>：Day 4 的六行，中间加三行。对应测试 <code>test_mha_with_rope_matches_reference<\/code>、<code>test_order_now_matters<\/code>、<code>test_model_matches_day4_and_generates<\/code>。",
+  "lines": [
+   [
+    65,
+    "class MultiHeadAttention(Day4MHA):",
+    "= 答案 L36。"
+   ],
+   [
+    66,
+    "    \"\"\"Day 4 的多头注意力（GQA、QK-Norm），q、k 加上 RoPE。__init__ 是现成的，没有新参数。\"\"\"",
+    "Day 4 的注意力加上 RoPE，没有新参数。"
+   ],
+   [
+    67,
+    "",
+    ""
+   ],
+   [
+    68,
+    "    def __init__(self, d_model: int, n_heads: int, n_kv_heads: int | None = None, qk_norm: bool = True,",
+    "= 答案 L37。"
+   ],
+   [
+    69,
+    "                 rope: bool = True, rope_base: float = 10000.0):",
+    "= 答案 L38。"
+   ],
+   [
+    70,
+    "        super().__init__(d_model, n_heads, n_kv_heads, qk_norm)  # q_proj、k_proj、v_proj、o_proj、q_norm、k_norm",
+    "= 答案 L39。注释列出父类建好的 6 个部件。"
+   ],
+   [
+    71,
+    "        self.rope, self.rope_base = rope, rope_base               # rope=False 时就是 Day 4 的模型",
+    "= 答案 L40。注释：<code>rope=False<\/code> 时就是 Day 4 的模型。"
+   ],
+   [
+    72,
+    "",
+    ""
+   ],
+   [
+    73,
+    "    def forward(self, x: torch.Tensor) -> torch.Tensor:",
+    "= 答案 L42。"
+   ],
+   [
+    74,
+    "        \"\"\"x: [B, T, D] -> [B, T, D]\"\"\"",
+    "形状约定。"
+   ],
+   [
+    75,
+    "        # TODO 4: 在 Day 4 的 forward 里加两行。顺序和 OLMo 2 一样：",
+    "顺序和 OLMo 2 一样。"
+   ],
+   [
+    76,
+    "        # 1) q = split_heads(q_norm(q_proj(x)), n_heads)；k 同理，用 k_norm、n_kv_heads；v = split_heads(v_proj(x), n_kv_heads)",
+    "→ 答案 L43–L45，和 Day 4 一字不差。"
+   ],
+   [
+    77,
+    "        # 2) 如果 self.rope：cos, sin = rope_cos_sin(T, self.head_dim, self.rope_base)，T = x.shape[1]",
+    "→ 答案 L46–L47。T 是 <code>x.shape[1]<\/code>，宽度是 <code>self.head_dim<\/code>。",
+    "用 <code>x.shape[0]<\/code> 当 T：实测挂 3 个，<code>test_mha_with_rope_matches_reference<\/code> 报“cos、sin 和 q、k 的形状对不上：cos、sin 应该是 [T, head_dim]，T = x.shape[1]……原来的报错：The size of tensor a (10) must match the size of tensor b (2) at non-singleton dimension 2”。见“常见坑”第 7 条。"
+   ],
+   [
+    78,
+    "        #    q、k 各自 apply_rope。v 不转：位置只影响\"看谁\"，不影响\"取回什么\"",
+    "→ 答案 L48。v 不转。",
+    "v 也转了，实测挂 1 个：“v 也转了：RoPE 只加在 q、k 上，v 是取回来的内容，不用转”。只转了 q，挂 2 个：“只转了 q：k 也要转，打分才只取决于两个位置的差”。"
+   ],
+   [
+    79,
+    "        # 3) 后面和 Day 4 一样：k、v 用 repeat_kv 复制成 n_heads 个头 -> attention -> merge_heads -> o_proj",
+    "→ 答案 L49–L51，和 Day 4 一样。",
+    "先 <code>repeat_kv<\/code> 再转，9 个测试实测全过（0 个挂），结果也一样，只是多转了 6 份复制品。见“常见坑”第 8 条。"
+   ],
+   [
+    80,
+    "        raise NotImplementedError",
+    "换成答案 L43–L51 九行。",
+    "整个 forward 没写（只删掉 raise、不加 RoPE），实测挂 2 个，第一个报“输出和 Day 4 一模一样：forward 里还没有给 q、k 加 RoPE”。"
+   ],
+   [
+    81,
+    "",
+    ""
+   ],
+   [
+    82,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "Block（现成的）",
+  "range": "骨架 L83 – L98 = 答案 L54 – L65",
+  "summary": "不用写。和答案一字不差，只多一行 docstring。",
+  "lines": [
+   [
+    83,
+    "class Block(nn.Module):",
+    "= 答案 L54。"
+   ],
+   [
+    84,
+    "    \"\"\"和 Day 4 一样，只是注意力换成了带 RoPE 的。（现成的）\"\"\"",
+    "和 Day 4 一样，只是注意力换成了带 RoPE 的。"
+   ],
+   [
+    85,
+    "",
+    ""
+   ],
+   [
+    86,
+    "    def __init__(self, d_model: int, hidden_dim: int, n_heads: int, n_kv_heads: int | None = None,",
+    "= 答案 L55。"
+   ],
+   [
+    87,
+    "                 qk_norm: bool = True, rope: bool = True, rope_base: float = 10000.0):",
+    "= 答案 L56。"
+   ],
+   [
+    88,
+    "        super().__init__()",
+    "= 答案 L57。"
+   ],
+   [
+    89,
+    "        self.attn_norm = RMSNorm(d_model)",
+    "= 答案 L58。"
+   ],
+   [
+    90,
+    "        self.attn = MultiHeadAttention(d_model, n_heads, n_kv_heads, qk_norm, rope, rope_base)",
+    "= 答案 L59。"
+   ],
+   [
+    91,
+    "        self.mlp_norm = RMSNorm(d_model)",
+    "= 答案 L60。"
+   ],
+   [
+    92,
+    "        self.mlp = SwiGLU(d_model, hidden_dim)",
+    "= 答案 L61。"
+   ],
+   [
+    93,
+    "",
+    ""
+   ],
+   [
+    94,
+    "    def forward(self, x: torch.Tensor) -> torch.Tensor:",
+    "= 答案 L63。"
+   ],
+   [
+    95,
+    "        x = x + self.attn(self.attn_norm(x))",
+    "= 答案 L64。"
+   ],
+   [
+    96,
+    "        return x + self.mlp(self.mlp_norm(x))",
+    "= 答案 L65。"
+   ],
+   [
+    97,
+    "",
+    ""
+   ],
+   [
+    98,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "MinimalLM（现成的）",
+  "range": "骨架 L99 – L109 = 答案 L68 – L76",
+  "summary": "不用写。和答案一字不差，只多一行 docstring。",
+  "lines": [
+   [
+    99,
+    "class MinimalLM(Day4LM):",
+    "= 答案 L68。"
+   ],
+   [
+    100,
+    "    \"\"\"Day 4 的模型，blocks 换成今天的 Block。forward、generate 都直接继承。（现成的）\"\"\"",
+    "<code>forward<\/code>、<code>generate<\/code> 都直接继承。"
+   ],
+   [
+    101,
+    "",
+    ""
+   ],
+   [
+    102,
+    "    def __init__(self, vocab_size: int, d_model: int, n_layers: int = 1, n_heads: int = 8,",
+    "= 答案 L69。"
+   ],
+   [
+    103,
+    "                 n_kv_heads: int | None = None, qk_norm: bool = True, rope: bool = True,",
+    "= 答案 L70。"
+   ],
+   [
+    104,
+    "                 rope_base: float = 10000.0, hidden_dim: int | None = None, tie_weights: bool = True):",
+    "= 答案 L71。"
+   ],
+   [
+    105,
+    "        super().__init__(vocab_size, d_model, n_layers=0, n_heads=n_heads, n_kv_heads=n_kv_heads,",
+    "= 答案 L72。"
+   ],
+   [
+    106,
+    "                         qk_norm=qk_norm, hidden_dim=hidden_dim, tie_weights=tie_weights)",
+    "= 答案 L73。"
+   ],
+   [
+    107,
+    "        hidden_dim = hidden_dim or swiglu_hidden_dim(d_model)",
+    "= 答案 L74。"
+   ],
+   [
+    108,
+    "        self.blocks = nn.ModuleList([Block(d_model, hidden_dim, n_heads, n_kv_heads, qk_norm, rope, rope_base)",
+    "= 答案 L75。"
+   ],
+   [
+    109,
+    "                                     for _ in range(n_layers)])",
+    "= 答案 L76。"
+   ]
+  ]
+ },
+ {
+  "title": "9 个测试各查什么",
+  "range": "test_day5.py",
+  "summary": "<code>pytest -v test_day5.py<\/code> 跑的 9 个测试，按顺序对应 4 个 TODO。左边是测试函数所在的行。",
+  "lines": [
+   [
+    40,
+    "def test_rotate_2d():",
+    "TODO 1。(1, 0) 转 90° 是 (0, 1)，转反了单独提示；(0, 1) 转 90° 是 (−1, 0)；5 个随机向量各转自己的角度；转完长度不变；q 在 5、k 在 3 和 q 在 45、k 在 43，打分一样（每个位置转 1 弧度）。",
+    "参考答案实测：两个打分都是 −0.13666，差 1.5e-08；长度最多变 1.2e-07。"
+   ],
+   [
+    60,
+    "def test_rope_cos_sin():",
+    "TODO 2。T = 16、hd = 8：形状；位置 0 的 cos 全 1、sin 全 0；前一半和后一半相同；用 <code>atan2<\/code> 从位置 1 的 cos、sin 反算出角度，应为 [1, 0.1, 0.01, 0.001]；和 float64 的参考实现比；最后用 base = 500,000、hd = 16 再比一次。",
+    "参考答案实测：反算的角度是 [1.0, 0.1, 0.01, 0.001]；和参考实现最大差 8.9e-08（base = 500,000 时 6.7e-07）。忽略 base 的版本在这一步差 1.89。"
+   ],
+   [
+    80,
+    "def test_rotate_half():",
+    "TODO 3。[1..8] → [−5, −6, −7, −8, 1, 2, 3, 4]，正负号反了单独提示；再拿 <code>[2, 3, 5, 8]<\/code> 的随机张量查是不是在最后一维上切。"
+   ],
+   [
+    92,
+    "def test_apply_rope():",
+    "TODO 3。用参考的 cos、sin，只测 <code>apply_rope<\/code> 本身：形状不变；和复数乘法的写法一致（容差 1e-5）；长度不变；位置 0 不转。",
+    "参考答案实测：和复数写法最大差 2.4e-07，长度最多变 4.8e-07，位置 0 差 0。"
+   ],
+   [
+    105,
+    "def test_scores_depend_only_on_distance():",
+    "TODO 2、3 合起来。同一个 q、同一个 k，放到 16 个位置上，打分表 S[m, n] 沿对角线方向每一格都要相等：S[m+1, n+1] = S[m, n]；隔 2 个字和隔 4 个字要不一样。",
+    "参考答案实测：S[5, 3]、S[15, 13]、S[2, 0] 都是 −2.2786；S[5, 1] 是 1.2285；沿对角线最大差 7.2e-07。标签页 4 最后一节逐行跑了这个例子。"
+   ],
+   [
+    135,
+    "def test_mha_with_rope_matches_reference():",
+    "TODO 4。8 个 Q 头、2 个 KV 头：参数量和 Day 4 一样；把归一化权重换成随机数，前向、梯度都要和参考实现一致（参考实现用复数写法转 q、k，用 <code>F.scaled_dot_product_attention<\/code> 算注意力）。不一致时，再拿四种常见的错误写法来比，认出是哪一种：形状对不上、没加 RoPE、v 也转了、只转了 q。",
+    "参考答案实测：前向最大差 1.3e-08，梯度最大差 2.0e-08。不加 RoPE 时和参考实现差 0.044，v 也转时差 0.040：差得不多，所以要靠这几条提示认出来。"
+   ],
+   [
+    171,
+    "def test_order_now_matters():",
+    "整个模型。把前 11 个字打乱、最后一个字不动：有 RoPE 时最后一位的输出要变（差超过 1e-3），<code>rope=False<\/code> 时不能变（差小于 1e-4）；改最后一个字，前面位置的 logits 要一点不变。",
+    "参考答案实测：有 RoPE 差 0.081，没有 RoPE 差 4.1e-08；改最后一个字，前 11 位差 0，最后一位差 1.12。"
+   ],
+   [
+    190,
+    "def test_model_matches_day4_and_generates():",
+    "整个模型。<code>rope=False<\/code> 时装上 Day 4 模型的参数，输出要一样；RoPE 不加参数；<code>generate<\/code> 从 3 个字续写 100 个，输出 103 个字，比训练时每段的 64 个长。",
+    "参考答案实测：和 Day 4 的输出最大差 0；2 层模型两边都是 92,704 个参数；输出形状 <code>[2, 103]<\/code>。"
+   ],
+   [
+    220,
+    "def test_no_forbidden_apis():",
+    "规则检查：读你写的 7 个函数和类的源码，找 <code>scaled_dot_product_attention<\/code>、<code>MultiheadAttention<\/code>、<code>softmax<\/code>、<code>nn.Linear<\/code> / <code>F.linear<\/code>，连 <code>from torch.nn.functional import softmax<\/code> 这种导入也查。<code>torch.cos<\/code>、<code>torch.sin<\/code> 不在禁用清单里。"
+   ]
+  ]
+ }
+];
+
+const PIT_SECTIONS = [
+ {
+  "title": "坑 1：rotate_2d 转反了",
+  "range": "答案 L17",
+  "summary": "两行公式里 sin 前面的正负号一起写反，就成了顺时针转。✗ 是错误写法，✓ 是参考答案。",
+  "callout": {
+   "type": "warn",
+   "html": "实测只挂 1 个：<code>test_rotate_2d<\/code> 报“转反了：(1, 0) 逆时针转 90° 应该得到 (0, 1)。检查 sin 前面的正负号”。<br>其余 8 个都过，因为模型里没有调用 <code>rotate_2d<\/code>（L33 自己写了一遍同样的公式）。而且两个向量都按反方向转，打分照样只看距离：用这个版本算训练脚本第 0 部分的几个数，(1, 0) 转 90° 得 (0.000, −1.000)，转 1 弧度得 (0.540, −0.841)，可三个打分还是 −0.416、−0.416、−0.400，和参考答案一样。所以测试要单独查方向。"
+  },
+  "lines": [
+   [
+    "✗",
+    "return torch.stack([x * c + y * s, -x * s + y * c], dim=-1)",
+    "x' = x·cos θ + y·sin θ，y' = −x·sin θ + y·cos θ：转的是 −θ。",
+    "(1, 0) 转 90° 实测得 (0, −1)：从 x 轴正方向转到了下面。"
+   ],
+   [
+    "✓",
+    "return torch.stack([x * c - y * s, x * s + y * c], dim=-1)",
+    "逆时针转 θ。(1, 0) 转 90° 得 (0, 1)。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 2：cos、sin 表排错：repeat_interleave，或者没接两遍",
+  "range": "答案 L23",
+  "summary": "第 i 维和第 i + hd/2 维是一对，要转同一个角度，所以 angles 要前后接一遍。用 <code>repeat_interleave<\/code> 排成相邻的两列一样，和 <code>rotate_half<\/code> 的配对对不上；漏了这一行，表只有 hd/2 宽。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong>repeat_interleave：<\/strong>实测挂 3 个。<code>test_rope_cos_sin<\/code> 报“第 i 维和第 i + hd/2 维是一对，要转同一个角度：最后一步是 torch.cat([angles, angles], dim=-1)”；<code>test_scores_depend_only_on_distance<\/code> 报“q、k 同时往后挪一位，打分应该不变”；<code>test_mha_with_rope_matches_reference<\/code> 最大误差 1.57e-02。<code>test_apply_rope<\/code> 能过：它用的是参考的 cos、sin 表。<br><strong>没接两遍：<\/strong>实测挂 5 个。<code>test_rope_cos_sin<\/code> 报“cos、sin 的形状都应为 [seq_len, head_dim] = (16, 8)，得到 (16, 4)、(16, 4)”；凡是用到这张表的测试都报 <code>RuntimeError: The size of tensor a (8) must match the size of tensor b (4) at non-singleton dimension 3<\/code>，<code>test_mha_with_rope_matches_reference<\/code> 会在前面加一句“cos、sin 和 q、k 的形状对不上”。"
+  },
+  "lines": [
+   [
+    "✗",
+    "angles = angles.repeat_interleave(2, dim=-1)                                  # [T, hd]",
+    "每一列复制成相邻的两列：[θ<sub>0<\/sub>, θ<sub>0<\/sub>, θ<sub>1<\/sub>, θ<sub>1<\/sub>, …]。",
+    "位置 1 的角度实测是 [1, 1, 0.1, 0.1, 0.01, 0.01, 0.001, 0.001]。<code>rotate_half<\/code> 把第 0 维和第 4 维配成一对，可这两维一个转 1 弧度、一个转 0.01 弧度，不是旋转了：x = [1..8] 在位置 1 的长度实测从 14.283 变成 14.798。打分也不再只看距离：<code>test_scores_depend_only_on_distance<\/code> 的例子里，S[5, 3] = −1.273，S[15, 13] = −2.215，沿对角线最大差 0.687。"
+   ],
+   [
+    "✗",
+    "return angles.cos(), angles.sin()",
+    "这一行本身没错，错在上面漏了 <code>torch.cat<\/code>：返回的 cos、sin 只有 <code>[T, hd/2]<\/code>。",
+    "<code>rope_cos_sin(64, 8)<\/code> 实测得 <code>[64, 4]<\/code>。和 <code>[32, 8, 64, 8]<\/code> 的 q 相乘，最后一维 8 对 4，广播不了。"
+   ],
+   [
+    "✓",
+    "angles = torch.cat([angles, angles], dim=-1)                                  # [T, hd]",
+    "前一半、后一半一样：第 i 维和第 i + hd/2 维转同一个角度。",
+    "<code>repeat_interleave<\/code> 本身不是错的写法：它配的是“相邻两维一对”。如果 <code>rotate_half<\/code> 也改成相邻配对（坑 5 的写法），两处一起改，就是另一种正确的 RoPE：实测打分沿对角线最大差 6.0e-07（只看距离），长度不变；把 x 的 8 维按 [0, 4, 1, 5, 2, 6, 3, 7] 重排后再转，和参考答案转完再重排，实测最大差 0。两处要配套，混着用才错。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 3：频率算错：漏了步长 2，或者把 base 写死",
+  "range": "答案 L21",
+  "summary": "这两种写法都还是 RoPE：每一对照样转、打分照样只看距离，所以模型能训练，测试里只有查数值的那几个能抓到。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong>漏了 2：<\/strong>实测挂 2 个。<code>test_rope_cos_sin<\/code> 报“head_dim = 8 时，4 对数每个位置各转 1、0.1、0.01、0.001 弧度，得到 [1.0, 0.3162, 0.1, 0.0316]”；<code>test_mha_with_rope_matches_reference<\/code> 最大误差 3.53e-02。只看距离的测试和 <code>test_order_now_matters<\/code> 都能过。<br><strong>base 写死成 10000：<\/strong>实测只挂 1 个，<code>test_rope_cos_sin<\/code> 最后一步报“要用传进来的 base（OLMo 2 用 500,000）”。今天的模型都用默认的 10,000，这个错对训练结果没有任何影响；可要是建 <code>MinimalLM(..., rope_base=500000.0)<\/code>，它会不声不响地还用 10,000。"
+  },
+  "lines": [
+   [
+    "✗",
+    "inv_freq = 1.0 / (base ** (torch.arange(head_dim // 2).float() / head_dim))  # [hd/2]",
+    "指数成了 i/hd，不是 2i/hd，只走到一半。",
+    "hd = 8：θ 实测是 [1, 0.316, 0.1, 0.0316]，转一圈要 6.3、19.9、62.8、198.7 个位置；最慢的一对本来要 6,283 个位置。<br>它正好等于把 base 换成 √10000 = 100：和 <code>rope_cos_sin(64, 8, base=100.0)<\/code> 实测最大差 0（hd = 16 时也是 0）。"
+   ],
+   [
+    "✗",
+    "inv_freq = 1.0 / (10000.0 ** (torch.arange(0, head_dim, 2).float() / head_dim))  # [hd/2]",
+    "传进来的 <code>base<\/code> 没用上。",
+    "默认 base 时和参考答案实测差 0。hd = 16、base = 500,000 时，最慢的一对每个位置应该转 1.03e-05 弧度，这个版本转 3.16e-04 弧度。"
+   ],
+   [
+    "✓",
+    "inv_freq = 1.0 / (base ** (torch.arange(0, head_dim, 2).float() / head_dim))  # [hd/2]",
+    "θ<sub>i<\/sub> = base<sup>−2i/hd<\/sup>，用传进来的 base。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 4：转的方向反了：rotate_half 写成 [x2, −x1]，或者 apply_rope 用了减号",
+  "range": "答案 L29、L33",
+  "summary": "这两个错是同一个错：<code>[x2, −x1]<\/code> 正好是 <code>rotate_half(x)<\/code> 的相反数，所以 <code>x * cos + [x2, −x1] * sin<\/code> 就是 <code>x * cos − rotate_half(x) * sin<\/code>。两个改坏的版本，<code>apply_rope<\/code> 的输出实测完全一样（最大差 0），都是把每一对转了 −m·θ。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong>rotate_half 写成 [x2, −x1]：<\/strong>实测挂 3 个，<code>test_rotate_half<\/code> 报“正负号反了：应该是 [−x2, x1]，不是 [x2, −x1]”，<code>test_apply_rope<\/code> 报“和复数乘法的写法不一致：应该是 x * cos + rotate_half(x) * sin”，<code>test_mha_with_rope_matches_reference<\/code> 最大误差 1.81e-02。<br><strong>apply_rope 用了减号：<\/strong>实测挂 2 个，就是上面后两个（<code>rotate_half<\/code> 本身没错，它的测试能过），最大误差同样是 1.81e-02。<br>只看距离的测试、<code>test_order_now_matters<\/code> 都能过：反着转，打分照样只看距离，只是把“前面隔 d 个”和“后面隔 d 个”对调了。"
+  },
+  "lines": [
+   [
+    "✗",
+    "return torch.cat([x2, -x1], dim=-1)",
+    "每一对 (a, b) 变成 (b, −a)：顺时针转 90°。",
+    "[1..8] → [5, 6, 7, 8, −1, −2, −3, −4]。"
+   ],
+   [
+    "✗",
+    "return x * cos - rotate_half(x) * sin",
+    "每一对转 −m·θ<sub>i<\/sub>。",
+    "x = [1..8]、位置 1：第 0 对 (1, 5) 实测变成 (4.748, 1.860)，就是 <code>rotate_2d((1, 5), −1)<\/code>；参考答案是 (−3.667, 3.543)。<br><code>test_scores_depend_only_on_distance<\/code> 的例子里，打分表正好是参考答案的转置：这个版本的 S[5, 3] = 1.791，等于参考答案的 S[3, 5]。<br>两种写法能表示的模型完全相同：把每个头后一半那 4 维的 <code>q_norm<\/code>、<code>k_norm<\/code> 权重取相反数，这个版本的输出和参考答案实测最大差 0。麻烦在装别人训练好的权重：同一组权重直接装进来，输出最大差 0.018，而输出本身的 RMS 只有 0.015。"
+   ],
+   [
+    "✓",
+    "return torch.cat([-x2, x1], dim=-1)",
+    "(a, b) → (−b, a)：逆时针转 90°。"
+   ],
+   [
+    "✓",
+    "return x * cos + rotate_half(x) * sin",
+    "每一对转 +m·θ<sub>i<\/sub>，和 Hugging Face 一样。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 5：rotate_half 按相邻两维配对",
+  "range": "答案 L28 – L29",
+  "summary": "RoPE 有两种配对的方法。RoPE 原论文（RoFormer，2021）和 Meta 原版的 Llama 代码，都把相邻两维 (2i, 2i+1) 配成一对；Hugging Face 把第 i 维和第 i + hd/2 维配成一对。只把 <code>rotate_half<\/code> 改成相邻配对、cos、sin 表还按 Hugging Face 排，两边就对不上了。",
+  "callout": [
+   {
+    "type": "warn",
+    "html": "实测挂 4 个：<code>test_rotate_half<\/code> 报“rotate_half([1..8]) 应为 [-5.0, -6.0, -7.0, -8.0, 1.0, 2.0, 3.0, 4.0]，得到 [-2.0, 1.0, -4.0, 3.0, -6.0, 5.0, -8.0, 7.0]”；<code>test_apply_rope<\/code> 报“和复数乘法的写法不一致”；<code>test_scores_depend_only_on_distance<\/code> 报“q、k 同时往后挪一位，打分应该不变”；<code>test_mha_with_rope_matches_reference<\/code> 最大误差 3.27e-02。"
+   },
+   {
+    "type": "info",
+    "html": "<strong>两种配法一样好，但权重不通用：<\/strong>同样的设置（8 个 Q 头、2 个 KV 头、seed 0、2000 步），从头训练一个相邻配对的版本，val loss 1.815；Hugging Face 的配法是 1.824，一样好。可是同一组训练好的权重，换一种配法就不对了。所以 Hugging Face 把 Meta 原版的 Llama 权重转过来时，<code>convert_llama_weights_to_hf.py<\/code> 里有一个 <code>permute(w, n_heads, ...)<\/code> 函数，重排 <code>q_proj<\/code>、<code>k_proj<\/code> 的行：<code>w.view(n_heads, dim1 // n_heads // 2, 2, dim2).transpose(1, 2).reshape(dim1, dim2)<\/code>。实测 hd = 8 时，它把每个头的 8 行按 0, 2, 4, 6, 1, 3, 5, 7 的顺序重排：原来相邻的一对 (2i, 2i+1)，变成了第 i 行和第 i + hd/2 行。"
+   }
+  ],
+  "lines": [
+   [
+    "✗",
+    "return torch.stack([-x[..., 1::2], x[..., 0::2]], dim=-1).flatten(-2)",
+    "每两个相邻的数 (x<sub>2i<\/sub>, x<sub>2i+1<\/sub>) 变成 (−x<sub>2i+1<\/sub>, x<sub>2i<\/sub>)。",
+    "[1..8] → [−2, 1, −4, 3, −6, 5, −8, 7]。可 cos、sin 表里第 0 维、第 1 维的角度分别是 θ<sub>0<\/sub>、θ<sub>1<\/sub>，不一样，这一对就不是在旋转了：x = [1..8] 在位置 1 的长度实测从 14.283 变成 13.777；<code>test_scores_depend_only_on_distance<\/code> 的例子里，打分沿对角线最大差 1.217。"
+   ],
+   [
+    "✓",
+    "x1, x2 = x.chunk(2, dim=-1)",
+    "切成前后两半：第 i 维和第 i + hd/2 维是一对，和 L23 的 <code>torch.cat<\/code> 配套。"
+   ],
+   [
+    "✓",
+    "return torch.cat([-x2, x1], dim=-1)",
+    "(a, b) → (−b, a)。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 6：forward 里 RoPE 没加对：忘了加、只转了 q、v 也转了",
+  "range": "答案 L46 – L48",
+  "summary": "RoPE 要加在 q 和 k 上，而且只加在 q 和 k 上。少了 k，模型照样分不清顺序；多了 v，取回来的内容会跟着位置变。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong>忘了加：<\/strong>实测挂 2 个：“输出和 Day 4 一模一样：forward 里还没有给 q、k 加 RoPE”；“加了 RoPE，打乱前面的字，最后一位的输出应该变：模型现在知道顺序了”。<br><strong>只转了 q：<\/strong>实测挂 2 个：“只转了 q：k 也要转，打分才只取决于两个位置的差”；<code>test_order_now_matters<\/code> 报同样的“打乱前面的字，最后一位的输出应该变”。<br><strong>v 也转了：<\/strong>实测只挂 1 个：“v 也转了：RoPE 只加在 q、k 上，v 是取回来的内容，不用转”。打分没错，模型照样分得清顺序，<code>test_order_now_matters<\/code> 能过。"
+  },
+  "lines": [
+   [
+    "✗",
+    "if False:",
+    "这个改坏的版本用 <code>if False:<\/code> 代替“忘了写这几行”：q、k 都不转，就是 Day 4 的模型。",
+    "<code>test_order_now_matters<\/code> 的例子：打乱前 11 个字，最后一位的输出实测只变 8.9e-08。"
+   ],
+   [
+    "✗",
+    "q = apply_rope(q, cos, sin)",
+    "只转 q。最后一位的 q 转多少，只看它自己在哪儿；前面的 k 都没转，打分只看 k 的内容，不看 k 在哪儿。",
+    "同样打乱前 11 个字，最后一位的输出实测只变 1.2e-07，和没加 RoPE 一样分不清顺序。"
+   ],
+   [
+    "✗",
+    "q, k, v = apply_rope(q, cos, sin), apply_rope(k, cos, sin), apply_rope(v, cos, sin)",
+    "v 也按位置转了。打分没变，可取回来的内容带上了“自己在第几位”。",
+    "把同一个字重复 12 遍喂进一层注意力：参考答案里每个位置取回的都是同一个 v（同一个向量的加权平均还是它自己），12 个位置的输出实测最多差 1.1e-08；v 也转了以后，12 个位置的输出最多差 0.032，而输出本身的 RMS 只有 0.021。转过的 v 方向各不相同，平均下来还变短：头 0 的 v 长 0.419，12 份转过的平均只有 0.385。"
+   ],
+   [
+    "✓",
+    "q, k = apply_rope(q, cos, sin), apply_rope(k, cos, sin)",
+    "q、k 各转一次，v 不动。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 7：cos、sin 的大小传错：x.shape[0] 当 T，或者用 D 的宽度",
+  "range": "答案 L47",
+  "summary": "<code>rope_cos_sin<\/code> 的两个尺寸要和 q、k 的后两维对上：T = <code>x.shape[1]<\/code>，宽度 = <code>self.head_dim<\/code>。传错了，有时报错，有时不报错、结果是错的。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong>x.shape[0] 当 T：<\/strong>实测挂 3 个。<code>test_mha_with_rope_matches_reference<\/code>（B = 2、T = 10）报“cos、sin 和 q、k 的形状对不上：cos、sin 应该是 [T, head_dim]，T = x.shape[1]，head_dim = self.head_dim（每个头的维数，不是 D）。原来的报错：The size of tensor a (10) must match the size of tensor b (2) at non-singleton dimension 2”；<code>test_order_now_matters<\/code>（B = 1）不报错，但“加了 RoPE，打乱前面的字，最后一位的输出应该变”；<code>test_model_matches_day4_and_generates<\/code> 在 <code>generate<\/code>（B = 2、T = 3）里报 <code>RuntimeError: The size of tensor a (3) must match the size of tensor b (2) at non-singleton dimension 2<\/code>。<br><strong>按 D 的宽度算再截断：<\/strong>形状对得上，不报错，实测只挂 1 个：<code>test_mha_with_rope_matches_reference<\/code> 最大误差 3.83e-02。打分照样受位置影响，<code>test_order_now_matters<\/code> 能过。"
+  },
+  "lines": [
+   [
+    "✗",
+    "cos, sin = rope_cos_sin(x.shape[0], self.head_dim, self.rope_base)",
+    "x 是 <code>[B, T, D]<\/code>，<code>x.shape[0]<\/code> 是 B。cos、sin 成了 <code>[B, hd]<\/code>。",
+    "四种情况实测（一层注意力）：B = 32、T = 64（训练时）报 <code>The size of tensor a (64) must match the size of tensor b (32) at non-singleton dimension 2<\/code>；B = 2、T = 10 报同样的错；B = 1、T = 12 不报错，cos、sin 只有位置 0 那一行，广播到所有位置，和不加 RoPE 的输出实测差 0；B = T = 8 时碰巧完全正确，和参考答案差 0。"
+   ],
+   [
+    "✗",
+    "cos, sin = rope_cos_sin(x.shape[1], self.head_dim * self.n_heads, self.rope_base)[0][:, :self.head_dim], rope_cos_sin(x.shape[1], self.head_dim * self.n_heads, self.rope_base)[1][:, :self.head_dim]",
+    "按 64 维算一张表，再截前 8 列。截下来的是 64 维那张表的前 8 对的角度，而且每一列都不一样，第 i 维和第 i + 4 维不再转同一个角度。",
+    "位置 1 的 8 列角度实测是 [1, 0.750, 0.562, 0.422, 0.316, 0.237, 0.178, 0.133]：第 0 维转 1 弧度，和它配对的第 4 维转 0.316 弧度。x = [1..8] 在位置 1 转完，长度从 14.283 变成 14.626；打分沿对角线最大差 4.29，不再只看距离。"
+   ],
+   [
+    "✓",
+    "cos, sin = rope_cos_sin(x.shape[1], self.head_dim, self.rope_base)",
+    "T 行、hd 列，和 q、k 的后两维 <code>[T, hd]<\/code> 一样。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 8（不算错）：先 repeat_kv 再转",
+  "range": "答案 L48 – L50",
+  "summary": "旋转对每个头各算各的，复制只是照抄，所以先转再复制、先复制再转，结果一模一样。9 个测试全过。差别在算了多少、存什么。≈ 表示结果相同、但不推荐的写法。",
+  "callout": {
+   "type": "info",
+   "html": "实测 0 个挂。<code>[32, 64, 64]<\/code> 的输入，和参考答案的输出实测最大差 0。<br>多做的事：k 复制以后是 8 个头，转了 131,072 个数；先转再复制只要转 2 个头的 32,768 个数。8 个头里有 6 个是复制品，多转了 98,304 个数。<br>更要紧的是 Day 7 的 KV 缓存：缓存里存的是复制之前的 k，这份 k 必须是已经转好的。Hugging Face 的 OLMo 2 就是这个顺序：<code>apply_rotary_pos_emb<\/code> → <code>cache.update<\/code>（存进缓存）→ 算 attention 时才 <code>repeat_kv<\/code>。"
+  },
+  "lines": [
+   [
+    "≈",
+    "k, v = repeat_kv(k, n_rep), repeat_kv(v, n_rep)",
+    "这个版本把复制挪到了 RoPE 前面（紧跟在 L45 后面）。",
+    "k 从 <code>[32, 2, 64, 8]<\/code> 变成 <code>[32, 8, 64, 8]<\/code>，下一步的 <code>apply_rope<\/code> 就要转 8 个头。"
+   ],
+   [
+    "≈",
+    "out, _ = attention(q, k, v)",
+    "attention 里不用再复制。"
+   ],
+   [
+    "✓",
+    "q, k = apply_rope(q, cos, sin), apply_rope(k, cos, sin)",
+    "先转：k 只有 2 个头。"
+   ],
+   [
+    "✓",
+    "out, _ = attention(q, repeat_kv(k, n_rep), repeat_kv(v, n_rep))",
+    "再复制，交给 attention。"
+   ]
+  ]
+ },
+ {
+  "title": "14 种改法一览",
+  "range": "全部实测",
+  "summary": "每一种都是把参考答案改坏一处，再跑 <code>pytest test_day5.py<\/code>。“挂的测试”一栏省略了 <code>test_<\/code> 前缀和后半截名字。",
+  "callout": {
+   "type": "info",
+   "html": "<table class='mini-table'><tr><th>改法<\/th><th>答案的行<\/th><th>挂几个<\/th><th>挂的测试<\/th><\/tr><tr><td>rotate_2d 里 sin 的正负号反了<\/td><td>L17<\/td><td class='mono'>1<\/td><td>rotate_2d<\/td><\/tr><tr><td><code>repeat_interleave<\/code> 代替 <code>cat<\/code><\/td><td>L23<\/td><td class='mono'>3<\/td><td>rope_cos_sin、scores_distance、mha<\/td><\/tr><tr><td>没把 angles 接两遍<\/td><td>L23<\/td><td class='mono'>5<\/td><td>rope_cos_sin、scores_distance、mha、order、model<\/td><\/tr><tr><td>忽略 base 参数（写死 10000）<\/td><td>L21<\/td><td class='mono'>1<\/td><td>rope_cos_sin<\/td><\/tr><tr><td><code>arange(hd // 2) / hd<\/code>，漏了步长 2<\/td><td>L21<\/td><td class='mono'>2<\/td><td>rope_cos_sin、mha<\/td><\/tr><tr><td>rotate_half 写成 [x2, −x1]<\/td><td>L29<\/td><td class='mono'>3<\/td><td>rotate_half、apply_rope、mha<\/td><\/tr><tr><td>rotate_half 按相邻两维配对<\/td><td>L28–L29<\/td><td class='mono'>4<\/td><td>rotate_half、apply_rope、scores_distance、mha<\/td><\/tr><tr><td><code>x * cos - rotate_half(x) * sin<\/code><\/td><td>L33<\/td><td class='mono'>2<\/td><td>apply_rope、mha<\/td><\/tr><tr><td>forward 里忘了加 RoPE<\/td><td>L46–L48<\/td><td class='mono'>2<\/td><td>mha、order<\/td><\/tr><tr><td>v 也转了<\/td><td>L48<\/td><td class='mono'>1<\/td><td>mha<\/td><\/tr><tr><td>只转了 q<\/td><td>L48<\/td><td class='mono'>2<\/td><td>mha、order<\/td><\/tr><tr><td>用 <code>x.shape[0]<\/code> 当 T<\/td><td>L47<\/td><td class='mono'>3<\/td><td>mha、order、model<\/td><\/tr><tr><td>cos、sin 按整个 D 的宽度算，再截前 hd 列<\/td><td>L47<\/td><td class='mono'>1<\/td><td>mha<\/td><\/tr><tr class=\"hit\"><td>先 <code>repeat_kv<\/code> 再转<\/td><td>L48–L50<\/td><td class='mono'>0<\/td><td>（全过）<\/td><\/tr><\/table>三个规律：① 只挂 1 个的最难查：转反了 <code>rotate_2d<\/code>、忽略 base、v 也转了、按 D 的宽度算表。② 好几种错的模型照样能训练：方向反了、漏了步长 2、忽略 base、v 也转了，打分都还受位置影响；测试是拿参考实现一个数一个数地比，才抓得到。③ 没加 RoPE 和只转 q 最危险：形状全对、不报错，可模型和 Day 4 一样分不清顺序，<code>test_order_now_matters<\/code> 专门查这个。"
+  },
+  "lines": []
+ }
+];
+
+const SHAPE_SECTIONS = [
+ {
+  "title": "形状一路走下来",
+  "range": "B = 32 · T = 64 · D = 64 · 8 个 Q 头 · 2 个 KV 头 · hd = 8",
+  "summary": "把 <code>MinimalLM(65, 64, n_heads=8, n_kv_heads=2)<\/code> 的 forward 拆开，一步一步跑，记下每一步的形状。左边的代码就是实际运行的代码。和 Day 4 比，只多了第 11、12 行。",
+  "callout": {
+   "type": "info",
+   "html": "<strong>cos、sin 怎么广播到 q 上：<\/strong>q 是 <code>[32, 8, 64, 8]<\/code>，cos 是 <code>[64, 8]<\/code>。PyTorch 从最后一维往前对齐：8 对 8，64 对 64，前面的 32、8 在 cos 那边没有，当成 1，自动复制。所以位置 t 的 8 个数，在所有 batch、所有头上都乘同一行 <code>cos[t]<\/code>。cos 要是写成 <code>[8, 64]<\/code>（行列反了），最后一维 8 对 64，实测报 <code>The size of tensor a (8) must match the size of tensor b (64) at non-singleton dimension 3<\/code>。"
+  },
+  "lines": [
+   [
+    1,
+    "torch.manual_seed(0)",
+    "固定随机数，结果可复现。"
+   ],
+   [
+    2,
+    "model = MinimalLM(65, 64, n_heads=8, n_kv_heads=2)",
+    "V = 65，D = 64，1 层，8 个 Q 头、2 个 KV 头，QK-Norm、RoPE（默认 base 10,000）。"
+   ],
+   [
+    3,
+    "idx = torch.randint(0, 65, (32, 64))",
+    "<span class='shape-tag'>[32, 64]<\/span> B = 32 段，每段 T = 64 个字符编号。"
+   ],
+   [
+    4,
+    "x = model.embed(idx)",
+    "<span class='shape-tag'>[32, 64, 64]<\/span> 残差流，<code>[B, T, D]<\/code>。"
+   ],
+   [
+    5,
+    "blk = model.blocks[0]",
+    "取出唯一的 block。"
+   ],
+   [
+    6,
+    "a = blk.attn",
+    "取出它的注意力。"
+   ],
+   [
+    7,
+    "xn = blk.attn_norm(x)",
+    "<span class='shape-tag'>[32, 64, 64]<\/span> 归一化出的副本，形状不变。"
+   ],
+   [
+    8,
+    "q = split_heads(a.q_norm(a.q_proj(xn)), 8)",
+    "<span class='shape-tag'>[32, 8, 64, 8]<\/span> 投影、对 64 维做 RMSNorm、拆成 8 个头。和 Day 4 一样。"
+   ],
+   [
+    9,
+    "k = split_heads(a.k_norm(a.k_proj(xn)), 2)",
+    "<span class='shape-tag'>[32, 2, 64, 8]<\/span> k 只有 2 个 KV 头。"
+   ],
+   [
+    10,
+    "v = split_heads(a.v_proj(xn), 2)",
+    "<span class='shape-tag'>[32, 2, 64, 8]<\/span> v 不做归一化，也不转。"
+   ],
+   [
+    11,
+    "cos, sin = rope_cos_sin(64, 8)",
+    "<span class='shape-tag'>[64, 8]<\/span> 两张表，每张 512 个数。第 m 行是位置 m 上 8 维各自的 cos（sin）。",
+    "第 0 行 cos 全 1、sin 全 0；第 1 行 cos 是 [0.5403, 0.9950, 0.99995, 0.9999995] 接两遍。"
+   ],
+   [
+    12,
+    "q, k = apply_rope(q, cos, sin), apply_rope(k, cos, sin)",
+    "<span class='shape-tag'>[32, 8, 64, 8]<\/span> 和 <span class='shape-tag'>[32, 2, 64, 8]<\/span>：转完形状不变。cos、sin 的 <code>[64, 8]<\/code> 广播到前面的 B、H。",
+    "q 转了 131,072 个数，k 转了 32,768 个数。每个头、每个位置的向量长度实测最多变 9.5e-07（q）和 4.8e-07（k）。"
+   ],
+   [
+    13,
+    "k, v = repeat_kv(k, 4), repeat_kv(v, 4)",
+    "<span class='shape-tag'>[32, 8, 64, 8]<\/span> 转完再复制，每个 KV 头复制 4 份。"
+   ],
+   [
+    14,
+    "out, weights = attention(q, k, v)",
+    "<span class='shape-tag'>[32, 8, 64, 8]<\/span> 输出；权重 <span class='shape-tag'>[32, 8, 64, 64]<\/span>。Day 3 的 <code>attention<\/code>，一行没改。",
+    "第 0 位的权重实测是 <code>[1, 0, 0, …]<\/code>，右上方的权重全是 0：因果 mask 还在。"
+   ],
+   [
+    15,
+    "out = merge_heads(out)",
+    "<span class='shape-tag'>[32, 64, 64]<\/span> 合头。"
+   ],
+   [
+    16,
+    "x = x + a.o_proj(out)",
+    "<span class='shape-tag'>[32, 64, 64]<\/span> 过 <code>o_proj<\/code>，第一次加回残差流。"
+   ],
+   [
+    17,
+    "x = x + blk.mlp(blk.mlp_norm(x))",
+    "<span class='shape-tag'>[32, 64, 64]<\/span> 第二次加回残差流，MLP 中间宽度 176。"
+   ],
+   [
+    18,
+    "logits = model.norm_f(x) @ model.embed.weight.T",
+    "<span class='shape-tag'>[32, 64, 65]<\/span> 每个位置对 65 个字符的打分。",
+    "和直接调用 <code>model(idx)<\/code> 比，实测最大差 0。"
+   ]
+  ]
+ },
+ {
+  "title": "频率表：每一对转多快",
+  "range": "rope_cos_sin 实测",
+  "summary": "θ<sub>i<\/sub> = base<sup>−2i/hd<\/sup>。第 0 对总是每个位置转 1 弧度；越往后越慢，最慢的一对接近每个位置 1/base 弧度。",
+  "lines": [
+   [
+    1,
+    "inv_freq = 1.0 / (10000.0 ** (torch.arange(0, 8, 2).float() / 8))",
+    "<strong>[1, 0.1, 0.01, 0.001]<\/strong>：hd = 8 时 4 对每个位置转的弧度，和答案 L21 一样。"
+   ],
+   [
+    2,
+    "2 * math.pi / inv_freq",
+    "<strong>[6.28, 62.8, 628.3, 6283.2]<\/strong>：每一对转一圈要几个位置。"
+   ],
+   [
+    3,
+    "cos, sin = rope_cos_sin(64, 8)",
+    "两张 <code>[64, 8]<\/code> 的表。"
+   ],
+   [
+    4,
+    "torch.atan2(sin[3, :4], cos[3, :4])",
+    "<strong>[3.0, 0.3, 0.03, 0.003]<\/strong>：用 <code>atan2<\/code> 从 cos、sin 反算出位置 3 的角度，就是 3 × θ。"
+   ],
+   [
+    5,
+    "torch.atan2(sin[63, :4], cos[63, :4])",
+    "<strong>[0.168, 0.0168, 0.63, 0.063]<\/strong>：位置 63。<code>atan2<\/code> 只给 −π 到 π 之间的角度，转了好几圈的会被折回来。",
+    "第 0 对实际转了 63 弧度，63 − 10 × 2π ≈ 0.168；第 1 对转了 6.3 弧度，6.3 − 2π ≈ 0.0168。第 2、3 对还没转满一圈，原样是 0.63、0.063。"
+   ],
+   [
+    6,
+    "63 / (2 * math.pi)",
+    "<strong>10.03<\/strong>：第 0 对到第 63 位转了 10 圈多。"
+   ],
+   [
+    7,
+    "cos[63, :4]",
+    "<strong>[0.986, 0.9999, 0.808, 0.998]<\/strong>：位置 63 的 cos。第 0 对转了 10 圈多，cos 又回到 0.986，和位置 0 差不多。"
+   ],
+   [
+    8,
+    "olmo = 1.0 / (500000.0 ** (torch.arange(0, 128, 2).float() / 128))",
+    "OLMo 2：hd = 128，64 对，base = 500,000。"
+   ],
+   [
+    9,
+    "2 * math.pi / olmo[[0, 1, 31, 63]]",
+    "<strong>[6.28, 7.71, 3,619, 2,559,196]<\/strong>：第 0、1、31、63 对转一圈要几个位置。最慢的一对要两百多万个位置。"
+   ],
+   [
+    10,
+    "(2 * math.pi / olmo > 4096).sum()",
+    "<strong>32<\/strong>：64 对里有 32 对，在 4,096 个位置（OLMo 2 的 max_position_embeddings）以内转不满一圈。"
+   ],
+   [
+    11,
+    "qwen = 1.0 / (1e6 ** (torch.arange(0, 128, 2).float() / 128))",
+    "Qwen3-8B：base = 1,000,000，hd = 128。"
+   ],
+   [
+    12,
+    "2 * math.pi / qwen[63]",
+    "<strong>5,063,256<\/strong>：最慢的一对转一圈要的位置数。base 越大，慢的对越慢。"
+   ]
+  ]
+ },
+ {
+  "title": "打分只看距离：一步一步验证",
+  "range": "test_scores_depend_only_on_distance 的例子",
+  "summary": "同一个 q、同一个 k，放到 16 个位置上，算出 16 × 16 的打分表。沿着对角线方向（m、n 同时加 1）每一格都一样。",
+  "callout": {
+   "type": "info",
+   "html": "<strong>为什么：<\/strong>每一对 (a, b) 都在平面上转。q 的第 i 对转 m·θ<sub>i<\/sub>，k 的第 i 对转 n·θ<sub>i<\/sub>，这一对对打分的贡献 = 两段长度相乘 × cos(原来的夹角 + (m − n)·θ<sub>i<\/sub>)，只和 m − n 有关。8 维的打分就是 4 对的贡献加起来，所以也只和 m − n 有关。“互动图解”实验 C 画出了打分随 m − n 变化的曲线。"
+  },
+  "lines": [
+   [
+    1,
+    "torch.manual_seed(0)",
+    "和 <code>test_scores_depend_only_on_distance<\/code> 用同一个随机数。"
+   ],
+   [
+    2,
+    "q, k = torch.randn(8), torch.randn(8)",
+    "两个 8 维的随机向量，当作同一个字的 q 和 k。",
+    "q = [1.541, −0.293, −2.179, 0.568, −1.085, −1.399, 0.403, 0.838]，k = [−0.719, −0.403, −0.597, 0.182, −0.857, 1.101, −1.071, 0.123]。"
+   ],
+   [
+    3,
+    "cos, sin = rope_cos_sin(16, 8)",
+    "16 个位置的表。"
+   ],
+   [
+    4,
+    "qr = apply_rope(q.expand(1, 1, 16, 8), cos, sin)[0, 0]",
+    "<span class='shape-tag'>[16, 8]<\/span> 把同一个 q 放到 16 个位置上，各转各的。"
+   ],
+   [
+    5,
+    "kr = apply_rope(k.expand(1, 1, 16, 8), cos, sin)[0, 0]",
+    "<span class='shape-tag'>[16, 8]<\/span> k 同样。"
+   ],
+   [
+    6,
+    "S = qr @ kr.T",
+    "<span class='shape-tag'>[16, 16]<\/span> S[m, n]：q 在位置 m、k 在位置 n 的打分（这里没除以 √hd）。"
+   ],
+   [
+    7,
+    "S[5, 3], S[15, 13], S[2, 0]",
+    "<strong>−2.2786、−2.2786、−2.2786<\/strong>：隔 2 个字，不管在哪儿，打分一样。"
+   ],
+   [
+    8,
+    "S[5, 1], S[3, 5]",
+    "<strong>1.2285、1.7906<\/strong>：隔 4 个字不一样；k 在 q 后面 2 个字（S[3, 5]）也不一样：RoPE 分得清前后。真正的模型里，因果 mask 会把 k 在后面的打分盖掉。"
+   ],
+   [
+    9,
+    "S[0, 0], q @ k",
+    "<strong>−0.5261、−0.5261<\/strong>：隔 0 个字时，打分就是原来的 q·k。"
+   ],
+   [
+    10,
+    "(S[1:, 1:] - S[:-1, :-1]).abs().max()",
+    "<strong>7.2e-07<\/strong>：整张表沿对角线方向最大的差，只是浮点舍入。"
+   ]
+  ]
+ },
+ {
+  "title": "参数量",
+  "range": "实测 p.numel()",
+  "summary": "RoPE 不加参数，也不存表。主实验 4 个模型的参数量都在下面。",
+  "lines": [
+   [
+    1,
+    "count = lambda mod: sum(p.numel() for p in mod.parameters())",
+    "<code>numel()<\/code> 是一个张量里有多少个数，全部加起来。"
+   ],
+   [
+    2,
+    "count(MultiHeadAttention(64, 8, n_kv_heads=2))",
+    "<strong>10,320<\/strong>：今天的注意力（8 个 Q 头、2 个 KV 头、QK-Norm）。"
+   ],
+   [
+    3,
+    "count(MultiHeadAttention(64, 8, n_kv_heads=2, rope=False))",
+    "<strong>10,320<\/strong>：不加 RoPE，一样多。RoPE 没有参数。"
+   ],
+   [
+    4,
+    "count(MinimalLM(65, 64, n_heads=8, n_kv_heads=2))",
+    "<strong>48,464<\/strong>：主实验的“8 头 RoPE”。"
+   ],
+   [
+    5,
+    "count(Day4LM(65, 64, n_heads=8, n_kv_heads=2))",
+    "<strong>48,464<\/strong>：主实验的“Day4 无位置”，参数一模一样。"
+   ],
+   [
+    6,
+    "count(Day4LM(65, 64, n_heads=8, n_kv_heads=2)) + 64 * 64",
+    "<strong>52,560<\/strong>：主实验的“位置向量”，多了一张 64 × 64 的表（64 个位置，每个 64 维）。"
+   ],
+   [
+    7,
+    "count(MinimalLM(65, 64, n_heads=1))",
+    "<strong>54,656<\/strong>：主实验的“1 头 RoPE”。1 个头时 k、v 也是 64 维，比 GQA 多 6,192 个。"
+   ],
+   [
+    8,
+    "count(MinimalLM(65, 64, n_layers=2, n_heads=8, n_kv_heads=2))",
+    "<strong>92,704<\/strong>：2 层，<code>test_model_matches_day4_and_generates<\/code> 查的就是它和 Day 4 一样。"
+   ],
+   [
+    9,
+    "sum(b.numel() for b in MinimalLM(65, 64).buffers())",
+    "<strong>0<\/strong>：模型里也没有存 cos、sin 表（buffer），每次 forward 现算。"
+   ],
+   [
+    10,
+    "4096 * 4096",
+    "<strong>16,777,216<\/strong>：假如 OLMo 2 7B（4,096 个位置、每个 4,096 维）用 GPT-2 那样的位置向量，这张表要这么多个参数。用 RoPE 是 0 个。"
+   ]
+  ]
+ }
+];
+
+// 实验 C、D 用的随机 q、k：torch.manual_seed(s); q, k = torch.randn(hd), torch.randn(hd)（保留 6 位小数）
+const RAND = {"4": [[[1.540996, -0.293429, -2.178789, 0.568431], [-1.084522, -1.398595, 0.403347, 0.838026]], [[0.661352, 0.266924, 0.061677, 0.621317], [-0.451906, -0.16613, -1.522768, 0.381684]], [[0.392297, -0.223564, -0.3195, -1.205037], [1.044464, -0.633228, 0.573107, 0.540947]], [[0.803276, 0.174833, 0.088978, -0.613718], [0.046182, -1.368259, 0.337495, 1.011116]], [[-1.605276, 0.232486, 2.23987, 0.847294], [1.200644, -0.40155, -1.42602, 0.903932]], [[-0.486781, -0.603822, -0.558096, 0.667524], [-0.197415, 1.942783, -1.401702, -0.762557]], [[-1.874399, -0.993663, 0.718467, -0.698454], [-1.471555, 0.1777, 1.455674, 0.640313]], [[-0.146795, 0.786141, 0.946822, -1.114344], [1.69079, -0.894828, -0.355625, 1.232386]]], "8": [[[1.540996, -0.293429, -2.178789, 0.568431, -1.084522, -1.398595, 0.403347, 0.838026], [-0.719258, -0.403344, -0.596635, 0.182036, -0.856675, 1.100604, -1.071187, 0.122701]], [[0.661352, 0.266924, 0.061677, 0.621317, -0.451906, -0.16613, -1.522768, 0.381684], [-1.027609, -0.563053, -0.892291, -0.05825, -0.19551, -0.965636, 0.422415, 0.267317]], [[0.392297, -0.223564, -0.3195, -1.205037, 1.044464, -0.633228, 0.573107, 0.540947], [-0.391906, -1.042679, 1.318617, 0.747639, -1.326481, -1.241297, -0.102805, -0.949763]], [[0.803276, 0.174833, 0.088978, -0.613718, 0.046182, -1.368259, 0.337495, 1.011116], [-1.435179, 0.977432, 0.52205, 1.237917, -0.864636, 0.298961, 0.419219, -0.079854]], [[-1.605276, 0.232486, 2.23987, 0.847294, 1.200644, -0.40155, -1.42602, 0.903932], [0.855716, 0.688881, 0.884986, 1.770643, -0.080943, 0.051264, -0.868757, -0.275746]], [[-0.486781, -0.603822, -0.558096, 0.667524, -0.197415, 1.942783, -1.401702, -0.762557], [0.631213, -0.899135, -0.557793, 0.690719, 0.222459, -0.666225, 0.684642, 0.574002]], [[-1.874399, -0.993663, 0.718467, -0.698454, -1.471555, 0.1777, 1.455674, 0.640313], [1.93553, -1.140155, -0.165625, 0.391951, 1.094618, -0.444776, -1.070177, -2.571137]], [[-0.146795, 0.786141, 0.946822, -1.114344, 1.69079, -0.894828, -0.355625, 1.232386], [0.138173, -1.682199, 0.317678, 0.132807, 0.137324, 0.240546, 1.395451, 1.347023]]], "16": [[[-1.12584, -1.15236, -0.250579, -0.433879, 0.84871, 0.692009, -0.316013, -2.11522, 0.322275, -1.263335, 0.349983, 0.308134, 0.119842, 1.237658, 1.116777, -0.247278], [-1.352654, -1.695931, 0.566651, 0.793508, 0.598839, -1.555095, -0.34136, 1.853006, 0.750189, -0.585497, -0.173397, 0.183478, 1.389366, 1.586334, 0.946298, -0.843677]], [[-1.525596, -0.750232, -0.653981, -1.609485, -0.100167, -0.609189, -0.979772, -1.609096, -0.712145, 0.303722, -0.777314, -0.251455, -0.22227, 1.687113, 0.228425, 0.467636], [-0.696972, -1.160761, 0.699542, 0.199082, 0.865692, 0.244404, -0.662912, 0.807308, 1.101681, -0.175936, -2.245558, -1.446458, 0.061155, -0.617745, -0.798069, -0.131623]], [[-1.040801, 0.916604, -1.304191, -1.109678, -1.218778, 1.167592, -1.057392, -0.118839, -0.90784, 0.345222, -0.571334, -0.235109, 1.007606, -0.752881, -0.224999, -0.432686], [-1.507144, -0.458561, -0.848001, 0.526604, 0.029916, -0.049838, 1.065078, 0.886037, 0.464018, -0.498632, 0.128864, 2.763067, 0.140476, 1.119102, 0.315232, 1.752777]], [[-0.076644, 0.359882, -0.782017, 0.071528, 0.664839, -0.28678, 1.620551, -1.596708, -0.051681, -0.305976, 0.248502, -0.222561, 0.913152, 0.204341, 0.573985, 0.416331], [0.261501, 0.931124, -0.514462, -1.651666, 1.046023, 0.522187, -0.166809, 0.053033, 0.563763, 2.256557, 1.86926, -1.195234, 0.997922, 0.45918, 2.436397, -0.146808]], [[-0.941416, 1.263247, -0.183769, 0.150505, 0.107502, -0.278032, -2.602135, 0.624458, -0.868363, -0.205056, 0.397561, 0.669926, -0.053707, 0.046695, -1.767114, -2.12046], [1.519097, -0.668198, 0.003078, -0.153548, 1.139615, -0.230187, 1.187733, 0.767735, -0.758833, -0.185343, -0.855791, -0.23464, -0.42153, 0.848836, -0.677576, -0.944541]], [[1.84233, 0.518887, -1.711922, -1.701379, 2.019419, -0.268614, -0.130718, -1.437414, 0.390768, -0.018968, -1.352687, -0.730817, 0.987922, -0.419408, -0.584896, -0.782335], [2.779863, 1.222025, -0.336449, -0.965061, -0.129663, -0.601766, 0.144999, -0.149827, -0.4374, 0.779234, -0.058339, -2.030495, 1.482932, 0.494038, 0.249219, 1.747031]], [[-1.211305, 0.630359, -1.471304, -1.335199, -0.489667, 0.131742, 0.329497, 0.326429, -0.48055, 1.10316, 2.548506, 0.300635, -0.543218, -1.084129, 1.461237, -1.62793], [-1.480071, -1.063065, 0.363014, 0.399467, 0.145658, -0.734478, -0.987256, 1.851219, -1.343734, 0.853527, 0.881135, -0.65219, 0.580969, 0.35608, 0.016046, 0.401857]], [[-0.820135, 0.395631, 0.898908, -1.388404, -0.166996, 0.28515, -0.641092, -0.893655, 0.926543, -0.535512, -1.159721, -0.460157, 0.708539, 1.012755, 0.230397, 1.090165], [-1.582665, -0.324567, 1.926367, -0.330012, 0.198444, 0.782073, 1.039108, -0.724511, -0.20934, -0.215341, -1.81573, -0.345242, -2.061478, 0.674101, -1.323346, -1.359769]]]};
+
+function escapeHtml(s) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+const PY_KEYWORDS = new Set([
+  "import", "from", "as", "class", "def", "return", "if", "else", "elif",
+  "for", "in", "not", "and", "or", "assert", "True", "False", "None",
+  "try", "except", "pass", "with", "lambda", "is"
+]);
+
+const PY_TOKEN_RE = /("""[\s\S]*?"""|"""[\s\S]*$|^[^"]*"""|f?"(?:\\.|[^"\\])*"|f?'(?:\\.|[^'\\])*'|#.*$|@[A-Za-z_][\w.]*|\b\d+(?:\.\d+)?(?:e[+-]?\d+)?\b|\b[A-Za-z_]\w*\b)/gm;
+
+function highlightPython(line, inDocstring) {
+  if (!line) return { html: "&nbsp;", inDocstring };
+  const tripleCount = (line.match(/"""/g) || []).length;
+  if (inDocstring) {
+    const nextState = tripleCount % 2 === 1 ? false : true;
+    return { html: `<span class="tok-str">${escapeHtml(line)}</span>`, inDocstring: nextState };
+  }
+  if (line.trimStart().startsWith('"""')) {
+    const nextState = tripleCount === 1 ? true : false;
+    return { html: `<span class="tok-str">${escapeHtml(line)}</span>`, inDocstring: nextState };
+  }
+
+  let out = "";
+  let last = 0;
+  let prevWord = "";
+  PY_TOKEN_RE.lastIndex = 0;
+  let m;
+  while ((m = PY_TOKEN_RE.exec(line)) !== null) {
+    if (m.index > last) out += escapeHtml(line.slice(last, m.index));
+    const tok = m[0];
+    const esc = escapeHtml(tok);
+    if (tok.startsWith("#")) {
+      out += `<span class="tok-cmt">${esc}</span>`;
+    } else if (tok.startsWith('"') || tok.startsWith("'") || tok.startsWith('f"') || tok.startsWith("f'")) {
+      out += `<span class="tok-str">${esc}</span>`;
+    } else if (tok.startsWith("@")) {
+      out += `<span class="tok-dec">${esc}</span>`;
+    } else if (/^\d/.test(tok)) {
+      out += `<span class="tok-num">${esc}</span>`;
+    } else if (PY_KEYWORDS.has(tok)) {
+      out += `<span class="tok-kw">${esc}</span>`;
+      prevWord = tok;
+    } else if (prevWord === "class") {
+      out += `<span class="tok-cls">${esc}</span>`;
+      prevWord = "";
+    } else if (prevWord === "def") {
+      out += `<span class="tok-fn">${esc}</span>`;
+      prevWord = "";
+    } else {
+      out += esc;
+      prevWord = "";
+    }
+    last = m.index + tok.length;
+  }
+  if (last < line.length) out += escapeHtml(line.slice(last));
+  return { html: out, inDocstring: false };
+}
+
+function renderSections(containerId, sections) {
+  const root = document.getElementById(containerId);
+  let inDoc = false;
+  root.innerHTML = sections.map(sec => {
+    const rows = sec.lines.map(([ln, code, note, example]) => {
+      const res = highlightPython(code, inDoc);
+      inDoc = res.inDocstring;
+      const isBlank = code.trim() === "";
+      const exBlock = example
+        ? `<div class="ex"><span class="ex-tag">举例</span>${example}</div>`
+        : "";
+      return `
+        <tr class="line-row ${isBlank ? "blank-row" : ""}" data-ln="${ln}">
+          <td class="code-cell"><div class="code-inner"><span class="ln">${ln}</span><span class="src">${res.html}</span></div></td>
+          <td class="note-cell">${isBlank ? "（空行）" : note + exBlock}</td>
+        </tr>
+      `;
+    }).join("");
+
+    const callout = [].concat(sec.callout || [])
+      .map(c => `<div class="callout ${c.type}">${c.html}</div>`)
+      .join("");
+
+    return `
+      <section class="section-card">
+        <div class="section-head">
+          <h2>${sec.title}</h2>
+          <span class="range">${sec.range}</span>
+        </div>
+        <div class="section-summary">${sec.summary}</div>
+        <table class="line-table"><tbody>${rows}</tbody></table>
+        ${callout}
+      </section>
+    `;
+  }).join("");
+
+  root.addEventListener("click", (e) => {
+    const row = e.target.closest(".line-row");
+    if (!row || row.classList.contains("blank-row")) return;
+    const wasSelected = row.classList.contains("selected");
+    root.querySelectorAll(".line-row.selected").forEach(r => r.classList.remove("selected"));
+    if (!wasSelected) row.classList.add("selected");
+  });
+}
+
+renderSections("tab-sol", SOL_SECTIONS);
+renderSections("tab-todo", TODO_SECTIONS);
+renderSections("tab-pit", PIT_SECTIONS);
+renderSections("tab-shape", SHAPE_SECTIONS);
+
+// Tabs
+document.querySelectorAll(".tab-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+  });
+});
+
+// Toggle Examples
+const toggleExBtn = document.getElementById("toggle-ex");
+toggleExBtn.addEventListener("click", () => {
+  const hidden = document.body.classList.toggle("hide-ex");
+  toggleExBtn.textContent = hidden ? "显示举例" : "隐藏举例";
+});
+
+
+// ---------- Day 5 互动实验 ----------
+function fmtW(v, n = 3) {
+  if (v === -Infinity) return "-inf";
+  if (v === Infinity) return "inf";
+  if (Number.isNaN(v)) return "nan";
+  const r = +v.toFixed(n);
+  return String(Object.is(r, -0) ? 0 : r);
+}
+function fmtF(v, n = 3) {  // 固定位数，负号用 −
+  let s = v.toFixed(n);
+  if (/^-0\.?0*$/.test(s)) s = s.slice(1);
+  return s.replace("-", "−");
+}
+function fmtI(n) { return n < 0 ? "−" + (-n) : String(n); }
+function fmtInt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
+function fmtBig(x) {  // 位置数、圈数这类量：大的用千分位，小的用有效数字
+  const a = Math.abs(x);
+  if (a >= 10000) return fmtInt(Math.round(x));
+  if (a >= 100) return fmtW(x, 1);
+  if (a >= 1) return fmtW(x, 2);
+  if (a === 0) return "0";
+  if (a >= 0.001) return String(+x.toPrecision(3));
+  return x.toExponential(2);
+}
+function fmtTheta(t) { return t >= 0.001 ? String(+t.toPrecision(3)) : t.toExponential(2); }
+// 和 rope_cos_sin 的 L21 一样：θ_i = 1 / base^(2i / hd)
+function thetas(hd, base) { return Array.from({ length: hd / 2 }, (_, i) => 1 / Math.pow(base, (2 * i) / hd)); }
+
+// ===== 实验 A：平面旋转 =====
+const RA_PRESETS = [[[1, 0], [1, 0]], [[2, 1], [1, 3]], [[1, 1], [-1, 0.5]]];
+// 和 rotate_2d 一样：x' = x·cos − y·sin，y' = x·sin + y·cos
+function rot2(v, a) { const c = Math.cos(a), s = Math.sin(a); return [v[0] * c - v[1] * s, v[0] * s + v[1] * c]; }
+function dot2(a, b) { return a[0] * b[0] + a[1] * b[1]; }
+function labA(q, k, m, n, theta) {
+  const qr = rot2(q, m * theta), kr = rot2(k, n * theta);
+  return { qr, kr, score: dot2(qr, kr), rel: dot2(q, rot2(k, (n - m) * theta)) };
+}
+const raState = { p: 0, m: 5, n: 3, t: 100 };
+const raM = document.getElementById("ra-m"), raN = document.getElementById("ra-n"), raT = document.getElementById("ra-t");
+const vec2 = v => `(${fmtF(v[0])}, ${fmtF(v[1])})`;
+function svgArrow(x0, y0, x1, y1, color, width, opacity) {
+  const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy);
+  if (L < 1e-9) return "";
+  const ux = dx / L, uy = dy / L, h = Math.min(10, L * 0.45), w = h * 0.5;
+  const bx = x1 - ux * h, by = y1 - uy * h;
+  const pts = [[x1, y1], [bx - uy * w, by + ux * w], [bx + uy * w, by - ux * w]].map(([a, b]) => `${a.toFixed(1)},${b.toFixed(1)}`).join(" ");
+  return `<line x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" stroke="${color}" stroke-width="${width}" stroke-opacity="${opacity}" stroke-linecap="round"></line>` +
+    `<polygon points="${pts}" fill="${color}" fill-opacity="${opacity}"></polygon>`;
+}
+function wrapPi(a) { let r = a % (2 * Math.PI); if (r > Math.PI) r -= 2 * Math.PI; if (r <= -Math.PI) r += 2 * Math.PI; return r; }
+function updateRa() {
+  const [q, k] = RA_PRESETS[raState.p];
+  const { m, n } = raState, theta = raState.t / 100;
+  raM.value = m; raN.value = n; raT.value = raState.t;
+  document.getElementById("ra-m-val").textContent = `m = ${m}`;
+  document.getElementById("ra-n-val").textContent = `n = ${n}`;
+  document.getElementById("ra-t-val").textContent = `θ = ${theta.toFixed(2)}`;
+  document.querySelectorAll(".ra-preset").forEach(b => b.classList.toggle("on", +b.dataset.p === raState.p));
+  const r = labA(q, k, m, n, theta);
+  // 画图：中心 (130, 130)，最长的向量画成 100 像素
+  const nq = Math.hypot(...q), nk = Math.hypot(...k), sc = 100 / Math.max(nq, nk);
+  const P = v => [130 + v[0] * sc, 130 - v[1] * sc];
+  const QC = "#2563eb", KC = "#059669";
+  let g = `<line x1="10" y1="130" x2="250" y2="130" stroke="#cbd5e1" stroke-width="1"></line><line x1="130" y1="10" x2="130" y2="250" stroke="#cbd5e1" stroke-width="1"></line>`;
+  g += `<circle cx="130" cy="130" r="${(nq * sc).toFixed(1)}" fill="none" stroke="#e2e8f0" stroke-width="1"></circle>`;
+  if (Math.abs(nk - nq) > 1e-9) g += `<circle cx="130" cy="130" r="${(nk * sc).toFixed(1)}" fill="none" stroke="#e2e8f0" stroke-width="1"></circle>`;
+  g += svgArrow(130, 130, ...P(q), QC, 2, 0.28) + svgArrow(130, 130, ...P(k), KC, 2, 0.28);
+  // 转完的 q、k 之间的夹角，画一段弧
+  const aq = Math.atan2(r.qr[1], r.qr[0]), ak = Math.atan2(r.kr[1], r.kr[0]), dA = wrapPi(aq - ak);
+  if (Math.abs(dA) > 1e-6) {
+    const R = 26, x0 = 130 + R * Math.cos(ak), y0 = 130 - R * Math.sin(ak), x1 = 130 + R * Math.cos(aq), y1 = 130 - R * Math.sin(aq);
+    g += `<path d="M ${x0.toFixed(1)} ${y0.toFixed(1)} A ${R} ${R} 0 0 ${dA > 0 ? 0 : 1} ${x1.toFixed(1)} ${y1.toFixed(1)}" fill="none" stroke="#64748b" stroke-width="1.5"></path>`;
+  }
+  g += svgArrow(130, 130, ...P(r.qr), QC, 2.5, 1) + svgArrow(130, 130, ...P(r.kr), KC, 2.5, 1);
+  const lab = (v, t) => { const [x, y] = P(v), L = Math.hypot(x - 130, y - 130) || 1; return `<text class="svg-lab" x="${(x + (x - 130) / L * 12 - 4).toFixed(1)}" y="${(y + (y - 130) / L * 12 + 4).toFixed(1)}">${t}</text>`; };
+  g += lab(r.qr, "q") + lab(r.kr, "k");
+  document.getElementById("ra-svg").innerHTML = g;
+
+  const d = m - n;
+  const shifts = [10, 20, 40].map(s => ({ s, v: labA(q, k, m + s, n + s, theta).score }));
+  const swapped = labA(q, k, n, m, theta).score;
+  document.getElementById("ra-calc").innerHTML = `
+    <span class="k">θ</span><span class="v">${theta.toFixed(2)} 弧度（${fmtW(theta * 180 / Math.PI, 1)}°）</span>
+    <span class="k">q 转 m·θ</span><span class="v">${m} × ${theta.toFixed(2)} = ${fmtW(m * theta, 2)} 弧度 → q' = ${vec2(r.qr)}</span>
+    <span class="k">k 转 n·θ</span><span class="v">${n} × ${theta.toFixed(2)} = ${fmtW(n * theta, 2)} 弧度 → k' = ${vec2(r.kr)}</span>
+    <span class="k">打分 q'·k'</span><span class="v"><strong>${fmtF(r.score)}</strong></span>
+    <span class="k">只转 k，转 (n − m)·θ</span><span class="v">q · R(${fmtI(n - m)}·θ) k = <strong>${fmtF(r.rel)}</strong>（一样）</span>
+    <span class="k">m − n</span><span class="v">${fmtI(d)}</span>
+    <span class="k">同样差 ${fmtI(d)} 的位置</span><span class="v">${shifts.map(x => `(${m + x.s}, ${n + x.s})：${fmtF(x.v)}`).join("；")}</span>
+    <span class="k">长度</span><span class="v">|q| = |q'| = ${fmtF(Math.hypot(...r.qr))}，|k| = |k'| = ${fmtF(Math.hypot(...r.kr))}</span>`;
+  const note = document.getElementById("ra-note");
+  note.className = "lab-note good";
+  if (raState.t === 0) {
+    note.className = "lab-note warn";
+    note.innerHTML = `θ = 0：谁都不转，打分就是原来的 q·k = ${fmtF(dot2(q, k))}，和 m、n 都无关。这就是 Day 4：模型分不清位置。`;
+  } else if (d === 0) {
+    note.innerHTML = `m = n：两个向量转了同样的角度，夹角不变，打分等于原来的 q·k = ${fmtF(dot2(q, k))}。`;
+  } else {
+    const sym = Math.abs(swapped - r.score) < 1e-9;
+    note.innerHTML = `打分只取决于 m − n = ${fmtI(d)}：上面几组位置差都是 ${fmtI(d)}，打分都是 ${fmtF(r.score)}。` + (sym
+      ? (raState.p === 0
+        ? `交换 m、n（差 ${fmtI(-d)}）打分还是 ${fmtF(swapped)}：q、k 方向相同时，cos(${fmtI(d)}θ) = cos(${fmtI(-d)}θ)，分不出前后。换一组 q、k 看看。`
+        : `交换 m、n（差 ${fmtI(-d)}）打分还是 ${fmtF(swapped)}：这个 θ 下碰巧一样。`)
+      : `交换 m、n（差 ${fmtI(-d)}）打分变成 ${fmtF(swapped)}：q、k 方向不同时，RoPE 分得清谁在前、谁在后。`);
+  }
+}
+raM.addEventListener("input", () => { raState.m = parseInt(raM.value, 10); updateRa(); });
+raN.addEventListener("input", () => { raState.n = parseInt(raN.value, 10); updateRa(); });
+raT.addEventListener("input", () => { raState.t = parseInt(raT.value, 10); updateRa(); });
+document.querySelectorAll(".ra-preset").forEach(b => b.addEventListener("click", () => { raState.p = +b.dataset.p; updateRa(); }));
+document.getElementById("ra-plus").addEventListener("click", () => { const s = Math.min(5, 50 - Math.max(raState.m, raState.n)); raState.m += s; raState.n += s; updateRa(); });
+document.getElementById("ra-minus").addEventListener("click", () => { const s = Math.min(5, raState.m, raState.n); raState.m -= s; raState.n -= s; updateRa(); });
+document.getElementById("ra-swap").addEventListener("click", () => { [raState.m, raState.n] = [raState.n, raState.m]; updateRa(); });
+document.getElementById("ra-one").addEventListener("click", () => { raState.t = 100; updateRa(); });
+updateRa();
+
+// ===== 实验 B：频率钟表 =====
+function labB(hd, base, m) {
+  return thetas(hd, base).map((th, i) => {
+    const angle = m * th;
+    return { i, theta: th, period: (2 * Math.PI) / th, angle, turns: angle / (2 * Math.PI), cos: Math.cos(angle), sin: Math.sin(angle) };
+  });
+}
+const fcState = { hd: 8, base: 10000, m: 1 };
+const fcM = document.getElementById("fc-m"), fcNum = document.getElementById("fc-m-num");
+function clockSvg(p, size) {
+  const c = size / 2, R = c - 3, x = c + R * 0.86 * p.cos, y = c - R * 0.86 * p.sin;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true">` +
+    `<circle cx="${c}" cy="${c}" r="${R}" fill="#fff" stroke="#cbd5e1" stroke-width="1"></circle>` +
+    `<line x1="${c + R - 4}" y1="${c}" x2="${c + R}" y2="${c}" stroke="#94a3b8" stroke-width="1.5"></line>` +
+    `<line x1="${c}" y1="${c}" x2="${x.toFixed(2)}" y2="${y.toFixed(2)}" stroke="#2563eb" stroke-width="2" stroke-linecap="round"></line>` +
+    `<circle cx="${c}" cy="${c}" r="2" fill="#2563eb"></circle></svg>`;
+}
+function updateFc() {
+  const { hd, base } = fcState;
+  let m = fcState.m;
+  if (!Number.isFinite(m) || m < 0) m = 0;
+  m = Math.min(Math.round(m), 1000000);
+  fcState.m = m;
+  fcM.value = Math.min(m, 256);
+  if (document.activeElement !== fcNum || +fcNum.value !== m) fcNum.value = m;
+  document.querySelectorAll(".fc-hd").forEach(b => b.classList.toggle("on", +b.dataset.hd === hd));
+  document.querySelectorAll(".fc-base").forEach(b => b.classList.toggle("on", +b.dataset.b === base));
+  const ps = labB(hd, base, m), h = hd / 2, small = hd > 16;
+  document.getElementById("fc-view").innerHTML = ps.map(p => {
+    const cls = "clock" + (small ? " small" : "") + (p.period > 64 ? " slow" : "");
+    const head = small ? `<b>${p.i}</b>` : `<b>第 ${p.i} 对</b><br>维 ${p.i}、${p.i + h}`;
+    const body = small ? `<br>${fmtF(p.cos, 2)}` :
+      `<br>θ = ${fmtTheta(p.theta)}<br>一圈 ${fmtBig(p.period)} 个位置<br>转了 ${fmtBig(p.turns)} 圈<br>cos = <b>${fmtF(p.cos, 4)}</b>`;
+    return `<div class="${cls}" title="第 ${p.i} 对：θ = ${fmtTheta(p.theta)}，一圈 ${fmtBig(p.period)} 个位置">${clockSvg(p, small ? 40 : 64)}${head}${body}</div>`;
+  }).join("");
+  const nSlowTrain = ps.filter(p => p.period > 64).length;
+  const notFull = ps.filter(p => p.turns < 1).length;
+  const cosList = (small ? [...ps.slice(0, 4), null, ...ps.slice(-4)] : ps).map(p => (p ? fmtF(p.cos, 4) : "…")).join(", ");
+  const last = ps[ps.length - 1];
+  document.getElementById("fc-calc").innerHTML = `
+    <span class="k">对数</span><span class="v">hd / 2 = ${h}</span>
+    <span class="k">最快的一对</span><span class="v">θ<sub>0</sub> = 1 弧度，一圈 ${fmtBig(ps[0].period)} 个位置</span>
+    <span class="k">最慢的一对</span><span class="v">θ<sub>${h - 1}</sub> = ${fmtTheta(last.theta)} 弧度，一圈 ${fmtBig(last.period)} 个位置</span>
+    <span class="k">第 ${m} 行的 cos（前一半，后一半一样）</span><span class="v">[${cosList}]</span>
+    <span class="k">到位置 ${m} 还没转满一圈</span><span class="v">${notFull} / ${h} 对</span>
+    <span class="k">64 个位置以内转不满一圈</span><span class="v">${nSlowTrain} / ${h} 对（带蓝框的钟表）</span>`;
+  const note = document.getElementById("fc-note");
+  note.className = "lab-note good";
+  if (m === 0) {
+    note.innerHTML = "位置 0：所有指针都朝右（角度 0），cos 全是 1，sin 全是 0。位置 0 的 q、k 不转。";
+  } else {
+    const back = ps.filter(p => p.turns >= 1 && p.cos > 0.95);
+    let s = `第 0 对转了 ${fmtBig(ps[0].turns)} 圈（cos = ${fmtF(ps[0].cos, 3)}）；最慢的第 ${h - 1} 对只转了 ${fmtBig(last.turns)} 圈（cos = ${fmtF(last.cos, 4)}）。`;
+    if (back.length) {
+      note.className = "lab-note warn";
+      s += `第 ${back.map(p => p.i).slice(0, 6).join("、")}${back.length > 6 ? " 等" : ""} 对已经转了一圈以上，现在又差不多回到起点（cos 接近 1）：光看这几对，位置 ${m} 和位置 0 很像，要靠转得慢的对来区分。`;
+    } else if (m <= 3) {
+      s += "相邻的几个位置，主要靠转得快的对来区分。";
+    }
+    if (base === 500000 && hd === 128) s += ` base = 500,000、hd = 128 就是 OLMo 2：${nSlowTrain} 对在 64 个位置以内转不满一圈，${ps.filter(p => p.period > 4096).length} 对在 4,096 个位置以内转不满一圈。`;
+    note.innerHTML = s;
+  }
+}
+fcM.addEventListener("input", () => { fcState.m = parseInt(fcM.value, 10); updateFc(); });
+fcNum.addEventListener("input", () => { const v = parseInt(fcNum.value, 10); fcState.m = Number.isFinite(v) ? v : 0; updateFc(); });
+document.querySelectorAll(".fc-hd").forEach(b => b.addEventListener("click", () => { fcState.hd = +b.dataset.hd; updateFc(); }));
+document.querySelectorAll(".fc-base").forEach(b => b.addEventListener("click", () => { fcState.base = +b.dataset.b; updateFc(); }));
+document.querySelectorAll(".fc-jump").forEach(b => b.addEventListener("click", () => { fcState.m = +b.dataset.m; updateFc(); }));
+updateFc();
+
+// ===== 实验 C：打分随距离的曲线 =====
+// q 在位置 m、k 在位置 m − d 时的打分（不除以 √hd）。只和 d 有关，所以按 m = d、n = 0 算：第 i 对是 (q_i, q_{i+h}) 转 d·θ_i 以后，和 (k_i, k_{i+h}) 的点积
+function scoreAt(q, k, th, d) {
+  const h = th.length;
+  let s = 0;
+  for (let i = 0; i < h; i++) {
+    const c = Math.cos(d * th[i]), sn = Math.sin(d * th[i]), a = q[i], b = q[i + h];
+    s += (a * c - b * sn) * k[i] + (b * c + a * sn) * k[i + h];
+  }
+  return s;
+}
+function scoreCurve(q, k, hd, base, dmax) {
+  const th = thetas(hd, base);
+  return Array.from({ length: dmax + 1 }, (_, d) => scoreAt(q, k, th, d));
+}
+function pairContrib(q, k, th, d) {
+  const h = th.length;
+  return th.map((t, i) => {
+    const amp = Math.hypot(q[i], q[i + h]) * Math.hypot(k[i], k[i + h]);
+    const phi = Math.atan2(q[i + h], q[i]) - Math.atan2(k[i + h], k[i]);
+    const c = Math.cos(d * t), s = Math.sin(d * t);
+    return { i, amp, phi: wrapPi(phi), val: (q[i] * c - q[i + h] * s) * k[i] + (q[i + h] * c + q[i] * s) * k[i + h] };
+  });
+}
+function scVectors(p, hd, seed) {
+  const h = hd / 2;
+  if (p === "test") return RAND[hd][0];
+  if (p === "rand") return RAND[hd][seed];
+  const v = Array(hd).fill(0);
+  if (p === "ones") return [Array(hd).fill(1), Array(hd).fill(1)];
+  if (p === "p0") { v[0] = 1; return [v, v.slice()]; }
+  v[h - 1] = 1;  // 最后一对：第 h−1 维和第 hd−1 维
+  return [v, v.slice()];
+}
+const scState = { p: "test", seed: 1, hd: 8, base: 10000, dmax: 256, d: 2 };
+const scD = document.getElementById("sc-d");
+function rangeStats(arr, lo, hi) {
+  let mx = -Infinity, mn = Infinity, imx = lo, imn = lo;
+  for (let d = lo; d <= hi && d < arr.length; d++) {
+    if (arr[d] > mx) { mx = arr[d]; imx = d; }
+    if (arr[d] < mn) { mn = arr[d]; imn = d; }
+  }
+  return { mx, mn, imx, imn };
+}
+const SC = { x0: 56, x1: 744, y0: 18, y1: 208 };
+function updateSc() {
+  const { p, hd, base, dmax } = scState;
+  if (scState.d > dmax) scState.d = dmax;
+  const d = scState.d;
+  scD.max = dmax; scD.value = d;
+  document.getElementById("sc-d-val").textContent = `d = ${d}`;
+  document.querySelectorAll(".sc-preset").forEach(b => b.classList.toggle("on", b.dataset.p === p));
+  document.querySelectorAll(".sc-hd").forEach(b => b.classList.toggle("on", +b.dataset.hd === hd));
+  document.querySelectorAll(".sc-base").forEach(b => b.classList.toggle("on", +b.dataset.b === base));
+  document.querySelectorAll(".sc-max").forEach(b => b.classList.toggle("on", +b.dataset.d === dmax));
+  const [q, k] = scVectors(p, hd, scState.seed);
+  const th = thetas(hd, base), curve = scoreCurve(q, k, hd, base, dmax);
+  const pc = pairContrib(q, k, th, d);
+  const bound = pc.reduce((s, x) => s + x.amp, 0) || 1;
+  const X = t => SC.x0 + (SC.x1 - SC.x0) * t / dmax, Y = v => SC.y0 + (SC.y1 - SC.y0) * (1 - (v + bound) / (2 * bound));
+  let g = `<rect x="${X(0).toFixed(1)}" y="${SC.y0}" width="${(X(Math.min(63, dmax)) - X(0)).toFixed(1)}" height="${SC.y1 - SC.y0}" fill="#eff6ff"></rect>`;
+  if (dmax > 63) g += `<line x1="${X(63).toFixed(1)}" y1="${SC.y0}" x2="${X(63).toFixed(1)}" y2="${SC.y1}" stroke="#93c5fd" stroke-width="1"></line>`;
+  let zone = "";  // 区域标签最后画，压在曲线上面
+  if (dmax <= 63 || X(63) - X(0) >= 110) {  // 浅蓝区域够宽：标签放在区域里
+    zone += `<text class="svg-lab muted" x="${(X(0) + 4).toFixed(1)}" y="${SC.y0 + 13}">见过的距离 0–63</text>`;
+    if (dmax > 63) zone += `<text class="svg-lab muted" x="${(X(63) + 6).toFixed(1)}" y="${SC.y0 + 13}">没见过的距离</text>`;
+  } else {  // 太窄：合成一个标签放在分界线右边
+    zone += `<text class="svg-lab muted" x="${(X(63) + 6).toFixed(1)}" y="${SC.y0 + 13}">← 浅蓝：见过的距离 0–63；右边：没见过的距离</text>`;
+  }
+  for (const v of [-bound, 0, bound]) {
+    g += `<line x1="${SC.x0}" y1="${Y(v).toFixed(1)}" x2="${SC.x1}" y2="${Y(v).toFixed(1)}" stroke="${v === 0 ? "#cbd5e1" : "#eef2f7"}" stroke-width="1"></line>` +
+      `<text class="svg-lab tick" x="${SC.x0 - 6}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end">${fmtF(v, 2)}</text>`;
+  }
+  const ticks = [0, 63].concat([0.25, 0.5, 0.75, 1].map(f => Math.round(dmax * f))).filter((t, i, a) => t <= dmax && a.indexOf(t) === i && (t === 63 || t === 0 || Math.abs(t - 63) > dmax * 0.06));
+  for (const t of ticks) g += `<text class="svg-lab tick" x="${X(t).toFixed(1)}" y="${SC.y1 + 16}" text-anchor="middle">${fmtInt(t)}</text>`;
+  g += `<text class="svg-lab tick" x="${(SC.x1).toFixed(1)}" y="${SC.y1 + 32}" text-anchor="end">距离 d（q 和 k 隔了几个字）</text>`;
+  g += `<polyline points="${curve.map((v, t) => `${X(t).toFixed(1)},${Y(v).toFixed(1)}`).join(" ")}" fill="none" stroke="#2563eb" stroke-width="2" stroke-linejoin="round"></polyline>`;
+  g += `<line x1="${X(d).toFixed(1)}" y1="${SC.y0}" x2="${X(d).toFixed(1)}" y2="${SC.y1}" stroke="#64748b" stroke-width="1"></line>` +
+    `<circle cx="${X(d).toFixed(1)}" cy="${Y(curve[d]).toFixed(1)}" r="5" fill="#2563eb" stroke="#fff" stroke-width="2"></circle>`;
+  g += zone;
+  g += `<rect id="sc-hit" x="${SC.x0}" y="0" width="${SC.x1 - SC.x0}" height="250" fill="transparent"></rect>`;
+  document.getElementById("sc-svg").innerHTML = g;
+
+  const seen = rangeStats(curve, 0, Math.min(63, dmax)), unseen = dmax > 63 ? rangeStats(curve, 64, dmax) : null;
+  const vshort = v => "[" + v.map(x => fmtF(x, 2)).join(", ") + "]";
+  document.getElementById("sc-calc").innerHTML = `
+    <span class="k">q</span><span class="v">${vshort(q)}</span>
+    <span class="k">k</span><span class="v">${vshort(k)}</span>
+    <span class="k">d = 0（就是 q·k）</span><span class="v">${fmtF(curve[0], 4)}</span>
+    <span class="k">d = ${d}</span><span class="v"><strong>${fmtF(curve[d], 4)}</strong></span>
+    <span class="k">0–${Math.min(63, dmax)}（训练时见过）</span><span class="v">最大 ${fmtF(seen.mx, 3)}（d = ${seen.imx}），最小 ${fmtF(seen.mn, 3)}（d = ${seen.imn}）</span>
+    <span class="k">64–${fmtInt(dmax)}（没见过）</span><span class="v">${unseen ? `最大 ${fmtF(unseen.mx, 3)}（d = ${unseen.imx}），最小 ${fmtF(unseen.mn, 3)}（d = ${unseen.imn}）` : "（把 d 画到 256 以上看）"}</span>
+    <span class="k">打分的上下限</span><span class="v">±${fmtF(bound, 3)}：每一对的两段长度相乘，再加起来</span>`;
+  document.getElementById("sc-table").innerHTML = `<tr><th>第 i 对</th><th>θ<sub>i</sub></th><th>两段长度相乘</th><th>d·θ<sub>i</sub></th><th>这一对贡献的打分</th></tr>` +
+    pc.map(x => `<tr><td>${x.i}（维 ${x.i}、${x.i + hd / 2}）</td><td class="mono">${fmtTheta(th[x.i])}</td><td class="mono">${fmtF(x.amp, 3)}</td><td class="mono">${fmtBig(d * th[x.i])}</td><td class="mono">${fmtF(x.val, 4)}</td></tr>`).join("") +
+    `<tr class="hit"><td>合计</td><td></td><td class="mono">${fmtF(bound, 3)}</td><td></td><td class="mono">${fmtF(curve[d], 4)}</td></tr>`;
+  const note = document.getElementById("sc-note");
+  const margin = 0.02 * bound;
+  if (unseen && (unseen.mn < seen.mn - margin || unseen.mx > seen.mx + margin)) {
+    note.className = "lab-note warn";
+    const out = unseen.mn < seen.mn - margin ? `低到 ${fmtF(unseen.mn, 3)}（d = ${unseen.imn}）` : `高到 ${fmtF(unseen.mx, 3)}（d = ${unseen.imx}）`;
+    note.innerHTML = `d 超过 63 以后，打分${out}，超出了 0–63 里见过的范围 [${fmtF(seen.mn, 3)}, ${fmtF(seen.mx, 3)}]：训练时，这一组 q、k 从没打出过这样的分。这多半来自转得慢的对：64 个字以内它们只转了一小段，远处才转到新的角度。训练脚本里那个 8 头 RoPE 模型（hd = 8，base = 10,000）在 T = 256 上 loss 是 2.708，第 192–255 位是 3.52；只让每个位置看最近 64 个字，回到 1.823。`;
+  } else {
+    note.className = "lab-note good";
+    note.innerHTML = unseen
+      ? (p === "p0" ? "只有最快的一对：每个位置转 1 弧度，64 个字以内已经转了 10 圈，什么角度都见过了，远处的打分没有超出见过的范围。没见过的打分来自转得慢的对，换“只有最后一对”看看。"
+        : `这一组 q、k 在 0–${fmtInt(dmax)} 里的打分，没有超出 0–63 见过的范围。换一组 q、k 或者把 d 画得更远看看。`)
+      : "现在只画到 63，全是训练时见过的距离。把 d 画到 256 以上，看没见过的距离上会怎样。";
+  }
+}
+scD.addEventListener("input", () => { scState.d = parseInt(scD.value, 10); updateSc(); });
+document.querySelectorAll(".sc-preset").forEach(b => b.addEventListener("click", () => {
+  if (b.dataset.p === "rand") scState.seed = scState.p === "rand" ? (scState.seed % 7) + 1 : scState.seed;
+  scState.p = b.dataset.p; updateSc();
+}));
+document.querySelectorAll(".sc-hd").forEach(b => b.addEventListener("click", () => { scState.hd = +b.dataset.hd; updateSc(); }));
+document.querySelectorAll(".sc-base").forEach(b => b.addEventListener("click", () => { scState.base = +b.dataset.b; updateSc(); }));
+document.querySelectorAll(".sc-max").forEach(b => b.addEventListener("click", () => { scState.dmax = +b.dataset.d; updateSc(); }));
+// 十字线：指针在图上移动时，吸附到最近的 d
+document.getElementById("sc-svg").addEventListener("pointermove", (e) => {
+  const svg = e.currentTarget, rect = svg.getBoundingClientRect();
+  if (!rect.width) return;
+  const x = (e.clientX - rect.left) / rect.width * 760;
+  const t = Math.round((x - SC.x0) / (SC.x1 - SC.x0) * scState.dmax);
+  const d = Math.min(Math.max(t, 0), scState.dmax);
+  if (d !== scState.d) { scState.d = d; updateSc(); }
+});
+updateSc();
+
+// ===== 实验 D：apply_rope 逐格 =====
+// mode：ref 参考答案；interleave 坑 2；sign 坑 4；adjacent 坑 5；both 两处都按相邻配对
+function ropeSteps(x, m, base, mode) {
+  const hd = x.length, h = hd / 2, th = thetas(hd, base);
+  const adjCos = mode === "interleave" || mode === "both", adjRh = mode === "adjacent" || mode === "both";
+  const angIdx = Array.from({ length: hd }, (_, j) => (adjCos ? Math.floor(j / 2) : j % h));  // 这一格用第几对的角度
+  const ang = angIdx.map(i => m * th[i]);
+  const cos = ang.map(Math.cos), sin = ang.map(Math.sin);
+  let rh;
+  if (adjRh) rh = x.map((_, j) => (j % 2 === 0 ? -x[j + 1] : x[j - 1]));
+  else if (mode === "sign") rh = [...x.slice(h), ...x.slice(0, h).map(v => -v)];
+  else rh = [...x.slice(h).map(v => -v), ...x.slice(0, h)];
+  const xc = x.map((v, j) => v * cos[j]), rs = rh.map((v, j) => v * sin[j]);
+  const out = xc.map((v, j) => v + rs[j]);
+  const pairs = Array.from({ length: h }, (_, i) => (adjRh ? [2 * i, 2 * i + 1] : [i, i + h]));
+  return { cos, sin, rh, xc, rs, out, pairs, angIdx, ang };
+}
+const RD_SEQ = hd => Array.from({ length: hd }, (_, j) => j + 1);
+function rdX(kind, hd) {
+  if (kind === "seq") return RD_SEQ(hd);
+  if (kind === "e0") return Array.from({ length: hd }, (_, j) => (j === 0 ? 1 : 0));
+  return RAND[hd][0][0];
+}
+const rdState = { x: "seq", hd: 8, m: 1, mode: "ref" };
+const rdM = document.getElementById("rd-m");
+function updateRd() {
+  const { hd, m, mode } = rdState, x = rdX(rdState.x, hd);
+  rdM.value = m;
+  document.getElementById("rd-m-val").textContent = `m = ${m}`;
+  document.querySelectorAll(".rd-x").forEach(b => b.classList.toggle("on", b.dataset.x === rdState.x));
+  document.querySelectorAll(".rd-hd").forEach(b => b.classList.toggle("on", +b.dataset.hd === hd));
+  document.querySelectorAll(".rd-mode").forEach(b => b.classList.toggle("on", b.dataset.mode === mode));
+  const r = ropeSteps(x, m, 10000, mode);
+  const pairOf = Array(hd);
+  r.pairs.forEach(([a, b], i) => { pairOf[a] = i; pairOf[b] = i; });
+  const cell = (v, j, sub, dig) => `<span class="nc rc p${pairOf[j]}" title="第 ${j} 维，属于第 ${pairOf[j]} 对"><b>${fmtF(v, dig)}</b>${sub ? `<small>${sub}</small>` : ""}</span>`;
+  const row = (label, arr, dig, subs) => `<div class="rc-row"><span class="rc-lab">${label}</span><span class="rc-cells">${arr.map((v, j) => cell(v, j, subs ? subs[j] : "", dig)).join("")}</span></div>`;
+  const angSub = r.angIdx.map(i => `${m}·θ<sub>${i}</sub>`);
+  const dimSub = Array.from({ length: hd }, (_, j) => `维 ${j}`);
+  document.getElementById("rd-view").innerHTML =
+    row("x", x, 3, dimSub) +
+    row(`cos（第 ${m} 行）`, r.cos, 4, angSub) +
+    row("x * cos", r.xc, 3) +
+    row("rotate_half(x)", r.rh, 3) +
+    row(`sin（第 ${m} 行）`, r.sin, 4, angSub) +
+    row("rotate_half(x) * sin", r.rs, 3) +
+    row("相加：结果", r.out, 3, dimSub);
+  const norm = v => Math.hypot(...v);
+  const pairInfo = r.pairs.map(([a, b], i) => {
+    const l0 = Math.hypot(x[a], x[b]), l1 = Math.hypot(r.out[a], r.out[b]);
+    return { i, a, b, l0, l1, ok: Math.abs(l0 - l1) <= 1e-9 * Math.max(1, l0) };
+  });
+  const bad = pairInfo.filter(p => !p.ok);
+  document.getElementById("rd-calc").innerHTML = `
+    <span class="k">θ（base 10,000）</span><span class="v">[${thetas(hd, 10000).map(fmtTheta).join(", ")}]</span>
+    <span class="k">rotate_half 的配对</span><span class="v">${r.pairs.map(([a, b]) => `(${a}, ${b})`).join(" ")}</span>
+    <span class="k">每一对的长度：转前 → 转后</span><span class="v">${pairInfo.map(p => `${fmtF(p.l0, 3)} → ${p.ok ? fmtF(p.l1, 3) : `<strong>${fmtF(p.l1, 3)}</strong>`}`).join("；")}</span>
+    <span class="k">整个向量的长度</span><span class="v">${fmtF(norm(x), 3)} → <strong>${fmtF(norm(r.out), 3)}</strong></span>`;
+  const note = document.getElementById("rd-note");
+  const notes = {
+    ref: `参考答案：第 i 维和第 i + ${hd / 2} 维是一对，cos、sin 表里这两格用同一个角度（小字一样），所以每一对都是在旋转，长度不变。第 0 对转 ${m} 弧度；最后一对转 ${fmtBig(m * thetas(hd, 10000)[hd / 2 - 1])} 弧度，几乎不动。`,
+    interleave: `cos、sin 表按 θ<sub>0</sub> θ<sub>0</sub> θ<sub>1</sub> θ<sub>1</sub> … 排（看小字），可 rotate_half 还是把第 i 维和第 i + ${hd / 2} 维配成一对：同一对的两维用了不同的角度，不是旋转了，${bad.length} 对的长度变了。`,
+    sign: `rotate_half 写成 [x2, −x1]：每一对都转了 −m·θ（顺时针）。长度不变，打分也还是只看距离，可和参考答案、和别人训练好的权重都对不上。`,
+    adjacent: `rotate_half 把相邻两维 (2i, 2i+1) 配成一对，cos、sin 表却是 Hugging Face 的排法（看小字）：同一对的两维用了不同的角度，${bad.length} 对的长度变了。`,
+    both: "两处都按相邻配对：cos、sin 按 θ<sub>0</sub> θ<sub>0</sub> θ<sub>1</sub> θ<sub>1</sub> … 排，rotate_half 也把相邻两维配成一对。每一对都在旋转，长度不变：这是原论文和 Meta 原版 Llama 的配法，也是对的，只是和 Hugging Face 的维度顺序不同。",
+  };
+  if (m === 0) {
+    note.className = "lab-note good";
+    note.innerHTML = "位置 0：cos 全是 1、sin 全是 0，不管哪种写法，结果都等于 x。把 m 调大看看。";
+  } else if (mode === "ref" || mode === "both") {
+    note.className = "lab-note good";
+    note.innerHTML = notes[mode];
+  } else if (mode === "sign") {
+    note.className = "lab-note warn";
+    note.innerHTML = notes.sign;
+  } else {
+    note.className = "lab-note warn";
+    note.innerHTML = bad.length ? notes[mode] : notes[mode].replace(/，\d+ 对的长度变了。$/, "。") + "这个 x 碰巧每一对的长度都没变，换一个 x 看看。";
+  }
+}
+rdM.addEventListener("input", () => { rdState.m = parseInt(rdM.value, 10); updateRd(); });
+document.querySelectorAll(".rd-x").forEach(b => b.addEventListener("click", () => { rdState.x = b.dataset.x; updateRd(); }));
+document.querySelectorAll(".rd-hd").forEach(b => b.addEventListener("click", () => { rdState.hd = +b.dataset.hd; updateRd(); }));
+document.querySelectorAll(".rd-mode").forEach(b => b.addEventListener("click", () => { rdState.mode = b.dataset.mode; updateRd(); }));
+updateRd();
+
+// 给验证脚本用：纯计算的函数
+window.D5 = { thetas, labA, labB, scoreAt, scoreCurve, pairContrib, scVectors, ropeSteps, rdX };
+</script>
+</body>
+</html>

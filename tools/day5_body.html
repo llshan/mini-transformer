@@ -1,0 +1,398 @@
+<nav class="toc" aria-label="目录">
+  <div class="t">目录</div>
+  <a href="#prep">准备</a>
+  <a href="#board">一、白板</a>
+  <a class="sub" href="#bag">1.1 前文是一袋字</a>
+  <a class="sub" href="#rot">1.2 平面上的旋转</a>
+  <a class="sub" href="#freq">1.3 4 对数，4 种速度</a>
+  <a class="sub" href="#impl">1.4 写成代码</a>
+  <a class="sub" href="#quiz">1.5 快问快答</a>
+  <a href="#code">二、写代码</a>
+  <a href="#test">三、验收</a>
+  <a href="#train">四、训练与实验</a>
+  <a href="#wrap">五、收尾讨论</a>
+  <a href="#after">课后</a>
+</nav>
+
+<div class="wrap">
+
+<header>
+  <div class="kicker">MINI-TRANSFORMER · 一周手写现代 TRANSFORMER</div>
+  <h1>Day 5：位置信息 RoPE</h1>
+  <p class="lede">到 Day 4 为止，注意力只知道前面有哪些字，不知道它们的顺序：把前文打乱，预测一模一样。今天用 RoPE（旋转位置编码）把位置告诉模型：按位置把 q、k 转一个角度，打分就只取决于两个字隔了多远。Llama、Qwen、OLMo 2 都用它。先说结果：loss 从 2.35 降到 1.82。Day 2 到 Day 4 每天最多降 0.12，今天一下降了 0.5。比 GPT-2 那种"每个位置学一个向量"的做法好，还不加参数。有了位置，8 个头比 1 个头好 0.08（Day 4 只好 0.02），有一个头专门看上一个字。但拿比训练时更长的文本去测，效果会变差。</p>
+  <div class="chips">
+    <span class="chip">45 分钟</span><span class="chip">纯 PyTorch 张量操作</span><span class="chip">head_dim = 8：4 对数</span><span class="chip">和 Hugging Face 的 OLMo 2 同一种写法</span>
+  </div>
+</header>
+
+<div class="timeline" role="list">
+  <a class="s1" href="#board" role="listitem"><b>0–12 分钟</b>白板</a>
+  <a class="s2" href="#code" role="listitem"><b>12–35 分钟</b>写代码：4 个 TODO</a>
+  <a class="s3" href="#test" role="listitem"><b>35–38</b>测试</a>
+  <a class="s4" href="#train" role="listitem"><b>38–45</b>训练、收尾</a>
+</div>
+<div class="timeline-caption">训练脚本约 95 秒，可以边跑边讲。</div>
+
+<div class="goal">
+  <div style="font-weight:650;margin-bottom:4px">今天结束时</div>
+  <ul>
+    <li>能讲清楚 Day 3、Day 4 的注意力为什么分不清顺序，以及 GPT-2 式位置向量的两个毛病：只能用到学过的长度；记的是"第几个"，不是"隔几个"。</li>
+    <li>能用平面上的旋转讲清楚 RoPE：位置 m 的 q 转 mθ，位置 n 的 k 转 nθ，打分只取决于 m − n。</li>
+    <li>会算频率表：head_dim = 8 时有 4 对数，每个位置分别转 1、0.1、0.01、0.001 弧度，像钟表的秒针、分针、时针。</li>
+    <li>亲手写出 4 个部件：<code>rotate_2d</code>、cos/sin 表、<code>rotate_half</code> + <code>apply_rope</code>、带 RoPE 的多头注意力。写法和 Hugging Face 的 OLMo 2 一样，前向和梯度与参考实现一致。</li>
+    <li>训练后看到三件事：loss 没有位置 2.345，位置向量 1.853，RoPE <strong>1.824</strong>；有了位置，8 个头分工更细，头 6 把 0.58 的注意力给了上一个字，头 4 主要看上上个字；训练时每段 64 个字，拿 256 个字去测 loss 变成 2.71，只让每个位置看最近 64 个字，又回到 1.82。</li>
+  </ul>
+</div>
+
+<h2 id="prep">准备</h2>
+
+<p><strong>课前（可选，不占 45 分钟）</strong></p>
+<ul>
+  <li>复习一下高中数学里的旋转：点 (x, y) 绕原点逆时针转 θ，变成 (x cos θ − y sin θ, x sin θ + y cos θ)。今天的全部数学就是这一行。</li>
+  <li>回看 Day 3 实验 3（打乱前文）和 Day 4 的思考题：注意力分不清顺序，是今天要解决的问题。</li>
+</ul>
+
+<pre><code>cd mini-transformer
+git pull                  <span class="c"># 拿到今天的文件</span>
+source .venv/bin/activate</code></pre>
+
+<table>
+  <tr><th>文件</th><th>用途</th></tr>
+  <tr><td><code>day5_skeleton.py</code></td><td>今天要填的 4 个 TODO</td></tr>
+  <tr><td><code>test_day5.py</code></td><td>验收测试</td></tr>
+  <tr><td><code>train_day5.py</code></td><td>训练和实验，现成的，不用写</td></tr>
+  <tr><td><code>solutions/day5_solution.py</code></td><td>参考答案，写完或卡住再看</td></tr>
+  <tr><td><code>day5_codelab.ipynb</code></td><td>同样的内容做成 codelab，二选一</td></tr>
+  <tr><td><code>day5_guide.html</code></td><td>课后看：参考答案逐行精讲，带互动图解</td></tr>
+</table>
+
+<p>Day 1–4 的部件（分词器、Embedding、softmax、线性层、RMSNorm、SwiGLU、<code>attention</code>、拆头合头、<code>repeat_kv</code>、Day 4 的多头注意力）直接从参考答案导入，今天的结果不受前几天代码的影响。</p>
+
+<hr>
+
+<!-- ============================================================ -->
+<h2 id="board">一、白板 <span class="time">12 分钟</span></h2>
+
+<h3 id="bag">1.1 前文是一袋字 <span class="time">2 分钟</span></h3>
+
+<p>Day 3 的实验 3：把前面的字打乱，最后一位的预测一模一样。Day 4 的思考题：头 0 想找紧挨着的 'o'，却只能把注意力平分给前面三个 'o'。</p>
+<p>原因是打分 q·k 只看两个字各是什么，不看它们在哪儿。前文对注意力来说是"一袋字"：有哪些字知道，顺序不知道。可 "dog bites man" 和 "man bites dog" 不是一回事。</p>
+
+<p><strong>Day 3 预告过一个办法：</strong>GPT-2 的做法，给每个位置学一个向量，加到 Embedding 上。确实管用，Day 3 上 loss 从 2.365 降到 1.860。但它有两个毛病：</p>
+<ol>
+  <li><strong>只能用到学过的长度。</strong>学了 64 个位置，就只有 64 个向量，第 65 个字没有向量可加。GPT-2 学了 1024 个，超过 1024 个 token 就跑不了。</li>
+  <li><strong>它记的是"第几个"，可要紧的是"隔几个"。</strong>"前一个字是 q"这件事，在第 3 位和第 40 位是一回事，可位置向量是第 3 位一个、第 40 位一个，模型得在每个位置上分别学一遍。</li>
+</ol>
+<p><strong>RoPE 的想法</strong>（Su 等, 2021）：不往输入里加东西，在打分的时候把位置放进去，而且让打分只取决于两个字隔了多远。办法是旋转。</p>
+
+<h3 id="rot">1.2 平面上的旋转 <span class="time">4 分钟</span></h3>
+
+<p>把平面上的向量 (x, y) 逆时针转 θ：</p>
+<div class="eq"><span class="math">x′ = x <span class="up">cos</span> θ − y <span class="up">sin</span> θ,&nbsp;&nbsp;&nbsp; y′ = x <span class="up">sin</span> θ + y <span class="up">cos</span> θ</span></div>
+
+<p>旋转有两个性质，今天全靠它们：</p>
+<ul>
+  <li><strong>长度不变。</strong>只改方向，不改长短。所以 RoPE 和 Day 4 的 QK-Norm 不打架。</li>
+  <li><strong>两个向量各转一个角度，点积只取决于两个角度的差。</strong>点积 = 长度 × 长度 × cos(夹角)。q 转 α、k 转 β，夹角就变了 α − β。</li>
+</ul>
+
+<p><strong>RoPE：位置 m 上的 q 转 mθ，位置 n 上的 k 转 nθ。</strong>打分里只剩下 (m − n)θ，也就是"隔了几个字"。</p>
+<figure class="fig">{{ROT_SVG}}</figure>
+<div class="cap" style="text-align:center">为了看得清，图里每个位置转 20°。</div>
+
+<p><strong>手算（第四部分实验 0 会跑出来）：</strong>q = k = (1, 0)，每个位置转 1 弧度，打分 = cos(两个角度的差)：</p>
+<table>
+  <tr><th class="num">q 的位置</th><th class="num">k 的位置</th><th class="num">差</th><th class="num">打分</th></tr>
+  <tr><td class="num">5</td><td class="num">3</td><td class="num">2</td><td class="num">cos 2 = −0.416</td></tr>
+  <tr class="hl"><td class="num">45</td><td class="num">43</td><td class="num">2</td><td class="num">−0.416</td></tr>
+  <tr><td class="num">45</td><td class="num">3</td><td class="num">42</td><td class="num">cos 42 = −0.400</td></tr>
+</table>
+<p>前两行一样：两个字都往后挪了 40 位，打分不变。</p>
+
+<h3 id="freq">1.3 4 对数，4 种速度 <span class="time">3 分钟</span></h3>
+
+<p>q、k 不是二维的，每个头有 head_dim = 8 维。RoPE 把它看成 4 对，每一对是平面上的一个向量，各转各的。打分 = 4 对各自的点积加起来，每一对都只取决于 m − n，加起来也是。</p>
+<p>4 对转得一样快吗？不一样。第 i 对每个位置转</p>
+<div class="eq"><span class="math">θ<sub>i</sub> = <span class="up">base</span><sup>−2i / head_dim</sup>,&nbsp;&nbsp;&nbsp; <span class="up">base</span> = 10000</span></div>
+
+<table>
+  <tr><th></th><th class="num">每个位置转</th><th class="num">转一圈要几个位置</th><th>像</th></tr>
+  <tr><td>第 0 对</td><td class="num">1 弧度</td><td class="num">6.3</td><td>秒针</td></tr>
+  <tr><td>第 1 对</td><td class="num">0.1 弧度</td><td class="num">63</td><td>分针</td></tr>
+  <tr><td>第 2 对</td><td class="num">0.01 弧度</td><td class="num">628</td><td>时针</td></tr>
+  <tr><td>第 3 对</td><td class="num">0.001 弧度</td><td class="num">6,283</td><td>日历</td></tr>
+</table>
+<figure class="fig">{{CLOCK_SVG}}</figure>
+<ul>
+  <li><strong>为什么要几种速度：</strong>只有第 0 对的话，转一圈只要 6.3 个位置，隔 0 个字和隔 6 个字几乎分不清（cos 6 = 0.96）。慢的几对可以把它们分开。快的一对分清近处，慢的分清远处。</li>
+  <li><strong>真模型：</strong>head_dim = 128，就有 64 对，速度从 1 弧度一直慢到很慢。OLMo 2 的 base 是 500,000，上下文 4096；Llama 3.1 也是 500,000，上下文 128K；Qwen3 是 1,000,000。都比 RoPE 原论文的 10,000 大得多：base 越大，最慢的那几对转得越慢，隔得很远的两个字也分得清。我们的上下文只有 64，用 10,000 就够了。</li>
+</ul>
+
+<h3 id="impl">1.4 写成代码 <span class="time">2 分钟</span></h3>
+
+<p><strong>哪两维配成一对？</strong>Hugging Face 的 OLMo 2（也是我们的写法）把第 i 维和第 i + 4 维配成一对：(x₀, x₄)、(x₁, x₅)、(x₂, x₆)、(x₃, x₇)。这样就能整块地算，不用一对一对地循环：</p>
+<pre><code>def rotate_half(x):              <span class="c"># [x1, x2] -&gt; [-x2, x1]，x1、x2 是前后两半</span>
+    x1, x2 = x.chunk(2, dim=-1)
+    return torch.cat([-x2, x1], dim=-1)
+
+def apply_rope(x, cos, sin):     <span class="c"># cos、sin：[T, hd]，第 t 行是位置 t 上每一维要转的角度</span>
+    return x * cos + rotate_half(x) * sin</code></pre>
+<p>拿一对 (x₀, x₄) 验算：前一半得到 x₀ cos − x₄ sin，后一半得到 x₄ cos + x₀ sin，正是 1.2 节的旋转公式。</p>
+
+<p><strong>放在哪儿：</strong>和 OLMo 2 一样，q、k 先做 QK-Norm、再拆头，然后转；v 不转。</p>
+<pre><code>{{FLOW}}</code></pre>
+<ul>
+  <li><strong>为什么 v 不转：</strong>位置只影响"看谁"，也就是打分；v 是看到以后取回来的内容，和位置无关。</li>
+  <li><strong>没有新参数。</strong>cos、sin 表是算出来的，不用学。</li>
+  <li><strong>拆头以后才转：</strong>每个头都有自己的 4 对，各转各的。</li>
+</ul>
+
+<h3 id="quiz">1.5 快问快答 <span class="time">1 分钟，挑 2–3 道问</span></h3>
+
+<ol class="quiz">
+  <li>q 在位置 10、k 在位置 7，和 q 在位置 100、k 在位置 97，打分一样吗？（q、k 的内容一样）</li>
+  <li>RoPE 加了多少个参数？</li>
+  <li>为什么 v 不转？</li>
+  <li>head_dim = 8，第 1 对每个位置转多少？转一圈要几个位置？</li>
+  <li>转完以后 q 的长度变了吗？</li>
+</ol>
+
+<details>
+  <summary>答案</summary>
+  <ol>
+    <li>一样，都只差 3 个字。</li>
+    <li>0 个。cos、sin 表是按公式算出来的。</li>
+    <li>位置只影响看谁（打分），v 是取回来的内容。</li>
+    <li>0.1 弧度，约 63 个位置。</li>
+    <li>没变。旋转只改方向，不改长度。</li>
+  </ol>
+</details>
+
+<hr>
+
+<!-- ============================================================ -->
+<h2 id="code">二、写代码 <span class="time">23 分钟</span></h2>
+
+<p>打开 <code>day5_skeleton.py</code>，把 4 个 TODO 填完。</p>
+
+<div class="warn">
+  <div class="h">规则</div>
+  <ul style="margin:0">
+    <li>不能用 <code>F.scaled_dot_product_attention</code>、<code>nn.MultiheadAttention</code>、<code>torch.softmax</code> / <code>F.softmax</code> / <code>x.softmax</code>、<code>nn.Linear</code> / <code>F.linear</code>。</li>
+    <li>cos、sin 用 <code>torch.cos</code> / <code>torch.sin</code>（或 <code>x.cos()</code>、<code>x.sin()</code>）自己算。</li>
+    <li>注意力直接调用 Day 3 的 <code>attention</code>，拆头、合头、复制 KV 头用 Day 4 的函数。</li>
+    <li>每写完一个 TODO，删掉那一行 <code>raise NotImplementedError</code>。</li>
+  </ul>
+</div>
+
+<p>建议节奏：TODO 1 用 4 分钟，TODO 2 用 7 分钟，TODO 3 用 5 分钟，TODO 4 用 5 分钟。</p>
+
+<div class="todo">
+  <h3>TODO 1：<code>rotate_2d</code> <span class="time">4 分钟</span></h3>
+  <p>就是 1.2 节的公式：</p>
+<pre><code>angle = torch.as_tensor(angle, dtype=v.dtype)
+c, s = torch.cos(angle), torch.sin(angle)
+x, y = v[..., 0], v[..., 1]
+return torch.stack([x * c - y * s, x * s + y * c], dim=-1)</code></pre>
+  <div class="warn"><strong>坑：</strong>sin 前面的正负号写反，就成了顺时针转。测试会检查 (1, 0) 转 90° 是不是 (0, 1)。</div>
+</div>
+
+<div class="todo">
+  <h3>TODO 2：<code>rope_cos_sin</code> <span class="time">7 分钟</span></h3>
+<pre><code>inv_freq = 1.0 / (base ** (torch.arange(0, head_dim, 2).float() / head_dim))   <span class="c"># [hd/2]：θ_0 … θ_3</span>
+angles = torch.arange(seq_len).float()[:, None] * inv_freq[None, :]           <span class="c"># [T, hd/2]：位置 × θ</span>
+angles = torch.cat([angles, angles], dim=-1)                                  <span class="c"># [T, hd]</span>
+return angles.cos(), angles.sin()</code></pre>
+  <p><strong>为什么最后要接一遍：</strong>第 i 维和第 i + 4 维是一对，要转同一个角度。</p>
+  <div class="warn">
+    <ul style="margin:0">
+      <li><strong>坑 1：</strong>写成 <code>torch.arange(head_dim // 2) / head_dim</code>，漏了 2，速度就成了 1、0.32、0.1、0.03。</li>
+      <li><strong>坑 2：</strong>用 <code>repeat_interleave(2)</code> 代替 <code>cat</code>，变成相邻两维转同一个角度，和 <code>rotate_half</code> 的配对对不上。</li>
+    </ul>
+  </div>
+</div>
+
+<div class="todo">
+  <h3>TODO 3：<code>rotate_half</code>、<code>apply_rope</code> <span class="time">5 分钟</span></h3>
+  <p>两个函数加起来 3 行，见 1.4 节。</p>
+  <div class="warn">
+    <ul style="margin:0">
+      <li><strong>坑 1：</strong><code>rotate_half</code> 写成 <code>[x2, -x1]</code>，正负号反了，就转到反方向去了。</li>
+      <li><strong>坑 2：</strong><code>apply_rope</code> 写成 <code>x * cos - rotate_half(x) * sin</code>，也是转反了。打分照样只取决于 m − n，可和 OLMo 2 的权重对不上。</li>
+    </ul>
+  </div>
+  <p>cos、sin 是 <code>[T, hd]</code>，乘 <code>[B, H, T, hd]</code> 时会自动广播，不用改形状。</p>
+</div>
+
+<div class="todo">
+  <h3>TODO 4：带 RoPE 的 <code>MultiHeadAttention.forward</code> <span class="time">5 分钟</span></h3>
+  <p>在 Day 4 的 forward 里加两行：</p>
+<pre><code>q = split_heads(self.q_norm(self.q_proj(x)), self.n_heads)
+k = split_heads(self.k_norm(self.k_proj(x)), self.n_kv_heads)
+v = split_heads(self.v_proj(x), self.n_kv_heads)
+if self.rope:
+    cos, sin = rope_cos_sin(x.shape[1], self.head_dim, self.rope_base)
+    q, k = apply_rope(q, cos, sin), apply_rope(k, cos, sin)
+n_rep = self.n_heads // self.n_kv_heads
+out, _ = attention(q, repeat_kv(k, n_rep), repeat_kv(v, n_rep))
+return self.o_proj(merge_heads(out))</code></pre>
+  <div class="warn">
+    <ul style="margin:0">
+      <li><strong>坑 1：</strong>v 也转了。测试会认出来。</li>
+      <li><strong>坑 2：</strong>只转了 q。打分就不再只取决于 m − n 了。</li>
+      <li><strong>坑 3：</strong>cos、sin 表用整个 D 的宽度算。每个头只有 head_dim = 8 维，表也要按 8 维算。</li>
+    </ul>
+  </div>
+  <p>先 <code>repeat_kv</code> 再转也对，结果一样，只是把 2 份 k 复制成 8 份以后再转，多转了 6 份。</p>
+</div>
+
+<p><code>__init__</code>、<code>Block</code>、<code>MinimalLM</code> 是现成的。<code>rope=False</code> 时就是 Day 4 的模型。</p>
+
+<hr>
+
+<!-- ============================================================ -->
+<h2 id="test">三、验收 <span class="time">3 分钟</span></h2>
+
+<pre><code>pytest -v test_day5.py</code></pre>
+
+<table>
+  <tr><th>测试</th><th>检查什么</th></tr>
+  <tr><td><code>test_rotate_2d</code></td><td>TODO 1：逆时针转；长度不变；q 在 5、k 在 3，和 q 在 45、k 在 43，打分一样</td></tr>
+  <tr><td><code>test_rope_cos_sin</code></td><td>TODO 2：形状 [T, hd]；位置 0 不转；4 对的速度是 1、0.1、0.01、0.001；第 i 维和第 i + 4 维转同一个角度</td></tr>
+  <tr><td><code>test_rotate_half</code></td><td>TODO 3：[1, …, 8] → [−5, −6, −7, −8, 1, 2, 3, 4]</td></tr>
+  <tr><td><code>test_apply_rope</code></td><td>TODO 3：和复数乘法的写法一致；每个向量的长度不变</td></tr>
+  <tr class="hl"><td><code>test_scores_depend_only_on_distance</code></td><td>q、k 同时往后挪一位，打分不变</td></tr>
+  <tr class="hl"><td><code>test_mha_with_rope_matches_reference</code></td><td>TODO 4：8 个 Q 头、2 个 KV 头、QK-Norm、RoPE，前向和梯度都和参考实现一致；能认出"忘了转"和"v 也转了"</td></tr>
+  <tr><td><code>test_order_now_matters</code></td><td>打乱前面的字，最后一位的输出变了；<code>rope=False</code> 时不变；改最后一个字，前面不变</td></tr>
+  <tr><td><code>test_model_matches_day4_and_generates</code></td><td><code>rope=False</code> 时和 Day 4 的模型一模一样；RoPE 不加参数；能生成比 64 更长的文本</td></tr>
+  <tr><td><code>test_no_forbidden_apis</code></td><td>规则：源码里没有用现成的注意力、softmax、线性层</td></tr>
+</table>
+
+<p>9 个全部通过后继续。</p>
+
+<hr>
+
+<!-- ============================================================ -->
+<h2 id="train">四、训练与实验 <span class="time">5 分钟</span></h2>
+
+<div class="note">
+  <div class="h">停一下，先猜</div>
+  跑之前先猜三件事，写下来再对答案：
+  <ol style="margin:6px 0 0">
+    <li>RoPE 和 GPT-2 的位置向量，哪个好？</li>
+    <li>有了位置，8 个头比 1 个头能好多少？（Day 4 只好 0.02）</li>
+    <li>训练时每段只有 64 个字，拿 256 个字去测，会怎样？</li>
+  </ol>
+</div>
+
+<pre><code>python train_day5.py</code></pre>
+
+<p>CPU 上约 95 秒，可以边跑边讲。下面是参考答案在一台 Mac 上的实际输出。换一台机器，loss 的第三位小数可能不一样，这不说明代码写错了。学习率和前两天一样，都是 3e-3。</p>
+
+<h3>0. 手算的例子</h3>
+<pre class="out"><code>{{OUT_HAND}}</code></pre>
+<ul>
+  <li>前三行就是 1.2 节的手算表。</li>
+  <li>下面那张表是每一对贡献的打分。第 0 对转得最快，隔 1 个字（0.54）和隔 3 个字（−0.99）差别很大；第 3 对在 64 个字以内几乎不动。</li>
+</ul>
+
+<h3>1. 主实验：位置信息从哪儿来？</h3>
+<pre class="out"><code>{{OUT_MAIN}}</code></pre>
+
+<div class="ladder">
+  <div class="lrow"><span>Day 4 无位置</span><div class="lbar bad" style="width:{{W_D4}}%"></div><span class="p">{{V_D4}}</span></div>
+  <div class="lrow"><span>位置向量</span><div class="lbar" style="width:{{W_POS}}%"></div><span class="p">{{V_POS}}</span></div>
+  <div class="lrow"><span>1 头 RoPE</span><div class="lbar" style="width:{{W_1H}}%"></div><span class="p">{{V_1H}}</span></div>
+  <div class="lrow"><span><b>8 头 RoPE</b></span><div class="lbar" style="width:{{W_8H}}%"></div><span class="p"><b>{{V_8H}}</b></span></div>
+  <div class="lrow ceil"><span>Bigram 天花板</span><div class="lbar floor" style="width:{{W_FLOOR}}%"></div><span class="p">{{V_FLOOR}}</span></div>
+</div>
+<div class="cap">条越短越好。横轴从 1.5 开始。</div>
+
+<ul>
+  <li><strong>RoPE 最好：</strong>1.824，比位置向量的 1.853 还好 0.03，而且一个参数都没加。位置向量多了 64 × 64 = 4,096 个参数。换两个随机种子再跑，RoPE 都比位置向量好 0.06。</li>
+  <li><strong>比 Day 4 好了 0.52。</strong>Day 2 到 Day 4 每天最多降 0.12。只有一层时，知道"前一个字是什么"太重要了：Day 1 的 Bigram 只看当前一个字，天花板是 2.48，现在已经远远低于它。</li>
+  <li><strong>有了位置，多头才有用：</strong>8 个头 1.824，1 个头 1.908，差 0.08；Day 4 没有位置时只差 0.02。换了两个随机种子，差距都在 0.08–0.09。</li>
+</ul>
+
+<h3>2. 每个头看多远</h3>
+<pre class="out"><code>{{OUT_HEADS}}</code></pre>
+<figure class="fig">{{DIST_SVG}}</figure>
+<ul>
+  <li><strong>头 6 专看上一个字</strong>（0.58），头 4 主要看上上个字（0.39）。Day 4 的思考题里，头 0 分不清哪个 'o' 紧挨着；现在有头专门负责"紧挨着的那个"。</li>
+  <li><strong>头 0–3 有三分之一到一半的注意力给了 8 个字以外：</strong>它们更像 Day 4 那样，按内容在前文里找。</li>
+  <li><strong>1 个头只能折中：</strong>自己 0.23、前 1 个 0.38、前 2 个 0.20，看近处，就顾不上远处。8 个头可以有的看近、有的看远，所以有了位置以后，多头的好处才显出来。</li>
+</ul>
+
+<h3>3. 顺序和长度</h3>
+<pre class="out"><code>{{OUT_ORDER}}</code></pre>
+<figure class="fig">{{LEN_SVG}}</figure>
+<ul>
+  <li><strong>打乱前文：</strong>Day 4 的预测一模一样；RoPE 的模型变了，"proceed" 的 'd' 后面，原来最可能是空格，打乱以后逗号排到了第一。模型现在知道顺序了。</li>
+  <li><strong>比训练时更长：</strong>64 个字 1.824，128 个字 2.087，256 个字 2.708，越长越差。</li>
+  <li><strong>可只让每个位置看最近 64 个字，256 个字时又回到 1.823。</strong>所以位置编号大不是问题：RoPE 只看距离，第 200 位和第 20 位没有区别。问题出在距离：训练时最远只隔 63 个字。更远的距离，各对转到的角度组合模型从来没见过，打分就不可靠了。</li>
+  <li><strong>位置向量连跑都跑不了：</strong>只学了 64 个位置。</li>
+  <li><strong>真模型的做法：</strong>在多长的文本上训练，才在多长的文本上好用。OLMo 2 的上下文长度是 4096 个 token（config.json 里的 <code>max_position_embeddings</code>）。要用得更长，就得用长文本继续训练，同时调整 RoPE 的频率。比如 Llama 3.1 的 config.json 里有一段 <code>rope_scaling</code>：原来的长度是 8192，放大 8 倍。</li>
+</ul>
+
+<hr>
+
+<!-- ============================================================ -->
+<h2 id="wrap">五、收尾讨论 <span class="time">2 分钟</span></h2>
+
+<div class="point">
+  <div class="h">今天学到了什么？</div>
+  <ul>
+    <li>注意力本身分不清顺序。RoPE 按位置把 q、k 转一个角度，打分就只取决于两个字隔了多远。</li>
+    <li>几对数各转各的速度：快的分清近处，慢的分清远处。</li>
+    <li>没有新参数，只加在 q、k 上，放在 QK-Norm 和拆头之后。</li>
+    <li>只在训练时见过的距离以内好用。</li>
+  </ul>
+</div>
+
+<div class="point">
+  <div class="h">还差什么？</div>
+  <ul>
+    <li><strong>深度。</strong>到现在为止只有 1 层，而且 loss 还借用着 <code>F.cross_entropy</code>。Day 6 把 Block 叠成多层，比较几种归一化的放法，再手写交叉熵，正式训练一个完整的模型。</li>
+  </ul>
+</div>
+
+<p><strong>loss 阶梯更新：</strong></p>
+<table>
+  <tr><th>天</th><th>模型</th><th class="num">val loss</th></tr>
+  <tr><td>—</td><td>Bigram 天花板（直接数数）</td><td class="num">2.48</td></tr>
+  <tr><td>1</td><td>Bigram，共享权重</td><td class="num">3.06</td></tr>
+  <tr><td>1</td><td>Bigram，不共享权重</td><td class="num">2.49</td></tr>
+  <tr><td>2</td><td>+ RMSNorm + SwiGLU（共享权重）</td><td class="num">2.49</td></tr>
+  <tr><td>3</td><td>+ 因果注意力（单头，还没有位置信息）</td><td class="num">2.37</td></tr>
+  <tr><td>4</td><td>+ 多头（8 个 Q 头、2 个 KV 头）+ QK-Norm</td><td class="num">2.35</td></tr>
+  <tr class="hl"><td>5</td><td>+ RoPE</td><td class="num">1.82</td></tr>
+</table>
+
+<hr>
+
+<h2 id="after">课后（可选）</h2>
+<ul>
+  <li>《RoFormer: Enhanced Transformer with Rotary Position Embedding》（Su 等, 2021）：RoPE 的出处。</li>
+  <li>《Extending Context Window of Large Language Models via Positional Interpolation》（Chen 等, 2023）：实验 3 的问题，在大模型上怎么解决：把位置"压缩"回训练时见过的范围，再少量继续训练。</li>
+  <li><code>day5_guide.html</code>：参考答案逐行精讲，可以拖滑块看向量怎么转、4 对数各转多快。</li>
+  <li><strong>思考题：</strong>Hugging Face 的 OLMo 2 把第 i 维和第 i + 4 维配成一对；RoPE 原论文和 Meta 原版的 Llama 代码，把相邻两维（第 2i、2i + 1 维）配成一对。两种写法从头训练，效果一样吗？为什么 Hugging Face 转换 Meta 的 Llama 权重时，要先把 <code>W_q</code>、<code>W_k</code> 的行重新排一遍？
+    <details>
+      <summary>提示</summary>
+      打分是 q、k 对应维相乘再加起来。如果把 q 的 8 维、k 的 8 维按同一种顺序重新排一下，打分变不变？
+    </details>
+    <details>
+      <summary>答案</summary>
+      <ul>
+        <li><strong>效果一样。</strong>哪两维配对只是给维度起名字。把每个头的 8 维重新排个顺序，让相邻配对变成"i 和 i + 4"配对，q、k 用同一种排法，点积不变。我们用相邻配对、其他完全相同地训练了一次，loss 1.815，和今天的 1.824 一样好。</li>
+        <li><strong>装别人的权重时就不一样了。</strong>用相邻配对训练出来的 <code>W_q</code>，第 0、1 行是一对；换成 Hugging Face 的写法，第 0 行要和第 4 行配对。不重新排，转的就是错的两维。所以 Hugging Face 的转换脚本 <code>convert_llama_weights_to_hf.py</code> 里有一个 <code>permute</code> 函数，专门重排 <code>q_proj</code>、<code>k_proj</code> 的行。</li>
+        <li>和 Day 4 的 <code>repeat</code> 与 <code>repeat_interleave</code> 是同一类问题：从头训练怎么排都行，要和别人的权重对上，就得一模一样。codelab 的最后一步可以亲手验证：把 <code>W_q</code>、<code>W_k</code> 的行（还有 <code>q_norm</code>、<code>k_norm</code> 的权重）重排一下，相邻配对的输出就和今天的写法一样，只差浮点舍入误差。</li>
+      </ul>
+    </details>
+  </li>
+</ul>
+
+<footer>
+  mini-transformer · Day 5 · 由 <code>docs/day5.md</code> 生成。训练输出为参考答案在 Apple M1 Ultra 的 CPU（单线程）上的实测结果。
+</footer>
+
+</div>

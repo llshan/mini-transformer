@@ -11,6 +11,7 @@
 | `day2_train_output.txt` | `train_day2.py` 用参考答案跑出来的输出，`docs/day2.html` 里的训练结果取自这里 |
 | `build_day3_codelab.py`、`build_day3_html.py`、`day3_body.html`、`day3_train_output.txt` | Day 3 的同一套，用法和 Day 2 一样 |
 | `build_day4_codelab.py`、`build_day4_html.py`、`day4_body.html`、`day4_train_output.txt` | Day 4 的同一套，用法和 Day 2 一样 |
+| `build_day5_codelab.py`、`build_day5_html.py`、`day5_body.html`、`day5_train_output.txt` | Day 5 的同一套，用法和 Day 2 一样 |
 
 ## 改 Day 2 的步骤（其他天把文件名里的 2 换成对应的数字）
 

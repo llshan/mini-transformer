@@ -802,7 +802,7 @@
         <p>普通多头 g(h) = h；GQA 时 g(h) = h // n_rep，相邻的 n_rep 个 Q 头共用一份 K、V（<code>repeat_interleave</code>）。参数量还是 4D²，GQA 让 <code>k_proj</code>、<code>v_proj</code> 变小，生成时的 KV 缓存按 n_kv / H 的比例变小。</p>
         <p><strong>QK-Norm：</strong>q = RMSNorm(x W<sub>q</sub><sup>T</sup>)，k 同样。<code>W_q</code>、<code>W_k</code> 再大，打分的大小也只由 <code>q_norm</code>、<code>k_norm</code> 的权重决定。OLMo 2 在拆头之前对所有头一起做；Qwen3、Gemma 3 每个头单独做。</p>
         <p><strong>训练结果（教程第四部分）：</strong>1 层、学习率 3e-3、2000 步，Day 3 单头 2.365，8 头 2.341，8 头 GQA（2 个 KV 头）2.345，GQA 每个字每层只存 32 个数（另外两个是 128 个）。8 个头确实分了工：头 4 专找 'q'，头 1 在空格处专找标点。学习率调到 3e-2，不加 QK-Norm 的打分涨到 5,672（单头）和 1,073（8 头），加了以后是 10 和 13。</p>
-        <p style="margin-bottom:0;"><strong>还缺什么：顺序。</strong>每个头都只能按“是什么字”去找，不知道“在哪儿”，所以分了工，loss 也只好了 0.02。教程的课后思考题里，提前加上 Day 5 的 RoPE（同样训练 2000 步）：1 个头 1.91，8 个头 1.81，差距变成 0.1。</p>
+        <p style="margin-bottom:0;"><strong>还缺什么：顺序。</strong>每个头都只能按“是什么字”去找，不知道“在哪儿”，所以分了工，loss 也只好了 0.02。教程的课后思考题里，提前加上 Day 5 的 RoPE（同样训练 2000 步）：1 个头 1.91，8 个头 1.82，差距变成 0.08。</p>
       </div>
     </div>
   </div>

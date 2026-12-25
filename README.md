@@ -12,7 +12,7 @@
 
 ## 一周安排
 
-Day 1–4 已完成，Day 5–7 是草案。
+Day 1–5 已完成，Day 6–7 是草案。
 
 | 天 | 主题 | 手写 | 验收 |
 |---|---|---|---|
@@ -20,7 +20,7 @@ Day 1–4 已完成，Day 5–7 是草案。
 | 2 | 残差流与逐位置的 MLP | 无偏置线性层、RMSNorm、SwiGLU、Pre-Norm 残差块 | 前向和梯度与 `nn.RMSNorm` 一致；叠 8 层，拆掉残差或 RMSNorm 看会发生什么 |
 | 3 | 因果自注意力（单头） | 缩放点积注意力、下三角 mask | 改动最后一个字，前面所有位置的输出不变 |
 | 4 | 多头、GQA、QK-Norm | 拆头与合头、KV 头共享、QK-Norm | 前向和梯度与 `F.scaled_dot_product_attention(enable_gqa=True)` 一致；算清 KV 缓存省了多少 |
-| 5 | 位置信息：RoPE | 频率表、旋转 | 内积只取决于相对位置 m − n |
+| 5 | 位置信息：RoPE | 平面旋转、cos/sin 频率表、`rotate_half` 与 `apply_rope`、带 RoPE 的多头注意力 | 前向和梯度与参考实现一致；打分只取决于相对位置 m − n；打乱前文，预测会变 |
 | 6 | 组装与训练 | Block（Pre-Norm、Post-Norm、OLMo 2 三种归一化放法）、堆叠多层、手写交叉熵 | 单个 batch 能把 loss 压到接近 0；正式训练后看 val loss 和生成的文本 |
 | 7 | 推理与可解释性 | KV Cache 增量解码；读取和干预残差流的 hook | 有无缓存的输出逐位一致，并比较速度；注入向量后看概率分布的变化 |
 | 加餐 | 对齐真模型 | 把 OLMo 2 1B 的权重装进自己写的模型 | logits 与 Hugging Face 的实现一致 |
@@ -38,7 +38,7 @@ Day 1–4 已完成，Day 5–7 是草案。
 | 2 | + RMSNorm + SwiGLU（共享权重） | 2.49 |
 | 3 | + 因果注意力（单头，还没有位置信息） | 2.37 |
 | 4 | + 多头（8 个 Q 头、2 个 KV 头）+ QK-Norm | 2.35 |
-| 5 | + RoPE | |
+| 5 | + RoPE | 1.82 |
 | 6 | 多层完整模型 | |
 
 ## 环境
@@ -46,10 +46,10 @@ Day 1–4 已完成，Day 5–7 是草案。
 ```bash
 cd ~/src/mini-transformer
 source .venv/bin/activate        # 已装好 torch、pytest、numpy、jupyterlab
-jupyter lab day4_codelab.ipynb   # codelab 方式
+jupyter lab day5_codelab.ipynb   # codelab 方式
 # 或者用 .py 文件：
-pytest -v test_day4.py
-python train_day4.py
+pytest -v test_day5.py
+python train_day5.py
 ```
 
 在 Colab 里用：打开 colab.research.google.com，选"文件 → 上传笔记本"，上传当天的 `dayN_codelab.ipynb`。语料会自动下载，不需要 GPU。
@@ -77,5 +77,5 @@ python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt
 | `train_dayN.py` | 当天的训练脚本 |
 | `solutions/` | 参考答案 |
 | `dayN_guide.html` | 逐行代码精讲：参考答案一行一行讲，每处带一个具体的数字例子 |
-| `tools/` | 生成 `docs/day2.html` 到 `docs/day4.html` 和各天 codelab 的脚本。改教程内容时用，见 `tools/README.md` |
+| `tools/` | 生成 `docs/day2.html` 到 `docs/day5.html` 和各天 codelab 的脚本。改教程内容时用，见 `tools/README.md` |
 | `data/` | 语料 |
