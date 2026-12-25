@@ -479,14 +479,21 @@ POS = [f"{n}：{c}" for n, c in enumerate(CH)]
 Q_UP = turn([4, 0], -30)              # (3.46, −2)：比 'o' 的 k 少拨一格
 
 
-def mx_toyou():
-    Q = [[0, 0]] * 5 + [[4, 0]]
-    K = [[2, 0] if c == "o" else [0, 0] for c in CH]
-    S = scores(Q, K)
-    hk = {(i, j) for i in (1, 4) for j in (0, 1)}
-    return (mxrow(mx(Q, lab="Q = X W<sub>q</sub>", rlab=POS, hl={(5, 0)}), mx(K, lab="K = X W<sub>k</sub>", hl=hk)) +
-            mxrow(mx(S, lab="S = Q K<sup>T</sup> / 2，右上角挡住", rlab=POS, hl={(5, 1), (5, 4)}), "softmax →",
-                  mx(softmax_rows(S), nd=3, fixed=True, lab="权重：每一行加起来是 1", hl={(5, 1), (5, 4)})))
+Q4 = [[0, 0, 0, 0]] * 5 + [[4, 0, 0, 0]]
+K4 = [[2, 0, 0, 0] if c == "o" else [0, 0, 0, 0] for c in CH]
+HK = {(i, 0) for i in (1, 4)}                 # 两个 'o' 的 k
+
+
+def mx_qk():
+    qa = ["", "", "", "", "", "← 'u' 的 q：我在找 'o'"]
+    ka = ["", "← 'o' 的 k：我是 'o'", "", "", "← 'o' 的 k：我是 'o'", ""]
+    return mxrow(mx(Q4, lab="Q = X W<sub>q</sub>：6 × 4", rlab=POS, hl={(5, 0)}, ann=qa), mx(K4, lab="K = X W<sub>k</sub>：6 × 4", hl=HK, ann=ka))
+
+
+def mx_s():
+    S = scores(Q4, K4)
+    return mxrow(mx(S, lab="S = Q K<sup>T</sup> / 2：6 × 6，右上角挡住", rlab=POS, hl={(5, 1), (5, 4)}), "softmax →",
+                 mx(softmax_rows(S), nd=3, fixed=True, lab="权重：每一行加起来是 1", hl={(5, 1), (5, 4)}))
 
 
 def mx_rform():
@@ -510,15 +517,15 @@ def mx_qrot():
 
 
 def mx_toyou_rope():
-    Q = [[0, 0]] * 5 + [Q_UP]
-    K = [[2, 0] if c == "o" else [0, 0] for c in CH]
-    Qr = [turn(v, 30 * n) for n, v in enumerate(Q)]
-    Kr = [turn(v, 30 * n) for n, v in enumerate(K)]
+    Q = [[0, 0, 0, 0]] * 5 + [Q_UP + [0, 0]]
+    rot = lambda M: [turn(v[:2], 30 * n) + v[2:] for n, v in enumerate(M)]   # 第二对是 0，转完还是 0
+    Qr, Kr = rot(Q), rot(K4)
     S = scores(Qr, Kr)
+    hq = {(5, 0), (5, 1)}
     hk = {(i, j) for i in (1, 4) for j in (0, 1)}
-    return (mxrow(mx(Q, lab="Q = X W<sub>q</sub>", rlab=POS, hl={(5, 0), (5, 1)}), "第 n 行转 n × 30° →",
-                  mx(Qr, lab="Q<sub>rot</sub>", hl={(5, 0), (5, 1)}, ann=["", "", "", "", "", "转 150°"])) +
-            mxrow(mx(K, lab="K = X W<sub>k</sub>", rlab=POS, hl=hk), "第 n 行转 n × 30° →",
+    return (mxrow(mx(Q, lab="Q = X W<sub>q</sub>", rlab=POS, hl=hq), "第 n 行转 n × 30° →",
+                  mx(Qr, lab="Q<sub>rot</sub>", hl=hq, ann=["", "", "", "", "", "转 150°"])) +
+            mxrow(mx(K4, lab="K = X W<sub>k</sub>", rlab=POS, hl=HK), "第 n 行转 n × 30° →",
                   mx(Kr, lab="K<sub>rot</sub>", hl=hk, ann=["", "转 30°", "", "", "转 120°", ""])) +
             mxrow(mx(S, lab="S = Q<sub>rot</sub> K<sub>rot</sub><sup>T</sup> / 2，右上角挡住", rlab=POS, hl={(5, 4)}), "softmax →",
                   mx(softmax_rows(S), nd=3, fixed=True, lab="权重", hl={(5, 4)})))
@@ -598,7 +605,7 @@ flow = flow[: flow.index("\n```")]
 body = open(body_path, encoding="utf-8").read()
 rep = {"{{ROT_SVG}}": ROT_SVG, "{{PREV_SVG}}": PREV_SVG, "{{DIALS_SVG}}": DIALS_SVG, "{{HAND_SVG}}": HAND_SVG,
        "{{POSHEAD_SVG}}": POSHEAD_SVG, "{{STRIP_SVG}}": STRIP_SVG, "{{PAIR_SVG}}": PAIR_SVG, "{{CLOCK_SVG}}": CLOCK_SVG, "{{DIST_SVG}}": DIST_SVG, "{{LEN_SVG}}": LEN_SVG,
-       "{{MX_TOYOU}}": mx_toyou(), "{{MX_RFORM}}": mx_rform(), "{{MX_REL}}": mx_rel(), "{{MX_QROT}}": mx_qrot(),
+       "{{MX_QK}}": mx_qk(), "{{MX_S}}": mx_s(), "{{MX_RFORM}}": mx_rform(), "{{MX_REL}}": mx_rel(), "{{MX_QROT}}": mx_qrot(),
        "{{MX_TOYOU_ROPE}}": mx_toyou_rope(), "{{MX_POSHEAD}}": mx_poshead(), "{{MX_BLOCK}}": mx_block(),
        "{{TAB_M8}}": tab_m8(), "{{TAB_SEQ}}": tab_seq(),
        "{{FLOW}}": esc(flow),
