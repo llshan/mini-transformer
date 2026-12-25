@@ -75,6 +75,8 @@ source .venv/bin/activate</code></pre>
 <!-- ============================================================ -->
 <h2 id="board">一、白板 <span class="time">18 分钟</span></h2>
 
+<p>每一节先讲道理，再<strong>写成矩阵</strong>，一步一步算出来，和 Day 3 的 Michael Jordan 例子一样。矩阵那几段写得很细：时间紧的话，课上在白板上算 1.1、1.3 节的矩阵，其余的课前或课后看。</p>
+
 <h3 id="bag">1.1 前文是一袋字 <span class="time">4 分钟</span></h3>
 
 <p>Day 3 的实验 3：把前面的字打乱，最后一位的预测一模一样。Day 4 的思考题：头 0 想找紧挨着的 'o'，却只能把注意力平分给前面三个 'o'。</p>
@@ -94,6 +96,31 @@ source .venv/bin/activate</code></pre>
 <p>权重怎么算：e⁴ = 54.6，e⁰ = 1，总和 = 54.6 × 2 + 1 × 4 = 113.2；每个 'o' 分到 54.6 / 113.2 = 0.482。</p>
 <p>两个 'o' 的 k 一模一样，打分也一模一样，注意力只能对半分。位置 1 那个 'o' 是 "to" 里的，和这个 'u' 没关系，可这个头分不出来。</p>
 <p>原因是打分 q·k 只看两个字各是什么，不看它们在哪儿。前文对注意力来说是"一袋字"：有哪些字知道，顺序不知道。可 "dog bites man" 和 "man bites dog" 不是一回事。</p>
+
+<p><strong>写成矩阵。</strong>上表只算了 'u' 这一行。和 Day 3 一样，把 6 个位置叠成矩阵，所有位置一次算完。</p>
+<p>输入 X：每个位置一行。为了好算，x 只有 3 维：[是 'o', 是 'u', 别的字]。</p>
+<table>
+  <tr><th>X</th><th class="num">是 'o'</th><th class="num">是 'u'</th><th class="num">别的字</th></tr>
+  <tr><td>位置 0：t</td><td class="num">0</td><td class="num">0</td><td class="num">1</td></tr>
+  <tr><td>位置 1：o</td><td class="num">1</td><td class="num">0</td><td class="num">0</td></tr>
+  <tr><td>位置 2：空格</td><td class="num">0</td><td class="num">0</td><td class="num">1</td></tr>
+  <tr><td>位置 3：y</td><td class="num">0</td><td class="num">0</td><td class="num">1</td></tr>
+  <tr><td>位置 4：o</td><td class="num">1</td><td class="num">0</td><td class="num">0</td></tr>
+  <tr><td>位置 5：u</td><td class="num">0</td><td class="num">1</td><td class="num">0</td></tr>
+</table>
+<p>W<sub>q</sub>、W<sub>k</sub> 是 3 × 2：只写第一对，第二对全是 0，省掉。第 i 行的意思是"x 的第 i 维是 1 时，q（k）是什么"：</p>
+<table>
+  <tr><th>W 的这一行</th><th>W<sub>q</sub>：往 q 里放什么</th><th>W<sub>k</sub>：往 k 里放什么</th></tr>
+  <tr><td>是 'o'</td><td>[0, 0]</td><td>[2, 0]：我是 'o'</td></tr>
+  <tr><td>是 'u'</td><td>[4, 0]：我在找 'o'</td><td>[0, 0]</td></tr>
+  <tr><td>别的字</td><td>[0, 0]</td><td>[0, 0]</td></tr>
+</table>
+<p>X 的每一行只有一个 1，所以 Q = X W<sub>q</sub>、K = X W<sub>k</sub> 就是按字从 W 里挑出一行。两个都是 6 × 2，第 n 行是位置 n 的 q（k）。S = Q K<sup>T</sup> / 2 是 6 × 6：第 m 行第 n 列 = Q 的第 m 行 · K 的第 n 行 / 2，也就是"位置 m 看位置 n 的打分"。右上角挡住（写成 ·），每一行做 softmax：</p>
+{{MX_TOYOU}}
+<ul>
+  <li><strong>前 5 行的 q 都是 0：</strong>这个头只替 'u' 干活，别的位置打分全是 0，权重平均分。最后一行就是上面那张表。</li>
+  <li><strong>K 的第 1 行和第 4 行一模一样（都是 [2, 0]），所以 S 的第 1 列和第 4 列也一模一样。</strong>不管 q 是什么都这样：两个 'o' 内容一样，这个头就分不开。这就是"一袋字"。</li>
+</ul>
 
 <p><strong>Day 3 预告过一个办法：</strong>GPT-2 的做法，给每个位置学一个向量，加到 Embedding 上。确实管用，Day 3 上 loss 从 2.365 降到 1.860。但它有两个毛病：</p>
 <ol>
@@ -122,9 +149,11 @@ source .venv/bin/activate</code></pre>
   <tr><td>cos</td><td class="num">1</td><td class="num">0.866</td><td class="num">0.5</td><td class="num">0</td><td class="num">−0.5</td></tr>
   <tr><td>sin</td><td class="num">0</td><td class="num">0.5</td><td class="num">0.866</td><td class="num">1</td><td class="num">0.866</td></tr>
 </table>
+<p><strong>写成矩阵：</strong>把 (x, y) 竖着写，转 θ 就是左乘一个 2 × 2 的<strong>旋转矩阵</strong> R(θ)。矩阵乘向量，就是拿矩阵的每一行和向量做点积：</p>
+{{MX_RFORM}}
 <ul>
-  <li>(1, 0) 转 30°：x′ = 1 × 0.866 − 0 × 0.5 = 0.866，y′ = 1 × 0.5 + 0 × 0.866 = 0.5，得 (0.866, 0.5)。</li>
-  <li>(3, 4) 转 90°：x′ = 3 × 0 − 4 × 1 = −4，y′ = 3 × 1 + 4 × 0 = 3，得 (−4, 3)。长度 √(16 + 9) = 5，和 (3, 4) 的长度一样。</li>
+  <li>(1, 0) 转 30°，用 R(30°) 的两行：x′ = 1 × 0.866 − 0 × 0.5 = 0.866，y′ = 1 × 0.5 + 0 × 0.866 = 0.5，得 (0.866, 0.5)。</li>
+  <li>(3, 4) 转 90°，用 R(90°) 的两行：x′ = 3 × 0 − 4 × 1 = −4，y′ = 3 × 1 + 4 × 0 = 3，得 (−4, 3)。长度 √(16 + 9) = 5，和 (3, 4) 的长度一样。</li>
 </ul>
 <figure class="fig">{{HAND_SVG}}</figure>
 
@@ -152,7 +181,19 @@ source .venv/bin/activate</code></pre>
   <li>第四行在很靠后的位置：两个都转了 3 整圈还多。转整圈等于没转，多出来的 120° 和 90° 和第二行一模一样，点积还是 0.866。位置编号再大也没关系。</li>
 </ul>
 
-<p><strong>整张点积表。</strong>6 个位置两两算一遍（q = k = (1, 0)，右上角挡住）。第 m 行是 q 在位置 m，第 n 列是 k 在位置 n：</p>
+<p><strong>为什么只剩下 m − n：用矩阵看。</strong>q 在位置 m 转成 R(mθ) q，k 在位置 n 转成 R(nθ) k。把这两个向量一起往回转 mθ：夹角不变，点积也不变。q 转回原来的 q；k 先转了 nθ、又往回转 mθ，变成 R(−mθ) R(nθ) k。所以</p>
+<div class="eq"><span class="math">q<sub>m</sub> · k<sub>n</sub> = q · ( R(−mθ) R(nθ) k )</span></div>
+<p>位置只出现在中间这两个矩阵里。拿上表的几行乘一乘（θ = 30°）：</p>
+{{MX_REL}}
+<ul>
+  <li><strong>矩阵乘矩阵：</strong>左边第 i 行和右边第 j 列做点积，得到结果的第 i 行第 j 列。比如第一个的左上角：0.5 × 0.866 + 0.866 × 0.5 = 0.866；右上角：0.5 × (−0.5) + 0.866 × 0.866 = −0.25 + 0.75 = 0.5。</li>
+  <li><strong>三个乘出来一模一样，都是 R(−30°)：往回转 30°。</strong>只要隔 1 个字，中间都是这个矩阵，q、k 是什么都一样。</li>
+  <li>隔 d 个字，中间就是 R(−d × 30°)。打分里只剩下"隔了几个字"。</li>
+</ul>
+
+<p><strong>整张点积表。</strong>6 个位置都放 q = k = (1, 0)，位置 n 上转 n × 30°。转完的 q 叠成 6 × 2 的 Q<sub>rot</sub>，k 叠成 K<sub>rot</sub>（这里两个一样）：</p>
+{{MX_QROT}}
+<p>S = Q<sub>rot</sub> K<sub>rot</sub><sup>T</sup> 是 6 × 6，第 m 行第 n 列 = Q<sub>rot</sub> 的第 m 行 · K<sub>rot</sub> 的第 n 行，也就是 q 在位置 m、k 在位置 n 的点积。右上角挡住：</p>
 <table>
   <tr><th></th><th class="num">k 在 0</th><th class="num">k 在 1</th><th class="num">k 在 2</th><th class="num">k 在 3</th><th class="num">k 在 4</th><th class="num">k 在 5</th></tr>
   <tr><td>q 在 0</td><td class="num dg0"><strong>1</strong></td><td></td><td></td><td></td><td></td><td></td></tr>
@@ -191,6 +232,20 @@ source .venv/bin/activate</code></pre>
   <li>Day 4 做不到这一点：没有位置时，q 只能说"我找 'o'"，说不出"我找紧挨着的 'o'"。</li>
 </ul>
 
+<p><strong>写成矩阵。</strong>X、W<sub>k</sub> 和 1.1 节一样；W<sub>q</sub> 只改 'u' 那一行：[4, 0] 换成 [3.46, −2]。比 1.1 节多一步：算出 Q、K 以后，第 n 行转 n × 30°。</p>
+{{MX_TOYOU_ROPE}}
+<ul>
+  <li><strong>K<sub>rot</sub> 的第 1 行和第 4 行不一样了。</strong>同一个 'o'，放在不同位置，转到了不同方向。1.1 节"两列一模一样"的毛病没了。</li>
+  <li>S 的最后一行，拿 Q<sub>rot</sub> 的第 5 行 (−2, 3.46) 去点 K<sub>rot</sub> 的每一行：
+    <ul>
+      <li>位置 1：(−2) × 1.73 + 3.46 × 1 = 0，除以 2 得 0。</li>
+      <li>位置 4：(−2) × (−1) + 3.46 × 1.73 = 2 + 6 = 8，除以 2 得 <strong>4</strong>。</li>
+      <li>别的位置：K<sub>rot</sub> 那一行是 0，得 0。</li>
+    </ul>
+  </li>
+  <li>前 5 行和 1.1 节一样（q 是 0），只有最后一行变了：0.482 + 0.482 变成了 0.916 给紧挨着的 'o'。</li>
+</ul>
+
 <p><strong>再看一个：只看位置、不看内容的头</strong>（时间紧可以留到课后）。有的头不管前面是什么字，只管"往回看几格"。让每个字的 k 都是 (2, 0)，'u' 还在位置 5，q 的长度还是 4。打分 = 4 × cos(夹角)，夹角 = 30° × |隔了几个字 − q 少拨的格数|。比如少拨一格、隔 3 个字：夹角 = 30° × 2 = 60°：</p>
 <table>
   <tr><th>'u' 的 q 起点</th><th></th><th class="num">隔 0 个（自己）</th><th class="num">隔 1 个</th><th class="num">隔 2 个</th><th class="num">隔 3 个</th><th class="num">隔 4 个</th><th class="num">隔 5 个</th></tr>
@@ -205,6 +260,14 @@ source .venv/bin/activate</code></pre>
 <ul>
   <li><strong>少拨几格，最高的就落在往回第几个字上。</strong>两边离得近的字夹角也小，也分到一些。</li>
   <li><strong>和训练出来的真模型对一下</strong>（第四部分实验 2）：头 6 给自己 0.25、前 1 个 0.58、前 2 个 0.11，像"少拨一格"；头 4 给前 1 个 0.22、前 2 个 0.39、前 3 个 0.15，像"少拨两格"。头 6 的峰比这里更尖：真模型有 4 根指针，加起来能把相邻几格拉得更开。</li>
+</ul>
+
+<p><strong>整段写成矩阵：每个位置都当一回 'u'。</strong>让每个字的 q 都是 (3.46, −2)（少拨一格）、k 都是 (2, 0)，也就是 W<sub>q</sub> 的每一行都是 [3.46, −2]，W<sub>k</sub> 的每一行都是 [2, 0]。转完：</p>
+{{MX_POSHEAD}}
+<ul>
+  <li><strong>S 的每条斜线上，数都一样：</strong>对角线（看自己）都是 3.46，往下一条（看前 1 个）都是 4，再往下是 3.46、2、0、−2。和 1.2 节的点积表一样，只看隔了几个字。</li>
+  <li><strong>每一行最大的权重都在对角线左边一格：</strong>每个位置都最看上一个字。位置 0 前面没有字，只能看自己。</li>
+  <li>最后一行就是上表"少拨一格"那一行（0.252、0.430、0.252……）。</li>
 </ul>
 
 <h3 id="freq">1.4 4 对数，4 种速度 <span class="time">2 分钟</span></h3>
@@ -226,6 +289,25 @@ source .venv/bin/activate</code></pre>
 </ul>
 <figure class="fig">{{STRIP_SVG}}</figure>
 <div class="cap" style="text-align:center">每个小钟面：蓝色虚线是 'u' 的 q，绿色实线是隔 d 个字的那个 'o' 的 k，夹角越小分越高，下面的数是这一对的打分。框出来的两列，快的一对一模一样，慢的一对不一样。</div>
+
+<p><strong>写成矩阵。</strong>现在一个字的 q、k 有 4 维：前两维是快的一对，后两维是慢的一对（为了好看，这里把一对放在一起；代码里的排法见 1.5 节）。位置 n 上乘的旋转矩阵是 4 × 4 的，比如位置 1：</p>
+{{MX_BLOCK}}
+<ul>
+  <li>左上一块转快的一对，右下一块转慢的一对。右上、左下两块全是 0：两对各转各的，不会串到一起。</li>
+  <li>打分 = 快的一对的点积 + 慢的一对的点积，再除以 √4 = 2。</li>
+</ul>
+<p><strong>用数字算隔 1 个和隔 13 个。</strong>'u' 在位置 20。'o' 的 k = [2, 0, 2, 0]；'u' 的 q = [3.46, −2, 3.99, −0.21]：快的一对起点 −30°，慢的一对起点 −3°，长度都是 4。</p>
+<table>
+  <tr><th></th><th>快的一对：转完</th><th>慢的一对：转完</th></tr>
+  <tr><td>'u' 的 q，位置 20</td><td>−30° + 600° = 570°，多转一圈，指向 210°：(−3.46, −2)</td><td>−3° + 60° = 57°：(2.18, 3.35)</td></tr>
+  <tr><td>'o' 的 k，位置 19（隔 1 个）</td><td>570°，指向 210°：(−1.73, −1)</td><td>57°：(1.09, 1.68)</td></tr>
+  <tr class="hl"><td>'o' 的 k，位置 7（隔 13 个）</td><td>210°：(−1.73, −1)</td><td>21°：(1.87, 0.72)</td></tr>
+</table>
+<ul>
+  <li><strong>隔 1 个：</strong>快的 ((−3.46) × (−1.73) + (−2) × (−1)) / 2 = (6 + 2) / 2 = 4；慢的 (2.18 × 1.09 + 3.35 × 1.68) / 2 = (2.38 + 5.63) / 2 = 4.00。加起来 <strong>8</strong>。</li>
+  <li><strong>隔 13 个：</strong>快的一对的 k 和隔 1 个的<strong>一模一样</strong>，也是 4；慢的 (2.18 × 1.87 + 3.35 × 0.72) / 2 = (4.08 + 2.41) / 2 = 3.24。加起来 7.24。</li>
+  <li>快的一对分不开这两个 'o'，靠慢的一对才分开。</li>
+</ul>
 
 <p>真模型里，第 i 对每个位置转</p>
 <div class="eq"><span class="math">θ<sub>i</sub> = <span class="up">base</span><sup>−2i / head_dim</sup>,&nbsp;&nbsp;&nbsp; <span class="up">base</span> = 10000</span></div>
@@ -284,6 +366,23 @@ def apply_rope(x, cos, sin):     <span class="c"># cos、sin：[T, hd]，第 t �
   <li>第 3 维和第 7 维这一对只转 0.001 弧度：(4, 8) 变成 (3.992, 8.004)，几乎没动。</li>
 </ul>
 
+<p><strong>写成矩阵。</strong><code>apply_rope</code> 也是乘一个矩阵。位置 1 上是下面这个 8 × 8 的矩阵 M，apply_rope(x) = M x（空格是 0）：</p>
+{{TAB_M8}}
+<ul>
+  <li><strong>每一行只有两个数不是 0：</strong>输出的第 i 维只用到 x 的第 i 维和第 i + 4 维。</li>
+  <li><strong>挑出第 0、4 行和第 0、4 列（加粗的四个），就是 R(1 弧度)</strong> = [[0.540, −0.841], [0.841, 0.540]]，1.2 节的旋转矩阵。别的对也一样，只是转得慢。</li>
+  <li>对角线上的 cos 来自 <code>x * cos</code>；另外两个 −sin、+sin 来自 <code>rotate_half(x) * sin</code>。</li>
+  <li>拿 M 的每一行去点 x = [1, …, 8]，得到的就是上表最后一行。64 个数里只有 16 个不是 0，所以代码里不造这个矩阵，<code>x * cos + rotate_half(x) * sin</code> 只算这 16 个乘法。</li>
+</ul>
+<p><strong>整段一起转。</strong>把同一个 x = [1, …, 8] 放在位置 0、1、2、3，叠成 4 × 8 的 X。cos、sin 表也是 4 × 8；<code>X * cos</code> 是对应位置相乘，第 t 行乘第 t 行，所以位置 t 上的 x 转位置 t 的角度：</p>
+{{TAB_SEQ}}
+<ul>
+  <li><strong>第 0 对（第 0、4 维，加粗）：</strong>(1, 5) → (−3.667, 3.543) → (−4.963, −1.171) → (−1.696, −4.809)。每过一个位置转 1 弧度（约 57°），长度一直是 √(1² + 5²) = 5.10。</li>
+  <li><strong>第 3 对（第 3、7 维）：</strong>(4, 8) → (3.992, 8.004) → (3.984, 8.008) → (3.976, 8.012)。每个位置只转 0.001 弧度，几乎不动。</li>
+  <li>位置 0 那一行和 x 一样：cos 全是 1，sin 全是 0，不转。</li>
+  <li>真模型里 q 的形状是 [B, H, T, hd]，cos、sin 是 [T, hd]：每个 batch、每个头都用同一张表，PyTorch 自动广播。</li>
+</ul>
+
 <p><strong>放在哪儿：</strong>和 OLMo 2 一样，q、k 先做 QK-Norm、再拆头，然后转；v 不转。</p>
 <pre><code>{{FLOW}}</code></pre>
 <ul>
@@ -301,6 +400,7 @@ def apply_rope(x, cos, sin):     <span class="c"># cos、sin：[T, hd]，第 t �
   <li>head_dim = 8，第 1 对每个位置转多少？转一圈要几个位置？</li>
   <li>转完以后 q 的长度变了吗？</li>
   <li>1.3 节里，如果 'u' 的 q 还是 Day 4 的 (4, 0)，加上 RoPE（每个位置 30°）以后，两个 'o' 的打分各是多少？</li>
+  <li>每个位置 30°，q 在位置 5、k 在位置 3。中间那个矩阵 R(−150°) R(90°) 等于哪个旋转矩阵？和 q 在 2、k 在 0 比呢？</li>
 </ol>
 
 <details>
@@ -312,6 +412,7 @@ def apply_rope(x, cos, sin):     <span class="c"># cos、sin：[T, hd]，第 t �
     <li>0.1 弧度，约 63 个位置。</li>
     <li>没变。旋转只改方向，不改长度。</li>
     <li>q 转 150°。位置 4 的 'o' 转了 120°，差 30°，打分 4 × cos 30° = 3.46；位置 1 的 'o' 转了 30°，差 120°，打分 4 × cos 120° = −2。还是近的那个高，可 q 正对着的是位置 5 自己（隔 0 个字），不是上一个字。少转一格，才正好对准上一个字。</li>
+    <li>R(−60°)：往回转 60°，隔 2 个字。q 在 2、k 在 0 是 R(−60°) R(0°) = R(−60°)，一样，所以打分一样。</li>
   </ol>
 </details>
 

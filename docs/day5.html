@@ -193,6 +193,20 @@ svg .ts{fill:var(--fg);font:12px "SF Mono",Menlo,Consolas,monospace}
 td.dg0{background:rgba(47,111,235,.18)} td.dg1{background:rgba(86,163,122,.22)} td.dg2{background:rgba(208,139,60,.22)}
 td.dg3{background:rgba(108,142,191,.24)} td.dg4{background:rgba(185,104,74,.2)} td.dg5{background:rgba(138,146,156,.24)} .timeline .s3{flex:3} .timeline .s4{flex:7}
 details.more>summary{color:var(--accent);font-weight:600}
+.mxrow{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:12px 0 16px}
+.mxt{font-size:14px;color:var(--muted);flex-basis:100%;margin-bottom:-4px}
+.mxi{display:flex;flex-direction:column;align-items:center;gap:6px}
+.mxw{display:flex;align-items:center;gap:4px}
+.mxl{font-size:13px;color:var(--muted);text-align:center;max-width:340px}
+.mxop{font-size:17px;color:var(--muted)}
+.mxb{position:relative;display:inline-block;padding:2px 6px}
+.mxb::before,.mxb::after{content:"";position:absolute;top:0;bottom:0;width:6px;border:1.5px solid var(--fg)}
+.mxb::before{left:0;border-right:0} .mxb::after{right:0;border-left:0}
+table.mx{width:auto;margin:0;background:none;border:0;border-radius:0;overflow:visible;font:13px/1.6 "SF Mono",Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+table.mx td{padding:0 7px;border:0;text-align:right;white-space:nowrap;background:none;vertical-align:middle}
+table.mx td.m,table.mx td.z{color:var(--faint)} table.mx td.m{text-align:center}
+table.mx td.h{color:var(--accent);font-weight:700}
+table.mxs td{color:var(--muted);padding:0 2px} table.mxs.l td{text-align:right} table.mxs.r td{text-align:left}
 </style>
 </head>
 <body>
@@ -274,6 +288,8 @@ source .venv/bin/activate</code></pre>
 <!-- ============================================================ -->
 <h2 id="board">一、白板 <span class="time">18 分钟</span></h2>
 
+<p>每一节先讲道理，再<strong>写成矩阵</strong>，一步一步算出来，和 Day 3 的 Michael Jordan 例子一样。矩阵那几段写得很细：时间紧的话，课上在白板上算 1.1、1.3 节的矩阵，其余的课前或课后看。</p>
+
 <h3 id="bag">1.1 前文是一袋字 <span class="time">4 分钟</span></h3>
 
 <p>Day 3 的实验 3：把前面的字打乱，最后一位的预测一模一样。Day 4 的思考题：头 0 想找紧挨着的 'o'，却只能把注意力平分给前面三个 'o'。</p>
@@ -293,6 +309,31 @@ source .venv/bin/activate</code></pre>
 <p>权重怎么算：e⁴ = 54.6，e⁰ = 1，总和 = 54.6 × 2 + 1 × 4 = 113.2；每个 'o' 分到 54.6 / 113.2 = 0.482。</p>
 <p>两个 'o' 的 k 一模一样，打分也一模一样，注意力只能对半分。位置 1 那个 'o' 是 "to" 里的，和这个 'u' 没关系，可这个头分不出来。</p>
 <p>原因是打分 q·k 只看两个字各是什么，不看它们在哪儿。前文对注意力来说是"一袋字"：有哪些字知道，顺序不知道。可 "dog bites man" 和 "man bites dog" 不是一回事。</p>
+
+<p><strong>写成矩阵。</strong>上表只算了 'u' 这一行。和 Day 3 一样，把 6 个位置叠成矩阵，所有位置一次算完。</p>
+<p>输入 X：每个位置一行。为了好算，x 只有 3 维：[是 'o', 是 'u', 别的字]。</p>
+<table>
+  <tr><th>X</th><th class="num">是 'o'</th><th class="num">是 'u'</th><th class="num">别的字</th></tr>
+  <tr><td>位置 0：t</td><td class="num">0</td><td class="num">0</td><td class="num">1</td></tr>
+  <tr><td>位置 1：o</td><td class="num">1</td><td class="num">0</td><td class="num">0</td></tr>
+  <tr><td>位置 2：空格</td><td class="num">0</td><td class="num">0</td><td class="num">1</td></tr>
+  <tr><td>位置 3：y</td><td class="num">0</td><td class="num">0</td><td class="num">1</td></tr>
+  <tr><td>位置 4：o</td><td class="num">1</td><td class="num">0</td><td class="num">0</td></tr>
+  <tr><td>位置 5：u</td><td class="num">0</td><td class="num">1</td><td class="num">0</td></tr>
+</table>
+<p>W<sub>q</sub>、W<sub>k</sub> 是 3 × 2：只写第一对，第二对全是 0，省掉。第 i 行的意思是"x 的第 i 维是 1 时，q（k）是什么"：</p>
+<table>
+  <tr><th>W 的这一行</th><th>W<sub>q</sub>：往 q 里放什么</th><th>W<sub>k</sub>：往 k 里放什么</th></tr>
+  <tr><td>是 'o'</td><td>[0, 0]</td><td>[2, 0]：我是 'o'</td></tr>
+  <tr><td>是 'u'</td><td>[4, 0]：我在找 'o'</td><td>[0, 0]</td></tr>
+  <tr><td>别的字</td><td>[0, 0]</td><td>[0, 0]</td></tr>
+</table>
+<p>X 的每一行只有一个 1，所以 Q = X W<sub>q</sub>、K = X W<sub>k</sub> 就是按字从 W 里挑出一行。两个都是 6 × 2，第 n 行是位置 n 的 q（k）。S = Q K<sup>T</sup> / 2 是 6 × 6：第 m 行第 n 列 = Q 的第 m 行 · K 的第 n 行 / 2，也就是"位置 m 看位置 n 的打分"。右上角挡住（写成 ·），每一行做 softmax：</p>
+<div class="mxrow"><div class="mxi"><div class="mxw"><table class="mx mxs l"><tr><td>0：t</td></tr><tr><td>1：o</td></tr><tr><td>2：空格</td></tr><tr><td>3：y</td></tr><tr><td>4：o</td></tr><tr><td>5：u</td></tr></table><span class="mxb"><table class="mx"><tr><td>0</td><td>0</td></tr><tr><td>0</td><td>0</td></tr><tr><td>0</td><td>0</td></tr><tr><td>0</td><td>0</td></tr><tr><td>0</td><td>0</td></tr><tr><td class="h">4</td><td>0</td></tr></table></span></div><div class="mxl">Q = X W<sub>q</sub></div></div><div class="mxi"><div class="mxw"><span class="mxb"><table class="mx"><tr><td>0</td><td>0</td></tr><tr><td class="h">2</td><td class="h">0</td></tr><tr><td>0</td><td>0</td></tr><tr><td>0</td><td>0</td></tr><tr><td class="h">2</td><td class="h">0</td></tr><tr><td>0</td><td>0</td></tr></table></span></div><div class="mxl">K = X W<sub>k</sub></div></div></div><div class="mxrow"><div class="mxi"><div class="mxw"><table class="mx mxs l"><tr><td>0：t</td></tr><tr><td>1：o</td></tr><tr><td>2：空格</td></tr><tr><td>3：y</td></tr><tr><td>4：o</td></tr><tr><td>5：u</td></tr></table><span class="mxb"><table class="mx"><tr><td>0</td><td class="m">·</td><td class="m">·</td><td class="m">·</td><td class="m">·</td><td class="m">·</td></tr><tr><td>0</td><td>0</td><td class="m">·</td><td class="m">·</td><td class="m">·</td><td class="m">·</td></tr><tr><td>0</td><td>0</td><td>0</td><td class="m">·</td><td class="m">·</td><td class="m">·</td></tr><tr><td>0</td><td>0</td><td>0</td><td>0</td><td class="m">·</td><td class="m">·</td></tr><tr><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td class="m">·</td></tr><tr><td>0</td><td class="h">4</td><td>0</td><td>0</td><td class="h">4</td><td>0</td></tr></table></span></div><div class="mxl">S = Q K<sup>T</sup> / 2，右上角挡住</div></div><div class="mxop">softmax →</div><div class="mxi"><div class="mxw"><span class="mxb"><table class="mx"><tr><td>1.000</td><td class="m">·</td><td class="m">·</td><td class="m">·</td><td class="m">·</td><td class="m">·</td></tr><tr><td>0.500</td><td>0.500</td><td class="m">·</td><td class="m">·</td><td class="m">·</td><td class="m">·</td></tr><tr><td>0.333</td><td>0.333</td><td>0.333</td><td class="m">·</td><td class="m">·</td><td class="m">·</td></tr><tr><td>0.250</td><td>0.250</td><td>0.250</td><td>0.250</td><td class="m">·</td><td class="m">·</td></tr><tr><td>0.200</td><td>0.200</td><td>0.200</td><td>0.200</td><td>0.200</td><td class="m">·</td></tr><tr><td>0.009</td><td class="h">0.482</td><td>0.009</td><td>0.009</td><td class="h">0.482</td><td>0.009</td></tr></table></span></div><div class="mxl">权重：每一行加起来是 1</div></div></div>
+<ul>
+  <li><strong>前 5 行的 q 都是 0：</strong>这个头只替 'u' 干活，别的位置打分全是 0，权重平均分。最后一行就是上面那张表。</li>
+  <li><strong>K 的第 1 行和第 4 行一模一样（都是 [2, 0]），所以 S 的第 1 列和第 4 列也一模一样。</strong>不管 q 是什么都这样：两个 'o' 内容一样，这个头就分不开。这就是"一袋字"。</li>
+</ul>
 
 <p><strong>Day 3 预告过一个办法：</strong>GPT-2 的做法，给每个位置学一个向量，加到 Embedding 上。确实管用，Day 3 上 loss 从 2.365 降到 1.860。但它有两个毛病：</p>
 <ol>
@@ -321,9 +362,11 @@ source .venv/bin/activate</code></pre>
   <tr><td>cos</td><td class="num">1</td><td class="num">0.866</td><td class="num">0.5</td><td class="num">0</td><td class="num">−0.5</td></tr>
   <tr><td>sin</td><td class="num">0</td><td class="num">0.5</td><td class="num">0.866</td><td class="num">1</td><td class="num">0.866</td></tr>
 </table>
+<p><strong>写成矩阵：</strong>把 (x, y) 竖着写，转 θ 就是左乘一个 2 × 2 的<strong>旋转矩阵</strong> R(θ)。矩阵乘向量，就是拿矩阵的每一行和向量做点积：</p>
+<div class="mxrow"><div class="mxi"><div class="mxw"><span class="mxb"><table class="mx"><tr><td>x′</td></tr><tr><td>y′</td></tr></table></span></div></div><div class="mxop">=</div><div class="mxi"><div class="mxw"><span class="mxb"><table class="mx"><tr><td>cos θ</td><td>−sin θ</td></tr><tr><td>sin θ</td><td>cos θ</td></tr></table></span></div><div class="mxl">R(θ)</div></div><div class="mxi"><div class="mxw"><span class="mxb"><table class="mx"><tr><td>x</td></tr><tr><td>y</td></tr></table></span></div></div></div><div class="mxrow"><div class="mxi"><div class="mxw"><span class="mxb"><table class="mx"><tr><td>0.866</td><td>−0.5</td></tr><tr><td>0.5</td><td>0.866</td></tr></table></span></div><div class="mxl">R(30°)</div></div><div class="mxi"><div class="mxw"><span class="mxb"><table class="mx"><tr><td>0</td><td>−1</td></tr><tr><td>1</td><td>0</td></tr></table></span></div><div class="mxl">R(90°)</div></div></div>
 <ul>
-  <li>(1, 0) 转 30°：x′ = 1 × 0.866 − 0 × 0.5 = 0.866，y′ = 1 × 0.5 + 0 × 0.866 = 0.5，得 (0.866, 0.5)。</li>
-  <li>(3, 4) 转 90°：x′ = 3 × 0 − 4 × 1 = −4，y′ = 3 × 1 + 4 × 0 = 3，得 (−4, 3)。长度 √(16 + 9) = 5，和 (3, 4) 的长度一样。</li>
+  <li>(1, 0) 转 30°，用 R(30°) 的两行：x′ = 1 × 0.866 − 0 × 0.5 = 0.866，y′ = 1 × 0.5 + 0 × 0.866 = 0.5，得 (0.866, 0.5)。</li>
+  <li>(3, 4) 转 90°，用 R(90°) 的两行：x′ = 3 × 0 − 4 × 1 = −4，y′ = 3 × 1 + 4 × 0 = 3，得 (−4, 3)。长度 √(16 + 9) = 5，和 (3, 4) 的长度一样。</li>
 </ul>
 <figure class="fig"><svg width="820" viewBox="0 0 820 260" role="img" aria-label="左：(1, 0) 逆时针转 30° 得到 (0.866, 0.5)。右：(3, 4) 逆时针转 90° 得到 (−4, 3)，长度都是 5"><defs><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ao" d="M0,0 L10,5 L0,10 z"/></marker><marker id="ahd2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ahd" d="M0,0 L10,5 L0,10 z"/></marker></defs><text class="tcb" x="110" y="22" text-anchor="middle">(1, 0) 转 30°</text><line class="axis" x1="30" y1="215" x2="230" y2="215"/><line class="axis" x1="70" y1="245" x2="70" y2="50"/><line class="vo" x1="70" y1="215" x2="220.0" y2="215.0" marker-end="url(#ao)"/><text class="to" x="228.0" y="209.0" text-anchor="start">(1, 0)</text><line class="vr" x1="70" y1="215" x2="199.9" y2="140.0" marker-end="url(#ahd2)"/><text class="tr" x="207.9" y="134.0" text-anchor="start">(0.866, 0.5)</text><path class="arc" d="M120.0,215.0 A50,50 0 0 0 113.3,190.0"/><text class="tarc" x="135.7" y="201.4" text-anchor="middle">30°</text><text class="tcb" x="650" y="22" text-anchor="middle">(3, 4) 转 90°</text><line class="axis" x1="460" y1="215" x2="770" y2="215"/><line class="axis" x1="610" y1="245" x2="610" y2="50"/><line class="vo" x1="610" y1="215" x2="694.0" y2="103.0" marker-end="url(#ao)"/><text class="to" x="702.0" y="97.0" text-anchor="start">(3, 4)，长 5</text><line class="vr" x1="610" y1="215" x2="498.0" y2="131.0" marker-end="url(#ahd2)"/><text class="tr" x="490.0" y="125.0" text-anchor="end">(−4, 3)，长 5</text><path class="arc" d="M634.0,183.0 A40,40 0 0 0 578.0,191.0"/><text class="tarc" x="601.8" y="161.6" text-anchor="middle">90°</text><line class="axis" x1="340" y1="10" x2="340" y2="250"/></svg></figure>
 
@@ -351,7 +394,19 @@ source .venv/bin/activate</code></pre>
   <li>第四行在很靠后的位置：两个都转了 3 整圈还多。转整圈等于没转，多出来的 120° 和 90° 和第二行一模一样，点积还是 0.866。位置编号再大也没关系。</li>
 </ul>
 
-<p><strong>整张点积表。</strong>6 个位置两两算一遍（q = k = (1, 0)，右上角挡住）。第 m 行是 q 在位置 m，第 n 列是 k 在位置 n：</p>
+<p><strong>为什么只剩下 m − n：用矩阵看。</strong>q 在位置 m 转成 R(mθ) q，k 在位置 n 转成 R(nθ) k。把这两个向量一起往回转 mθ：夹角不变，点积也不变。q 转回原来的 q；k 先转了 nθ、又往回转 mθ，变成 R(−mθ) R(nθ) k。所以</p>
+<div class="eq"><span class="math">q<sub>m</sub> · k<sub>n</sub> = q · ( R(−mθ) R(nθ) k )</span></div>
+<p>位置只出现在中间这两个矩阵里。拿上表的几行乘一乘（θ = 30°）：</p>
+<div class="mxrow"><div class="mxt">q 在 2、k 在 1：</div><div class="mxi"><div class="mxw"><span class="mxb"><table class="mx"><tr><td>0.5</td><td>0.866</td></tr><tr><td>−0.866</td><td>0.5</td></tr></table></span></div><div class="mxl">R(−60°)</div></div><div class="mxop">×</div><div class="mxi"><div class="mxw"><span class="mxb"><table class="mx"><tr><td>0.866</td><td>−0.5</td></tr><tr><td>0.5</td><td>0.866</td></tr></table></span></div><div class="mxl">R(30°)</div></div><div class="mxop">=</div><div class="mxi"><div class="mxw"><span class="mxb"><table class="mx"><tr><td>0.866</td><td>0.5</td></tr><tr><td>−0.5</td><td>0.866</td></tr></table></span></div><div class="mxl">R(−30°)：往回转 30°</div></div></div><div class="mxrow"><div class="mxt">q 在 4、k 在 3：</div><div class="mxi"><div class="mxw"><span class="mxb"><table class="mx"><tr><td>−0.5</td><td>0.866</td></tr><tr><td>−0.866</td><td>−0.5</td></tr></table></span></div><div class="mxl">R(−120°)</div></div><div class="mxop">×</div><div class="mxi"><div class="mxw"><span class="mxb"><table class="mx"><tr><td>0</td><td>−1</td></tr><tr><td>1</td><td>0</td></tr></table></span></div><div class="mxl">R(90°)</div></div><div class="mxop">=</div><div class="mxi"><div class="mxw"><span class="mxb"><table class="mx"><tr><td>0.866</td><td>0.5</td></tr><tr><td>−0.5</td><td>0.866</td></tr></table></span></div><div class="mxl">R(−30°)：往回转 30°</div></div></div><div class="mxrow"><div class="mxt">q 在 40、k 在 39：</div><div class="mxi"><div class="mxw"><span class="mxb"><table class="mx"><tr><td>−0.5</td><td>0.866</td></tr><tr><td>−0.866</td><td>−0.5</td></tr></table></span></div><div class="mxl">R(−1200°)</div></div><div class="mxop">×</div><div class="mxi"><div class="mxw"><span class="mxb"><table class="mx"><tr><td>0</td><td>−1</td></tr><tr><td>1</td><td>0</td></tr></table></span></div><div class="mxl">R(1170°)</div></div><div class="mxop">=</div><div class="mxi"><div class="mxw"><span class="mxb"><table class="mx"><tr><td>0.866</td><td>0.5</td></tr><tr><td>−0.5</td><td>0.866</td></tr></table></span></div><div class="mxl">R(−30°)：往回转 30°</div></div></div>
+<ul>
+  <li><strong>矩阵乘矩阵：</strong>左边第 i 行和右边第 j 列做点积，得到结果的第 i 行第 j 列。比如第一个的左上角：0.5 × 0.866 + 0.866 × 0.5 = 0.866；右上角：0.5 × (−0.5) + 0.866 × 0.866 = −0.25 + 0.75 = 0.5。</li>
+  <li><strong>三个乘出来一模一样，都是 R(−30°)：往回转 30°。</strong>只要隔 1 个字，中间都是这个矩阵，q、k 是什么都一样。</li>
+  <li>隔 d 个字，中间就是 R(−d × 30°)。打分里只剩下"隔了几个字"。</li>
+</ul>
+
+<p><strong>整张点积表。</strong>6 个位置都放 q = k = (1, 0)，位置 n 上转 n × 30°。转完的 q 叠成 6 × 2 的 Q<sub>rot</sub>，k 叠成 K<sub>rot</sub>（这里两个一样）：</p>
+<div class="mxrow"><div class="mxi"><div class="mxw"><table class="mx mxs l"><tr><td>位置 0</td></tr><tr><td>位置 1</td></tr><tr><td>位置 2</td></tr><tr><td>位置 3</td></tr><tr><td>位置 4</td></tr><tr><td>位置 5</td></tr></table><span class="mxb"><table class="mx"><tr><td>1</td><td>0</td></tr><tr><td>0.866</td><td>0.5</td></tr><tr><td>0.5</td><td>0.866</td></tr><tr><td>0</td><td>1</td></tr><tr><td>−0.5</td><td>0.866</td></tr><tr><td>−0.866</td><td>0.5</td></tr></table></span><table class="mx mxs r"><tr><td>转 0°</td></tr><tr><td>转 30°</td></tr><tr><td>转 60°</td></tr><tr><td>转 90°</td></tr><tr><td>转 120°</td></tr><tr><td>转 150°</td></tr></table></div><div class="mxl">Q<sub>rot</sub> = K<sub>rot</sub></div></div></div>
+<p>S = Q<sub>rot</sub> K<sub>rot</sub><sup>T</sup> 是 6 × 6，第 m 行第 n 列 = Q<sub>rot</sub> 的第 m 行 · K<sub>rot</sub> 的第 n 行，也就是 q 在位置 m、k 在位置 n 的点积。右上角挡住：</p>
 <table>
   <tr><th></th><th class="num">k 在 0</th><th class="num">k 在 1</th><th class="num">k 在 2</th><th class="num">k 在 3</th><th class="num">k 在 4</th><th class="num">k 在 5</th></tr>
   <tr><td>q 在 0</td><td class="num dg0"><strong>1</strong></td><td></td><td></td><td></td><td></td><td></td></tr>
@@ -390,6 +445,20 @@ source .venv/bin/activate</code></pre>
   <li>Day 4 做不到这一点：没有位置时，q 只能说"我找 'o'"，说不出"我找紧挨着的 'o'"。</li>
 </ul>
 
+<p><strong>写成矩阵。</strong>X、W<sub>k</sub> 和 1.1 节一样；W<sub>q</sub> 只改 'u' 那一行：[4, 0] 换成 [3.46, −2]。比 1.1 节多一步：算出 Q、K 以后，第 n 行转 n × 30°。</p>
+<div class="mxrow"><div class="mxi"><div class="mxw"><table class="mx mxs l"><tr><td>0：t</td></tr><tr><td>1：o</td></tr><tr><td>2：空格</td></tr><tr><td>3：y</td></tr><tr><td>4：o</td></tr><tr><td>5：u</td></tr></table><span class="mxb"><table class="mx"><tr><td>0</td><td>0</td></tr><tr><td>0</td><td>0</td></tr><tr><td>0</td><td>0</td></tr><tr><td>0</td><td>0</td></tr><tr><td>0</td><td>0</td></tr><tr><td class="h">3.46</td><td class="h">−2</td></tr></table></span></div><div class="mxl">Q = X W<sub>q</sub></div></div><div class="mxop">第 n 行转 n × 30° →</div><div class="mxi"><div class="mxw"><span class="mxb"><table class="mx"><tr><td>0</td><td>0</td></tr><tr><td>0</td><td>0</td></tr><tr><td>0</td><td>0</td></tr><tr><td>0</td><td>0</td></tr><tr><td>0</td><td>0</td></tr><tr><td class="h">−2</td><td class="h">3.46</td></tr></table></span><table class="mx mxs r"><tr><td>&nbsp;</td></tr><tr><td>&nbsp;</td></tr><tr><td>&nbsp;</td></tr><tr><td>&nbsp;</td></tr><tr><td>&nbsp;</td></tr><tr><td>转 150°</td></tr></table></div><div class="mxl">Q<sub>rot</sub></div></div></div><div class="mxrow"><div class="mxi"><div class="mxw"><table class="mx mxs l"><tr><td>0：t</td></tr><tr><td>1：o</td></tr><tr><td>2：空格</td></tr><tr><td>3：y</td></tr><tr><td>4：o</td></tr><tr><td>5：u</td></tr></table><span class="mxb"><table class="mx"><tr><td>0</td><td>0</td></tr><tr><td class="h">2</td><td class="h">0</td></tr><tr><td>0</td><td>0</td></tr><tr><td>0</td><td>0</td></tr><tr><td class="h">2</td><td class="h">0</td></tr><tr><td>0</td><td>0</td></tr></table></span></div><div class="mxl">K = X W<sub>k</sub></div></div><div class="mxop">第 n 行转 n × 30° →</div><div class="mxi"><div class="mxw"><span class="mxb"><table class="mx"><tr><td>0</td><td>0</td></tr><tr><td class="h">1.73</td><td class="h">1</td></tr><tr><td>0</td><td>0</td></tr><tr><td>0</td><td>0</td></tr><tr><td class="h">−1</td><td class="h">1.73</td></tr><tr><td>0</td><td>0</td></tr></table></span><table class="mx mxs r"><tr><td>&nbsp;</td></tr><tr><td>转 30°</td></tr><tr><td>&nbsp;</td></tr><tr><td>&nbsp;</td></tr><tr><td>转 120°</td></tr><tr><td>&nbsp;</td></tr></table></div><div class="mxl">K<sub>rot</sub></div></div></div><div class="mxrow"><div class="mxi"><div class="mxw"><table class="mx mxs l"><tr><td>0：t</td></tr><tr><td>1：o</td></tr><tr><td>2：空格</td></tr><tr><td>3：y</td></tr><tr><td>4：o</td></tr><tr><td>5：u</td></tr></table><span class="mxb"><table class="mx"><tr><td>0</td><td class="m">·</td><td class="m">·</td><td class="m">·</td><td class="m">·</td><td class="m">·</td></tr><tr><td>0</td><td>0</td><td class="m">·</td><td class="m">·</td><td class="m">·</td><td class="m">·</td></tr><tr><td>0</td><td>0</td><td>0</td><td class="m">·</td><td class="m">·</td><td class="m">·</td></tr><tr><td>0</td><td>0</td><td>0</td><td>0</td><td class="m">·</td><td class="m">·</td></tr><tr><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td class="m">·</td></tr><tr><td>0</td><td>0</td><td>0</td><td>0</td><td class="h">4</td><td>0</td></tr></table></span></div><div class="mxl">S = Q<sub>rot</sub> K<sub>rot</sub><sup>T</sup> / 2，右上角挡住</div></div><div class="mxop">softmax →</div><div class="mxi"><div class="mxw"><span class="mxb"><table class="mx"><tr><td>1.000</td><td class="m">·</td><td class="m">·</td><td class="m">·</td><td class="m">·</td><td class="m">·</td></tr><tr><td>0.500</td><td>0.500</td><td class="m">·</td><td class="m">·</td><td class="m">·</td><td class="m">·</td></tr><tr><td>0.333</td><td>0.333</td><td>0.333</td><td class="m">·</td><td class="m">·</td><td class="m">·</td></tr><tr><td>0.250</td><td>0.250</td><td>0.250</td><td>0.250</td><td class="m">·</td><td class="m">·</td></tr><tr><td>0.200</td><td>0.200</td><td>0.200</td><td>0.200</td><td>0.200</td><td class="m">·</td></tr><tr><td>0.017</td><td>0.017</td><td>0.017</td><td>0.017</td><td class="h">0.916</td><td>0.017</td></tr></table></span></div><div class="mxl">权重</div></div></div>
+<ul>
+  <li><strong>K<sub>rot</sub> 的第 1 行和第 4 行不一样了。</strong>同一个 'o'，放在不同位置，转到了不同方向。1.1 节"两列一模一样"的毛病没了。</li>
+  <li>S 的最后一行，拿 Q<sub>rot</sub> 的第 5 行 (−2, 3.46) 去点 K<sub>rot</sub> 的每一行：
+    <ul>
+      <li>位置 1：(−2) × 1.73 + 3.46 × 1 = 0，除以 2 得 0。</li>
+      <li>位置 4：(−2) × (−1) + 3.46 × 1.73 = 2 + 6 = 8，除以 2 得 <strong>4</strong>。</li>
+      <li>别的位置：K<sub>rot</sub> 那一行是 0，得 0。</li>
+    </ul>
+  </li>
+  <li>前 5 行和 1.1 节一样（q 是 0），只有最后一行变了：0.482 + 0.482 变成了 0.916 给紧挨着的 'o'。</li>
+</ul>
+
 <p><strong>再看一个：只看位置、不看内容的头</strong>（时间紧可以留到课后）。有的头不管前面是什么字，只管"往回看几格"。让每个字的 k 都是 (2, 0)，'u' 还在位置 5，q 的长度还是 4。打分 = 4 × cos(夹角)，夹角 = 30° × |隔了几个字 − q 少拨的格数|。比如少拨一格、隔 3 个字：夹角 = 30° × 2 = 60°：</p>
 <table>
   <tr><th>'u' 的 q 起点</th><th></th><th class="num">隔 0 个（自己）</th><th class="num">隔 1 个</th><th class="num">隔 2 个</th><th class="num">隔 3 个</th><th class="num">隔 4 个</th><th class="num">隔 5 个</th></tr>
@@ -404,6 +473,14 @@ source .venv/bin/activate</code></pre>
 <ul>
   <li><strong>少拨几格，最高的就落在往回第几个字上。</strong>两边离得近的字夹角也小，也分到一些。</li>
   <li><strong>和训练出来的真模型对一下</strong>（第四部分实验 2）：头 6 给自己 0.25、前 1 个 0.58、前 2 个 0.11，像"少拨一格"；头 4 给前 1 个 0.22、前 2 个 0.39、前 3 个 0.15，像"少拨两格"。头 6 的峰比这里更尖：真模型有 4 根指针，加起来能把相邻几格拉得更开。</li>
+</ul>
+
+<p><strong>整段写成矩阵：每个位置都当一回 'u'。</strong>让每个字的 q 都是 (3.46, −2)（少拨一格）、k 都是 (2, 0)，也就是 W<sub>q</sub> 的每一行都是 [3.46, −2]，W<sub>k</sub> 的每一行都是 [2, 0]。转完：</p>
+<div class="mxrow"><div class="mxi"><div class="mxw"><table class="mx mxs l"><tr><td>位置 0</td></tr><tr><td>位置 1</td></tr><tr><td>位置 2</td></tr><tr><td>位置 3</td></tr><tr><td>位置 4</td></tr><tr><td>位置 5</td></tr></table><span class="mxb"><table class="mx"><tr><td>3.46</td><td>−2</td></tr><tr><td>4</td><td>0</td></tr><tr><td>3.46</td><td>2</td></tr><tr><td>2</td><td>3.46</td></tr><tr><td>0</td><td>4</td></tr><tr><td>−2</td><td>3.46</td></tr></table></span></div><div class="mxl">Q<sub>rot</sub>：起点 −30°，第 n 行转 n × 30°</div></div><div class="mxi"><div class="mxw"><span class="mxb"><table class="mx"><tr><td>2</td><td>0</td></tr><tr><td>1.73</td><td>1</td></tr><tr><td>1</td><td>1.73</td></tr><tr><td>0</td><td>2</td></tr><tr><td>−1</td><td>1.73</td></tr><tr><td>−1.73</td><td>1</td></tr></table></span></div><div class="mxl">K<sub>rot</sub>：起点 0°，第 n 行转 n × 30°</div></div></div><div class="mxrow"><div class="mxi"><div class="mxw"><table class="mx mxs l"><tr><td>位置 0</td></tr><tr><td>位置 1</td></tr><tr><td>位置 2</td></tr><tr><td>位置 3</td></tr><tr><td>位置 4</td></tr><tr><td>位置 5</td></tr></table><span class="mxb"><table class="mx"><tr><td class="h">3.46</td><td class="m">·</td><td class="m">·</td><td class="m">·</td><td class="m">·</td><td class="m">·</td></tr><tr><td class="h">4</td><td>3.46</td><td class="m">·</td><td class="m">·</td><td class="m">·</td><td class="m">·</td></tr><tr><td>3.46</td><td class="h">4</td><td>3.46</td><td class="m">·</td><td class="m">·</td><td class="m">·</td></tr><tr><td>2</td><td>3.46</td><td class="h">4</td><td>3.46</td><td class="m">·</td><td class="m">·</td></tr><tr><td>0</td><td>2</td><td>3.46</td><td class="h">4</td><td>3.46</td><td class="m">·</td></tr><tr><td>−2</td><td>0</td><td>2</td><td>3.46</td><td class="h">4</td><td>3.46</td></tr></table></span></div><div class="mxl">S = Q<sub>rot</sub> K<sub>rot</sub><sup>T</sup> / 2</div></div><div class="mxop">softmax →</div><div class="mxi"><div class="mxw"><span class="mxb"><table class="mx"><tr><td class="h">1.000</td><td class="m">·</td><td class="m">·</td><td class="m">·</td><td class="m">·</td><td class="m">·</td></tr><tr><td class="h">0.631</td><td>0.369</td><td class="m">·</td><td class="m">·</td><td class="m">·</td><td class="m">·</td></tr><tr><td>0.270</td><td class="h">0.461</td><td>0.270</td><td class="m">·</td><td class="m">·</td><td class="m">·</td></tr><tr><td>0.059</td><td>0.254</td><td class="h">0.434</td><td>0.254</td><td class="m">·</td><td class="m">·</td></tr><tr><td>0.008</td><td>0.058</td><td>0.252</td><td class="h">0.430</td><td>0.252</td><td class="m">·</td></tr><tr><td>0.001</td><td>0.008</td><td>0.058</td><td>0.252</td><td class="h">0.430</td><td>0.252</td></tr></table></span></div><div class="mxl">权重：每一行最大的标出来了</div></div></div>
+<ul>
+  <li><strong>S 的每条斜线上，数都一样：</strong>对角线（看自己）都是 3.46，往下一条（看前 1 个）都是 4，再往下是 3.46、2、0、−2。和 1.2 节的点积表一样，只看隔了几个字。</li>
+  <li><strong>每一行最大的权重都在对角线左边一格：</strong>每个位置都最看上一个字。位置 0 前面没有字，只能看自己。</li>
+  <li>最后一行就是上表"少拨一格"那一行（0.252、0.430、0.252……）。</li>
 </ul>
 
 <h3 id="freq">1.4 4 对数，4 种速度 <span class="time">2 分钟</span></h3>
@@ -425,6 +502,25 @@ source .venv/bin/activate</code></pre>
 </ul>
 <figure class="fig"><svg width="800" viewBox="0 0 800 236" role="img" aria-label="隔 0 到 13 个字时，快的一对和慢的一对各自的打分。隔 1 个和隔 13 个：快的一对都是 4，慢的一对是 4 和 3.2，加起来 8 和 7.2"><text class="tc" x="170" y="36" text-anchor="middle">0</text><text class="tc" x="214" y="36" text-anchor="middle">1</text><text class="tc" x="258" y="36" text-anchor="middle">2</text><text class="tc" x="302" y="36" text-anchor="middle">3</text><text class="tc" x="346" y="36" text-anchor="middle">4</text><text class="tc" x="390" y="36" text-anchor="middle">5</text><text class="tc" x="434" y="36" text-anchor="middle">6</text><text class="tc" x="478" y="36" text-anchor="middle">7</text><text class="tc" x="522" y="36" text-anchor="middle">8</text><text class="tc" x="566" y="36" text-anchor="middle">9</text><text class="tc" x="610" y="36" text-anchor="middle">10</text><text class="tc" x="654" y="36" text-anchor="middle">11</text><text class="tc" x="698" y="36" text-anchor="middle">12</text><text class="tc" x="742" y="36" text-anchor="middle">13</text><text class="tc" x="140" y="36" text-anchor="end">隔几个字 d</text><text class="tc" x="140" y="76" text-anchor="end">快的一对</text><text class="tm" x="140" y="91" text-anchor="end">每个位置 30°</text><circle class="dial" cx="170" cy="78" r="16"/><line class="qref" x1="170" y1="78" x2="170.0" y2="64.0"/><line class="khand" x1="170" y1="78" x2="163.0" y2="65.9"/><text class="tm" x="170" y="108" text-anchor="middle">3.5</text><circle class="dial" cx="214" cy="78" r="16"/><line class="qref" x1="214" y1="78" x2="214.0" y2="64.0"/><line class="khand" x1="214" y1="78" x2="214.0" y2="64.0"/><text class="tm" x="214" y="108" text-anchor="middle">4.0</text><circle class="dial" cx="258" cy="78" r="16"/><line class="qref" x1="258" y1="78" x2="258.0" y2="64.0"/><line class="khand" x1="258" y1="78" x2="265.0" y2="65.9"/><text class="tm" x="258" y="108" text-anchor="middle">3.5</text><circle class="dial" cx="302" cy="78" r="16"/><line class="qref" x1="302" y1="78" x2="302.0" y2="64.0"/><line class="khand" x1="302" y1="78" x2="314.1" y2="71.0"/><text class="tm" x="302" y="108" text-anchor="middle">2.0</text><circle class="dial" cx="346" cy="78" r="16"/><line class="qref" x1="346" y1="78" x2="346.0" y2="64.0"/><line class="khand" x1="346" y1="78" x2="360.0" y2="78.0"/><text class="tm" x="346" y="108" text-anchor="middle">0.0</text><circle class="dial" cx="390" cy="78" r="16"/><line class="qref" x1="390" y1="78" x2="390.0" y2="64.0"/><line class="khand" x1="390" y1="78" x2="402.1" y2="85.0"/><text class="tm" x="390" y="108" text-anchor="middle">-2.0</text><circle class="dial" cx="434" cy="78" r="16"/><line class="qref" x1="434" y1="78" x2="434.0" y2="64.0"/><line class="khand" x1="434" y1="78" x2="441.0" y2="90.1"/><text class="tm" x="434" y="108" text-anchor="middle">-3.5</text><circle class="dial" cx="478" cy="78" r="16"/><line class="qref" x1="478" y1="78" x2="478.0" y2="64.0"/><line class="khand" x1="478" y1="78" x2="478.0" y2="92.0"/><text class="tm" x="478" y="108" text-anchor="middle">-4.0</text><circle class="dial" cx="522" cy="78" r="16"/><line class="qref" x1="522" y1="78" x2="522.0" y2="64.0"/><line class="khand" x1="522" y1="78" x2="515.0" y2="90.1"/><text class="tm" x="522" y="108" text-anchor="middle">-3.5</text><circle class="dial" cx="566" cy="78" r="16"/><line class="qref" x1="566" y1="78" x2="566.0" y2="64.0"/><line class="khand" x1="566" y1="78" x2="553.9" y2="85.0"/><text class="tm" x="566" y="108" text-anchor="middle">-2.0</text><circle class="dial" cx="610" cy="78" r="16"/><line class="qref" x1="610" y1="78" x2="610.0" y2="64.0"/><line class="khand" x1="610" y1="78" x2="596.0" y2="78.0"/><text class="tm" x="610" y="108" text-anchor="middle">0.0</text><circle class="dial" cx="654" cy="78" r="16"/><line class="qref" x1="654" y1="78" x2="654.0" y2="64.0"/><line class="khand" x1="654" y1="78" x2="641.9" y2="71.0"/><text class="tm" x="654" y="108" text-anchor="middle">2.0</text><circle class="dial" cx="698" cy="78" r="16"/><line class="qref" x1="698" y1="78" x2="698.0" y2="64.0"/><line class="khand" x1="698" y1="78" x2="691.0" y2="65.9"/><text class="tm" x="698" y="108" text-anchor="middle">3.5</text><circle class="dial" cx="742" cy="78" r="16"/><line class="qref" x1="742" y1="78" x2="742.0" y2="64.0"/><line class="khand" x1="742" y1="78" x2="742.0" y2="64.0"/><text class="tm" x="742" y="108" text-anchor="middle">4.0</text><text class="tc" x="140" y="148" text-anchor="end">慢的一对</text><text class="tm" x="140" y="163" text-anchor="end">每个位置 3°</text><circle class="dial" cx="170" cy="150" r="16"/><line class="qref" x1="170" y1="150" x2="170.0" y2="136.0"/><line class="khand" x1="170" y1="150" x2="169.3" y2="136.0"/><text class="tm" x="170" y="180" text-anchor="middle">4.0</text><circle class="dial" cx="214" cy="150" r="16"/><line class="qref" x1="214" y1="150" x2="214.0" y2="136.0"/><line class="khand" x1="214" y1="150" x2="214.0" y2="136.0"/><text class="tm" x="214" y="180" text-anchor="middle">4.0</text><circle class="dial" cx="258" cy="150" r="16"/><line class="qref" x1="258" y1="150" x2="258.0" y2="136.0"/><line class="khand" x1="258" y1="150" x2="258.7" y2="136.0"/><text class="tm" x="258" y="180" text-anchor="middle">4.0</text><circle class="dial" cx="302" cy="150" r="16"/><line class="qref" x1="302" y1="150" x2="302.0" y2="136.0"/><line class="khand" x1="302" y1="150" x2="303.5" y2="136.1"/><text class="tm" x="302" y="180" text-anchor="middle">4.0</text><circle class="dial" cx="346" cy="150" r="16"/><line class="qref" x1="346" y1="150" x2="346.0" y2="136.0"/><line class="khand" x1="346" y1="150" x2="348.2" y2="136.2"/><text class="tm" x="346" y="180" text-anchor="middle">4.0</text><circle class="dial" cx="390" cy="150" r="16"/><line class="qref" x1="390" y1="150" x2="390.0" y2="136.0"/><line class="khand" x1="390" y1="150" x2="392.9" y2="136.3"/><text class="tm" x="390" y="180" text-anchor="middle">3.9</text><circle class="dial" cx="434" cy="150" r="16"/><line class="qref" x1="434" y1="150" x2="434.0" y2="136.0"/><line class="khand" x1="434" y1="150" x2="437.6" y2="136.5"/><text class="tm" x="434" y="180" text-anchor="middle">3.9</text><circle class="dial" cx="478" cy="150" r="16"/><line class="qref" x1="478" y1="150" x2="478.0" y2="136.0"/><line class="khand" x1="478" y1="150" x2="482.3" y2="136.7"/><text class="tm" x="478" y="180" text-anchor="middle">3.8</text><circle class="dial" cx="522" cy="150" r="16"/><line class="qref" x1="522" y1="150" x2="522.0" y2="136.0"/><line class="khand" x1="522" y1="150" x2="527.0" y2="136.9"/><text class="tm" x="522" y="180" text-anchor="middle">3.7</text><circle class="dial" cx="566" cy="150" r="16"/><line class="qref" x1="566" y1="150" x2="566.0" y2="136.0"/><line class="khand" x1="566" y1="150" x2="571.7" y2="137.2"/><text class="tm" x="566" y="180" text-anchor="middle">3.7</text><circle class="dial" cx="610" cy="150" r="16"/><line class="qref" x1="610" y1="150" x2="610.0" y2="136.0"/><line class="khand" x1="610" y1="150" x2="616.4" y2="137.5"/><text class="tm" x="610" y="180" text-anchor="middle">3.6</text><circle class="dial" cx="654" cy="150" r="16"/><line class="qref" x1="654" y1="150" x2="654.0" y2="136.0"/><line class="khand" x1="654" y1="150" x2="661.0" y2="137.9"/><text class="tm" x="654" y="180" text-anchor="middle">3.5</text><circle class="dial" cx="698" cy="150" r="16"/><line class="qref" x1="698" y1="150" x2="698.0" y2="136.0"/><line class="khand" x1="698" y1="150" x2="705.6" y2="138.3"/><text class="tm" x="698" y="180" text-anchor="middle">3.4</text><circle class="dial" cx="742" cy="150" r="16"/><line class="qref" x1="742" y1="150" x2="742.0" y2="136.0"/><line class="khand" x1="742" y1="150" x2="750.2" y2="138.7"/><text class="tm" x="742" y="180" text-anchor="middle">3.2</text><text class="tc" x="140" y="216" text-anchor="end">加起来</text><text class="tx" x="170" y="216" text-anchor="middle">7.5</text><text class="tx" x="214" y="216" text-anchor="middle">8.0</text><text class="tx" x="258" y="216" text-anchor="middle">7.5</text><text class="tx" x="302" y="216" text-anchor="middle">6.0</text><text class="tx" x="346" y="216" text-anchor="middle">4.0</text><text class="tx" x="390" y="216" text-anchor="middle">1.9</text><text class="tx" x="434" y="216" text-anchor="middle">0.4</text><text class="tx" x="478" y="216" text-anchor="middle">-0.2</text><text class="tx" x="522" y="216" text-anchor="middle">0.3</text><text class="tx" x="566" y="216" text-anchor="middle">1.7</text><text class="tx" x="610" y="216" text-anchor="middle">3.6</text><text class="tx" x="654" y="216" text-anchor="middle">5.5</text><text class="tx" x="698" y="216" text-anchor="middle">6.8</text><text class="tx" x="742" y="216" text-anchor="middle">7.2</text><rect class="pick" x="193" y="20" width="42" height="206" rx="6"/><rect class="pick" x="721" y="20" width="42" height="206" rx="6"/></svg></figure>
 <div class="cap" style="text-align:center">每个小钟面：蓝色虚线是 'u' 的 q，绿色实线是隔 d 个字的那个 'o' 的 k，夹角越小分越高，下面的数是这一对的打分。框出来的两列，快的一对一模一样，慢的一对不一样。</div>
+
+<p><strong>写成矩阵。</strong>现在一个字的 q、k 有 4 维：前两维是快的一对，后两维是慢的一对（为了好看，这里把一对放在一起；代码里的排法见 1.5 节）。位置 n 上乘的旋转矩阵是 4 × 4 的，比如位置 1：</p>
+<div class="mxrow"><div class="mxi"><div class="mxw"><span class="mxb"><table class="mx"><tr><td>0.866</td><td>−0.5</td><td class="z">0</td><td class="z">0</td></tr><tr><td>0.5</td><td>0.866</td><td class="z">0</td><td class="z">0</td></tr><tr><td class="z">0</td><td class="z">0</td><td>0.999</td><td>−0.052</td></tr><tr><td class="z">0</td><td class="z">0</td><td>0.052</td><td>0.999</td></tr></table></span><table class="mx mxs r"><tr><td>← 快的一对：R(30°)</td></tr><tr><td>&nbsp;</td></tr><tr><td>← 慢的一对：R(3°)</td></tr><tr><td>&nbsp;</td></tr></table></div><div class="mxl">位置 1 上的 4 × 4 旋转矩阵</div></div></div>
+<ul>
+  <li>左上一块转快的一对，右下一块转慢的一对。右上、左下两块全是 0：两对各转各的，不会串到一起。</li>
+  <li>打分 = 快的一对的点积 + 慢的一对的点积，再除以 √4 = 2。</li>
+</ul>
+<p><strong>用数字算隔 1 个和隔 13 个。</strong>'u' 在位置 20。'o' 的 k = [2, 0, 2, 0]；'u' 的 q = [3.46, −2, 3.99, −0.21]：快的一对起点 −30°，慢的一对起点 −3°，长度都是 4。</p>
+<table>
+  <tr><th></th><th>快的一对：转完</th><th>慢的一对：转完</th></tr>
+  <tr><td>'u' 的 q，位置 20</td><td>−30° + 600° = 570°，多转一圈，指向 210°：(−3.46, −2)</td><td>−3° + 60° = 57°：(2.18, 3.35)</td></tr>
+  <tr><td>'o' 的 k，位置 19（隔 1 个）</td><td>570°，指向 210°：(−1.73, −1)</td><td>57°：(1.09, 1.68)</td></tr>
+  <tr class="hl"><td>'o' 的 k，位置 7（隔 13 个）</td><td>210°：(−1.73, −1)</td><td>21°：(1.87, 0.72)</td></tr>
+</table>
+<ul>
+  <li><strong>隔 1 个：</strong>快的 ((−3.46) × (−1.73) + (−2) × (−1)) / 2 = (6 + 2) / 2 = 4；慢的 (2.18 × 1.09 + 3.35 × 1.68) / 2 = (2.38 + 5.63) / 2 = 4.00。加起来 <strong>8</strong>。</li>
+  <li><strong>隔 13 个：</strong>快的一对的 k 和隔 1 个的<strong>一模一样</strong>，也是 4；慢的 (2.18 × 1.87 + 3.35 × 0.72) / 2 = (4.08 + 2.41) / 2 = 3.24。加起来 7.24。</li>
+  <li>快的一对分不开这两个 'o'，靠慢的一对才分开。</li>
+</ul>
 
 <p>真模型里，第 i 对每个位置转</p>
 <div class="eq"><span class="math">θ<sub>i</sub> = <span class="up">base</span><sup>−2i / head_dim</sup>,&nbsp;&nbsp;&nbsp; <span class="up">base</span> = 10000</span></div>
@@ -483,6 +579,39 @@ def apply_rope(x, cos, sin):     <span class="c"># cos、sin：[T, hd]，第 t �
   <li>第 3 维和第 7 维这一对只转 0.001 弧度：(4, 8) 变成 (3.992, 8.004)，几乎没动。</li>
 </ul>
 
+<p><strong>写成矩阵。</strong><code>apply_rope</code> 也是乘一个矩阵。位置 1 上是下面这个 8 × 8 的矩阵 M，apply_rope(x) = M x（空格是 0）：</p>
+<table>
+  <tr><th>M</th><th class="num">x₀</th><th class="num">x₁</th><th class="num">x₂</th><th class="num">x₃</th><th class="num">x₄</th><th class="num">x₅</th><th class="num">x₆</th><th class="num">x₇</th></tr>
+  <tr><td>第 0 维</td><td class="num"><strong>0.540</strong></td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num"><strong>−0.841</strong></td><td class="num"></td><td class="num"></td><td class="num"></td></tr>
+  <tr><td>第 1 维</td><td class="num"></td><td class="num">0.995</td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num">−0.100</td><td class="num"></td><td class="num"></td></tr>
+  <tr><td>第 2 维</td><td class="num"></td><td class="num"></td><td class="num">1.000</td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num">−0.010</td><td class="num"></td></tr>
+  <tr><td>第 3 维</td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num">1.000</td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num">−0.001</td></tr>
+  <tr><td>第 4 维</td><td class="num"><strong>0.841</strong></td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num"><strong>0.540</strong></td><td class="num"></td><td class="num"></td><td class="num"></td></tr>
+  <tr><td>第 5 维</td><td class="num"></td><td class="num">0.100</td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num">0.995</td><td class="num"></td><td class="num"></td></tr>
+  <tr><td>第 6 维</td><td class="num"></td><td class="num"></td><td class="num">0.010</td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num">1.000</td><td class="num"></td></tr>
+  <tr><td>第 7 维</td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num">0.001</td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num">1.000</td></tr>
+</table>
+<ul>
+  <li><strong>每一行只有两个数不是 0：</strong>输出的第 i 维只用到 x 的第 i 维和第 i + 4 维。</li>
+  <li><strong>挑出第 0、4 行和第 0、4 列（加粗的四个），就是 R(1 弧度)</strong> = [[0.540, −0.841], [0.841, 0.540]]，1.2 节的旋转矩阵。别的对也一样，只是转得慢。</li>
+  <li>对角线上的 cos 来自 <code>x * cos</code>；另外两个 −sin、+sin 来自 <code>rotate_half(x) * sin</code>。</li>
+  <li>拿 M 的每一行去点 x = [1, …, 8]，得到的就是上表最后一行。64 个数里只有 16 个不是 0，所以代码里不造这个矩阵，<code>x * cos + rotate_half(x) * sin</code> 只算这 16 个乘法。</li>
+</ul>
+<p><strong>整段一起转。</strong>把同一个 x = [1, …, 8] 放在位置 0、1、2、3，叠成 4 × 8 的 X。cos、sin 表也是 4 × 8；<code>X * cos</code> 是对应位置相乘，第 t 行乘第 t 行，所以位置 t 上的 x 转位置 t 的角度：</p>
+<table>
+  <tr><th>apply_rope(X)</th><th class="num">第 0 维</th><th class="num">1</th><th class="num">2</th><th class="num">3</th><th class="num">第 4 维</th><th class="num">5</th><th class="num">6</th><th class="num">7</th></tr>
+  <tr><td>位置 0</td><td class="num"><strong>1.000</strong></td><td class="num">2.000</td><td class="num">3.000</td><td class="num">4.000</td><td class="num"><strong>5.000</strong></td><td class="num">6.000</td><td class="num">7.000</td><td class="num">8.000</td></tr>
+  <tr><td>位置 1</td><td class="num"><strong>−3.667</strong></td><td class="num">1.391</td><td class="num">2.930</td><td class="num">3.992</td><td class="num"><strong>3.543</strong></td><td class="num">6.170</td><td class="num">7.030</td><td class="num">8.004</td></tr>
+  <tr><td>位置 2</td><td class="num"><strong>−4.963</strong></td><td class="num">0.768</td><td class="num">2.859</td><td class="num">3.984</td><td class="num"><strong>−1.171</strong></td><td class="num">6.278</td><td class="num">7.059</td><td class="num">8.008</td></tr>
+  <tr><td>位置 3</td><td class="num"><strong>−1.696</strong></td><td class="num">0.138</td><td class="num">2.789</td><td class="num">3.976</td><td class="num"><strong>−4.809</strong></td><td class="num">6.323</td><td class="num">7.087</td><td class="num">8.012</td></tr>
+</table>
+<ul>
+  <li><strong>第 0 对（第 0、4 维，加粗）：</strong>(1, 5) → (−3.667, 3.543) → (−4.963, −1.171) → (−1.696, −4.809)。每过一个位置转 1 弧度（约 57°），长度一直是 √(1² + 5²) = 5.10。</li>
+  <li><strong>第 3 对（第 3、7 维）：</strong>(4, 8) → (3.992, 8.004) → (3.984, 8.008) → (3.976, 8.012)。每个位置只转 0.001 弧度，几乎不动。</li>
+  <li>位置 0 那一行和 x 一样：cos 全是 1，sin 全是 0，不转。</li>
+  <li>真模型里 q 的形状是 [B, H, T, hd]，cos、sin 是 [T, hd]：每个 batch、每个头都用同一张表，PyTorch 自动广播。</li>
+</ul>
+
 <p><strong>放在哪儿：</strong>和 OLMo 2 一样，q、k 先做 QK-Norm、再拆头，然后转；v 不转。</p>
 <pre><code>x ─┬─ q_proj ─► q_norm ─► split_heads ─► apply_rope ──────────────► q ─┐
    ├─ k_proj ─► k_norm ─► split_heads ─► apply_rope ─► repeat_kv ─► k ─┴─► 打分、挡住右上角、softmax
@@ -502,6 +631,7 @@ def apply_rope(x, cos, sin):     <span class="c"># cos、sin：[T, hd]，第 t �
   <li>head_dim = 8，第 1 对每个位置转多少？转一圈要几个位置？</li>
   <li>转完以后 q 的长度变了吗？</li>
   <li>1.3 节里，如果 'u' 的 q 还是 Day 4 的 (4, 0)，加上 RoPE（每个位置 30°）以后，两个 'o' 的打分各是多少？</li>
+  <li>每个位置 30°，q 在位置 5、k 在位置 3。中间那个矩阵 R(−150°) R(90°) 等于哪个旋转矩阵？和 q 在 2、k 在 0 比呢？</li>
 </ol>
 
 <details>
@@ -513,6 +643,7 @@ def apply_rope(x, cos, sin):     <span class="c"># cos、sin：[T, hd]，第 t �
     <li>0.1 弧度，约 63 个位置。</li>
     <li>没变。旋转只改方向，不改长度。</li>
     <li>q 转 150°。位置 4 的 'o' 转了 120°，差 30°，打分 4 × cos 30° = 3.46；位置 1 的 'o' 转了 30°，差 120°，打分 4 × cos 120° = −2。还是近的那个高，可 q 正对着的是位置 5 自己（隔 0 个字），不是上一个字。少转一格，才正好对准上一个字。</li>
+    <li>R(−60°)：往回转 60°，隔 2 个字。q 在 2、k 在 0 是 R(−60°) R(0°) = R(−60°)，一样，所以打分一样。</li>
   </ol>
 </details>
 

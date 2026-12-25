@@ -61,6 +61,20 @@ svg .ts{fill:var(--fg);font:12px "SF Mono",Menlo,Consolas,monospace}
 td.dg0{background:rgba(47,111,235,.18)} td.dg1{background:rgba(86,163,122,.22)} td.dg2{background:rgba(208,139,60,.22)}
 td.dg3{background:rgba(108,142,191,.24)} td.dg4{background:rgba(185,104,74,.2)} td.dg5{background:rgba(138,146,156,.24)} .timeline .s3{flex:3} .timeline .s4{flex:7}
 details.more>summary{color:var(--accent);font-weight:600}
+.mxrow{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:12px 0 16px}
+.mxt{font-size:14px;color:var(--muted);flex-basis:100%;margin-bottom:-4px}
+.mxi{display:flex;flex-direction:column;align-items:center;gap:6px}
+.mxw{display:flex;align-items:center;gap:4px}
+.mxl{font-size:13px;color:var(--muted);text-align:center;max-width:340px}
+.mxop{font-size:17px;color:var(--muted)}
+.mxb{position:relative;display:inline-block;padding:2px 6px}
+.mxb::before,.mxb::after{content:"";position:absolute;top:0;bottom:0;width:6px;border:1.5px solid var(--fg)}
+.mxb::before{left:0;border-right:0} .mxb::after{right:0;border-left:0}
+table.mx{width:auto;margin:0;background:none;border:0;border-radius:0;overflow:visible;font:13px/1.6 "SF Mono",Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+table.mx td{padding:0 7px;border:0;text-align:right;white-space:nowrap;background:none;vertical-align:middle}
+table.mx td.m,table.mx td.z{color:var(--faint)} table.mx td.m{text-align:center}
+table.mx td.h{color:var(--accent);font-weight:700}
+table.mxs td{color:var(--muted);padding:0 2px} table.mxs.l td{text-align:right} table.mxs.r td{text-align:left}
 """
 
 
@@ -402,6 +416,173 @@ def len_svg():
     return f'<svg viewBox="0 0 700 250" role="img" aria-label="8 头 RoPE 在更长文本上的 loss：看全部前文时 {plain[0]}、{plain[1]}、{plain[2]}；只看最近 64 个字时 {win[0]}、{win[1]}、{win[2]}">{s}</svg>'
 
 
+# ---------- 白板上"写成矩阵"的几段：数都在这里现算 ----------
+def fnum(v, nd=2, fixed=False):
+    if isinstance(v, str):
+        return v
+    t = f"{v:.{nd}f}"
+    if "." in t and not fixed:
+        t = t.rstrip("0").rstrip(".")
+    return "0" if t == "-0" else t.replace("-", "−")
+
+
+def mx(rows, nd=2, lab="", hl=(), rlab=None, ann=None, faint0=False, fixed=False):
+    """带方括号的矩阵。rows 里 None 是挡住的位置（显示 ·）；hl 是要标出来的 (行, 列)。"""
+    def cell(i, j, v):
+        if v is None:
+            return '<td class="m">·</td>'
+        cls = "h" if (i, j) in hl else ("z" if faint0 and not isinstance(v, str) and abs(v) < 1e-9 else "")
+        t = fnum(v, nd, fixed)
+        return f'<td class="{cls}">{t}</td>' if cls else f"<td>{t}</td>"
+    body = "".join("<tr>" + "".join(cell(i, j, v) for j, v in enumerate(r)) + "</tr>" for i, r in enumerate(rows))
+    side = lambda labs, c: f'<table class="mx mxs {c}">' + "".join(f"<tr><td>{t or '&nbsp;'}</td></tr>" for t in labs) + "</table>"
+    w = (side(rlab, "l") if rlab else "") + f'<span class="mxb"><table class="mx">{body}</table></span>' + (side(ann, "r") if ann else "")
+    return f'<div class="mxi"><div class="mxw">{w}</div>' + (f'<div class="mxl">{lab}</div>' if lab else "") + "</div>"
+
+
+def mxrow(*parts, title=""):
+    out = f'<div class="mxt">{title}</div>' if title else ""
+    for p_ in parts:
+        out += p_ if p_.startswith("<div") else f'<div class="mxop">{p_}</div>'
+    return f'<div class="mxrow">{out}</div>'
+
+
+def R(d):
+    a = math.radians(d)
+    return [[math.cos(a), -math.sin(a)], [math.sin(a), math.cos(a)]]
+
+
+def mm(A, B):
+    return [[sum(A[i][k] * B[k][j] for k in range(len(B))) for j in range(len(B[0]))] for i in range(len(A))]
+
+
+def turn(v, d):                       # 行向量 v 转 d 度
+    a = math.radians(d)
+    return [v[0] * math.cos(a) - v[1] * math.sin(a), v[0] * math.sin(a) + v[1] * math.cos(a)]
+
+
+def scores(Q, K):                     # S = Q K^T / 2，右上角挡住
+    return [[sum(a * b for a, b in zip(Q[m], K[n])) / 2 if n <= m else None for n in range(len(K))] for m in range(len(Q))]
+
+
+def softmax_rows(S):
+    out = []
+    for r in S:
+        e = [math.exp(v) if v is not None else None for v in r]
+        tot = sum(v for v in e if v is not None)
+        out.append([v / tot if v is not None else None for v in e])
+    return out
+
+
+CH = ["t", "o", "空格", "y", "o", "u"]
+POS = [f"{n}：{c}" for n, c in enumerate(CH)]
+Q_UP = turn([4, 0], -30)              # (3.46, −2)：比 'o' 的 k 少拨一格
+
+
+def mx_toyou():
+    Q = [[0, 0]] * 5 + [[4, 0]]
+    K = [[2, 0] if c == "o" else [0, 0] for c in CH]
+    S = scores(Q, K)
+    hk = {(i, j) for i in (1, 4) for j in (0, 1)}
+    return (mxrow(mx(Q, lab="Q = X W<sub>q</sub>", rlab=POS, hl={(5, 0)}), mx(K, lab="K = X W<sub>k</sub>", hl=hk)) +
+            mxrow(mx(S, lab="S = Q K<sup>T</sup> / 2，右上角挡住", rlab=POS, hl={(5, 1), (5, 4)}), "softmax →",
+                  mx(softmax_rows(S), nd=3, fixed=True, lab="权重：每一行加起来是 1", hl={(5, 1), (5, 4)})))
+
+
+def mx_rform():
+    sym = mxrow(mx([["x′"], ["y′"]]), "=", mx([["cos θ", "−sin θ"], ["sin θ", "cos θ"]], lab="R(θ)"), mx([["x"], ["y"]]))
+    return sym + mxrow(mx(R(30), nd=3, lab="R(30°)"), mx(R(90), nd=3, lab="R(90°)"))
+
+
+def mx_rel():
+    out = ""
+    for m, n, title in [(2, 1, "q 在 2、k 在 1"), (4, 3, "q 在 4、k 在 3"), (40, 39, "q 在 40、k 在 39")]:
+        A, B = R(-30 * m), R(30 * n)
+        out += mxrow(mx(A, nd=3, lab=f"R(−{30 * m}°)"), "×", mx(B, nd=3, lab=f"R({30 * n}°)"), "=",
+                     mx(mm(A, B), nd=3, lab="R(−30°)：往回转 30°"), title=title + "：")
+    return out
+
+
+def mx_qrot():
+    rows = [turn([1, 0], 30 * n) for n in range(6)]
+    return mxrow(mx(rows, nd=3, lab="Q<sub>rot</sub> = K<sub>rot</sub>", rlab=[f"位置 {n}" for n in range(6)],
+                    ann=[f"转 {30 * n}°" for n in range(6)]))
+
+
+def mx_toyou_rope():
+    Q = [[0, 0]] * 5 + [Q_UP]
+    K = [[2, 0] if c == "o" else [0, 0] for c in CH]
+    Qr = [turn(v, 30 * n) for n, v in enumerate(Q)]
+    Kr = [turn(v, 30 * n) for n, v in enumerate(K)]
+    S = scores(Qr, Kr)
+    hk = {(i, j) for i in (1, 4) for j in (0, 1)}
+    return (mxrow(mx(Q, lab="Q = X W<sub>q</sub>", rlab=POS, hl={(5, 0), (5, 1)}), "第 n 行转 n × 30° →",
+                  mx(Qr, lab="Q<sub>rot</sub>", hl={(5, 0), (5, 1)}, ann=["", "", "", "", "", "转 150°"])) +
+            mxrow(mx(K, lab="K = X W<sub>k</sub>", rlab=POS, hl=hk), "第 n 行转 n × 30° →",
+                  mx(Kr, lab="K<sub>rot</sub>", hl=hk, ann=["", "转 30°", "", "", "转 120°", ""])) +
+            mxrow(mx(S, lab="S = Q<sub>rot</sub> K<sub>rot</sub><sup>T</sup> / 2，右上角挡住", rlab=POS, hl={(5, 4)}), "softmax →",
+                  mx(softmax_rows(S), nd=3, fixed=True, lab="权重", hl={(5, 4)})))
+
+
+def mx_poshead():
+    Qr = [turn(Q_UP, 30 * n) for n in range(6)]
+    Kr = [turn([2, 0], 30 * n) for n in range(6)]
+    S = scores(Qr, Kr)
+    pk = {(0, 0)} | {(m, m - 1) for m in range(1, 6)}
+    lab = [f"位置 {n}" for n in range(6)]
+    return (mxrow(mx(Qr, lab="Q<sub>rot</sub>：起点 −30°，第 n 行转 n × 30°", rlab=lab),
+                  mx(Kr, lab="K<sub>rot</sub>：起点 0°，第 n 行转 n × 30°")) +
+            mxrow(mx(S, lab="S = Q<sub>rot</sub> K<sub>rot</sub><sup>T</sup> / 2", rlab=lab, hl=pk), "softmax →",
+                  mx(softmax_rows(S), nd=3, fixed=True, lab="权重：每一行最大的标出来了", hl=pk)))
+
+
+def mx_block():
+    a, b = R(30), R(3)
+    M = [a[0] + [0, 0], a[1] + [0, 0], [0, 0] + b[0], [0, 0] + b[1]]
+    return mxrow(mx(M, nd=3, lab="位置 1 上的 4 × 4 旋转矩阵", faint0=True, ann=["← 快的一对：R(30°)", "", "← 慢的一对：R(3°)", ""]))
+
+
+THETA = [10000 ** (-i / 4) for i in range(4)]
+
+
+def rope_vec(x, t):
+    out = [0.0] * 8
+    for i in range(4):
+        c, s_ = math.cos(t * THETA[i]), math.sin(t * THETA[i])
+        out[i], out[i + 4] = x[i] * c - x[i + 4] * s_, x[i + 4] * c + x[i] * s_
+    return out
+
+
+def tab_m8():
+    c = [math.cos(THETA[i]) for i in range(4)]
+    s_ = [math.sin(THETA[i]) for i in range(4)]
+    M = [[0.0] * 8 for _ in range(8)]
+    for i in range(4):
+        M[i][i], M[i][i + 4], M[i + 4][i], M[i + 4][i + 4] = c[i], -s_[i], s_[i], c[i]
+    assert all(abs(a - b) < 1e-9 for a, b in zip([sum(M[r][k] * (k + 1) for k in range(8)) for r in range(8)], rope_vec(range(1, 9), 1)))
+    sub = "₀₁₂₃₄₅₆₇"
+    h = "<table>\n  <tr><th>M</th>" + "".join(f'<th class="num">x{sub[j]}</th>' for j in range(8)) + "</tr>\n"
+    for r in range(8):
+        cells = ""
+        for j in range(8):
+            v = M[r][j]
+            t = "" if abs(v) < 1e-12 else f"{v:.3f}".replace("-", "−")
+            cells += f'<td class="num"><strong>{t}</strong></td>' if t and r in (0, 4) and j in (0, 4) else f'<td class="num">{t}</td>'
+        h += f"  <tr><td>第 {r} 维</td>{cells}</tr>\n"
+    return h + "</table>"
+
+
+def tab_seq():
+    h = ('<table>\n  <tr><th>apply_rope(X)</th><th class="num">第 0 维</th><th class="num">1</th><th class="num">2</th><th class="num">3</th>'
+         '<th class="num">第 4 维</th><th class="num">5</th><th class="num">6</th><th class="num">7</th></tr>\n')
+    for t in range(4):
+        v = rope_vec(range(1, 9), t)
+        cells = "".join(f'<td class="num">{"<strong>" if j in (0, 4) else ""}{v[j]:.3f}{"</strong>" if j in (0, 4) else ""}</td>'
+                        .replace("-", "−") for j in range(8))
+        h += f"  <tr><td>位置 {t}</td>{cells}</tr>\n"
+    return h + "</table>"
+
+
 def sized(svg):
     """按 viewBox 的宽度给 SVG 一个固定宽度：宽屏上不会被放大，窄屏上仍按 max-width:100% 缩小。"""
     vbw = re.search(r'viewBox="0 0 (\d+) \d+"', svg).group(1)
@@ -417,6 +598,9 @@ flow = flow[: flow.index("\n```")]
 body = open(body_path, encoding="utf-8").read()
 rep = {"{{ROT_SVG}}": ROT_SVG, "{{PREV_SVG}}": PREV_SVG, "{{DIALS_SVG}}": DIALS_SVG, "{{HAND_SVG}}": HAND_SVG,
        "{{POSHEAD_SVG}}": POSHEAD_SVG, "{{STRIP_SVG}}": STRIP_SVG, "{{PAIR_SVG}}": PAIR_SVG, "{{CLOCK_SVG}}": CLOCK_SVG, "{{DIST_SVG}}": DIST_SVG, "{{LEN_SVG}}": LEN_SVG,
+       "{{MX_TOYOU}}": mx_toyou(), "{{MX_RFORM}}": mx_rform(), "{{MX_REL}}": mx_rel(), "{{MX_QROT}}": mx_qrot(),
+       "{{MX_TOYOU_ROPE}}": mx_toyou_rope(), "{{MX_POSHEAD}}": mx_poshead(), "{{MX_BLOCK}}": mx_block(),
+       "{{TAB_M8}}": tab_m8(), "{{TAB_SEQ}}": tab_seq(),
        "{{FLOW}}": esc(flow),
        "{{OUT_HAND}}": esc(hand), "{{OUT_MAIN}}": esc(main), "{{OUT_HEADS}}": esc(heads), "{{OUT_ORDER}}": esc(order),
        "{{W_D4}}": w(V4), "{{W_POS}}": w(VPOS), "{{W_1H}}": w(V1), "{{W_8H}}": w(V8), "{{W_FLOOR}}": w(FLOOR),
