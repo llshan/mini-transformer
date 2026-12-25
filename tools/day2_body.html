@@ -252,6 +252,16 @@ source .venv/bin/activate</code></pre>
   <li><strong>一个通道 = 一行 + 一列</strong>，普通 MLP 每个通道 2D 个参数。SwiGLU 每个通道多一行：gate 一行决定开多大，up 一行读内容，down 一列写，一共 3D 个。代码里 <code>weight</code> 的形状是 [输出, 输入]，通道 h 就是 <code>gate_proj.weight[h, :]</code>、<code>up_proj.weight[h, :]</code>、<code>down_proj.weight[:, h]</code>。</li>
 </ul>
 
+<p><strong>画成神经网络。</strong>同一个例子，画成常见的"圆圈和连线"：每个圆圈是一个数，每条线是一个参数（权重）。</p>
+<figure class="fig">{{NN_SVG}}</figure>
+<div class="cap" style="text-align:center">蓝线属于通道 1，橙线属于通道 2；虚线是权重为 0 的线。圆圈里是这个位置算出来的数。</div>
+<ul>
+  <li><strong>W₁ 的一行 = 连进一个通道的所有线。</strong>通道 1 的一行 [1, −1, 0, 0]，就是从 4 个输入连进通道 1 的 4 条蓝线：会喵喵叫 +1，会汪汪叫 −1，另外两条是 0。通道 1 的值 = 每条线的权重 × 线那头的数，加起来，再过 ReLU。</li>
+  <li><strong>W₂ 的一列 = 从一个通道连出去的所有线。</strong>通道 1 的一列 [0, 0, 1, 0]，就是从通道 1 连到 4 个输出的 4 条蓝线，只有连到"抓老鼠"的是 1。</li>
+  <li><strong>数线就是数参数：</strong>每个通道进来 D 条、出去 D 条，一共 2D 条；2 个通道 16 条线，就是 W₁ 的 8 个数加 W₂ 的 8 个数。SwiGLU 每个通道多一组进来的线（gate），所以是 3D 条。</li>
+  <li>这就是 MLP（多层感知机）名字的来历：一层圆圈全连到下一层圆圈。真模型里几乎没有权重是 0 的线：Day 2 的模型每层 64 个输入、176 个通道、64 个输出，每个通道连着 3 × 64 = 192 条线。</li>
+</ul>
+
 <div class="twocol">
   <div>
     <p><strong>SiLU：</strong><span class="math"><span class="up">SiLU</span>(z) = z · σ(z)</span>，其中 <span class="math">σ</span> 是 sigmoid。</p>

@@ -91,6 +91,10 @@ svg .kt1{fill:var(--accent);font:600 13px -apple-system,BlinkMacSystemFont,"Ping
 svg .kt2{fill:var(--c4);font:600 13px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
 svg .brk{stroke:var(--fg);stroke-width:1.5;fill:none}
 svg .op{fill:var(--muted);font:20px -apple-system,BlinkMacSystemFont,sans-serif}
+svg .e1{stroke:var(--accent);stroke-width:2.4;fill:none} svg .e2{stroke:var(--c4);stroke-width:2.4;fill:none}
+svg .e1z{stroke:var(--accent);stroke-width:1.2;stroke-dasharray:4 4;opacity:.45;fill:none}
+svg .e2z{stroke:var(--c4);stroke-width:1.2;stroke-dasharray:4 4;opacity:.45;fill:none}
+svg .lbg{fill:var(--bg)}
 svg .bRow{fill:var(--accent)} svg .bUp{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1} svg .bCol{fill:var(--muted)}
 """
 
@@ -315,6 +319,59 @@ def cat_svg():
             f'通道 1 用 W₂ 的第 1 列往抓老鼠那一维写 1，加回残差流以后 cat 多了抓老鼠"><defs>{marker("ahC", "ah")}</defs>{s}</svg>')
 
 
+# ---------------------------------------------------------------- 图：同一个 cat 例子画成神经网络（圆圈和连线）
+def nn_svg():
+    W1, W2 = [[1, -1, 0, 0], [-1, 1, 0, 0]], [[0, 0], [0, 0], [1, 0], [0, 1]]
+    x, h, y = [1, 0, 0, 0], [1, 0], [0, 0, 1, 0]
+    dims = ["会喵喵叫", "会汪汪叫", "抓老鼠", "看家"]
+    XI, XH, XO, R = 180, 360, 540, 21
+    YS = [70, 150, 230, 310]          # 输入、输出节点的 y
+    YH = [140, 240]                   # 两个通道的 y
+    fmt = lambda v: ("+" if v > 0 else "") + str(v).replace("-", "−")
+    at = lambda p, q, t: (p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t)
+    def edge(p, q, w, c):
+        # 从 p 圆边到 q 圆边；权重 0 的画成虚线
+        d = ((q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2) ** 0.5
+        (x1, y1), (x2, y2) = at(p, q, R / d), at(p, q, 1 - R / d)
+        return f'<line class="e{c + 1}{"" if w else "z"}" x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" y2="{y2:.1f}"/>'
+    def wlabel(p, q, t, w, c):
+        lx, ly = at(p, q, t)
+        return (f'<rect class="lbg" x="{lx - 14:.1f}" y="{ly - 10:.1f}" width="28" height="18" rx="4"/>'
+                f'<text class="kt{c + 1}" x="{lx:.1f}" y="{ly + 4:.1f}" text-anchor="middle">{fmt(w)}</text>')
+    s, labels = "", ""
+    for c in range(2):
+        for i in range(4):
+            p, q = (XI, YS[i]), (XH, YH[c])
+            s += edge(p, q, W1[c][i], c)
+            if W1[c][i]:
+                labels += wlabel(p, q, 0.3, W1[c][i], c)
+        for j in range(4):
+            p, q = (XH, YH[c]), (XO, YS[j])
+            s += edge(p, q, W2[j][c], c)
+            if W2[j][c]:
+                labels += wlabel(p, q, 0.72, W2[j][c], c)
+    s += labels
+    node = lambda cx, cy, v, cls: (f'<circle class="{cls}" cx="{cx}" cy="{cy}" r="{R}"/>'
+                                   f'<text class="num" x="{cx}" y="{cy + 5}" text-anchor="middle">{v}</text>')
+    for i in range(4):
+        s += node(XI, YS[i], x[i], "k0")
+        s += f'<text class="tc" x="{XI - R - 10}" y="{YS[i] + 5}" text-anchor="end">{dims[i]}</text>'
+        s += node(XO, YS[i], y[i], "k1" if y[i] else "k0")
+        lab = f'<tspan class="kt1">{dims[i]}：通道 1 写的</tspan>' if y[i] else dims[i]
+        s += f'<text class="tc" x="{XO + R + 10}" y="{YS[i] + 5}">{lab}</text>'
+    for c, (nm, relu) in enumerate([("通道 1（像猫）", "ReLU(1) = 1"), ("通道 2（像狗）", "ReLU(−1) = 0")]):
+        s += node(XH, YH[c], h[c], f"k{c + 1}")
+        ty = YH[c] - R - 24 if c == 0 else YH[c] + R + 20
+        s += f'<text class="kt{c + 1}" x="{XH}" y="{ty}" text-anchor="middle">{nm}</text>'
+        s += f'<text class="tcm" x="{XH}" y="{ty + (16 if c == 0 else 17)}" text-anchor="middle">{relu}</text>'
+    s += f'<text class="tcb" x="{(XI + XH) / 2}" y="22" text-anchor="middle">W₁：连进通道的线</text>'
+    s += f'<text class="tcb" x="{(XH + XO) / 2}" y="22" text-anchor="middle">W₂：从通道连出去的线</text>'
+    for cx, t in [(XI, "x = cat：D = 4 个数"), (XH, "中间层：H = 2 个通道"), (XO, "y：D = 4 个数")]:
+        s += f'<text class="tcm" x="{cx}" y="372" text-anchor="middle">{t}</text>'
+    return (f'<svg viewBox="0 0 720 385" role="img" aria-label="cat 例子画成神经网络：4 个输入节点连到 2 个通道，再连到 4 个输出节点。'
+            f'连进一个通道的 4 条线是 W₁ 的一行，从它连出去的 4 条线是 W₂ 的一列">{s}</svg>')
+
+
 # ---------------------------------------------------------------- 图：同样的参数预算，普通 MLP 和 SwiGLU 各放得下几个通道
 def budget_svg():
     L, W, D, GAP = 150, 480, 3, 5
@@ -351,7 +408,7 @@ w = lambda v: f"{(v - 2.4) / 0.7 * 100:.1f}"
 dots = lambda bad: "".join(f'<span class="dot{" x" if i in bad else ""}" title="种子 {i}{"：NaN" if i in bad else "：正常"}"></span>' for i in range(10))
 
 body = open(body_path, encoding="utf-8").read()
-rep = {"{{CAT_SVG}}": cat_svg(), "{{BUDGET_SVG}}": budget_svg(), "{{MJ_SVG}}": MJ_SVG, "{{ARCH_SVG}}": ARCH_SVG, "{{POS_SVG}}": POS_SVG, "{{VOL_SVG}}": VOL_SVG, "{{SWIGLU_SVG}}": SWIGLU, "{{SILU_SVG}}": SILU, "{{OUT_FLOOR}}": esc(floor_line), "{{OUT_MAIN}}": esc(main),
+rep = {"{{NN_SVG}}": nn_svg(), "{{CAT_SVG}}": cat_svg(), "{{BUDGET_SVG}}": budget_svg(), "{{MJ_SVG}}": MJ_SVG, "{{ARCH_SVG}}": ARCH_SVG, "{{POS_SVG}}": POS_SVG, "{{VOL_SVG}}": VOL_SVG, "{{SWIGLU_SVG}}": SWIGLU, "{{SILU_SVG}}": SILU, "{{OUT_FLOOR}}": esc(floor_line), "{{OUT_MAIN}}": esc(main),
        "{{OUT_DEEP}}": esc(deep), "{{OUT_MJ}}": esc(mj), "{{W_D1}}": w(v_d1), "{{W_D2T}}": w(v_d2t), "{{W_D2U}}": w(v_d2u), "{{W_FLOOR}}": w(floor),
        "{{V_D1}}": f"{v_d1:.3f}", "{{V_D2T}}": f"{v_d2t:.3f}", "{{V_D2U}}": f"{v_d2u:.3f}", "{{V_FLOOR}}": f"{floor:.3f}",
        "{{SEEDS_STD}}": dots(set()), "{{SEEDS_NONORM}}": dots({1, 2, 4, 8})}
