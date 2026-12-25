@@ -510,7 +510,7 @@ source .venv/bin/activate</code></pre>
   <div class="h">还差什么？</div>
   <ul>
     <li><strong>生成太慢：</strong>每生成一个字，都把整段前文重新算一遍。Day 7 用 KV 缓存，新来一个字只算它自己的 q、k、v。</li>
-    <li><strong>模型里面在干什么：</strong>Day 7 读取、改写残差流（hook），看注入一个向量以后，下一个字的概率怎么变。今天存下的 <code>checkpoints/day6.pt</code> 就是 Day 7 的实验对象。</li>
+    <li><strong>模型里面在干什么：</strong>Day 7 读取、改写残差流（hook），看注入一个向量以后，下一个字的概率怎么变。实验对象是今天这样训练出来的模型：仓库里放了一份（<code>data/day6_model.pt</code>），大家拿到的一样，数才对得上；也可以换成你今天存下的 <code>checkpoints/day6.pt</code>。</li>
     <li><strong>加餐：</strong>把 OLMo 2 1B 的权重装进自己写的模型。<code>norm_pos="olmo2"</code> 就是 OLMo 2 的放法。</li>
   </ul>
 </div>

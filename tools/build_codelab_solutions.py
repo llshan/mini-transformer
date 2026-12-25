@@ -1,7 +1,7 @@
 """生成每天的完成版 codelab：dayN_codelab_solution.ipynb（填好参考答案、从头运行过、带输出）。
 
 用法（在仓库根目录）：
-    python tools/build_codelab_solutions.py          # Day 1–6 全部
+    python tools/build_codelab_solutions.py          # Day 1–7 全部
     python tools/build_codelab_solutions.py 3 5      # 只做 Day 3 和 Day 5
 
 每一天做四件事：
@@ -19,7 +19,7 @@ import nbformat as nbf
 from nbclient import NotebookClient
 
 repo = Path(__file__).resolve().parent.parent
-days = [int(a) for a in sys.argv[1:]] or [1, 2, 3, 4, 5, 6]
+days = [int(a) for a in sys.argv[1:]] or [1, 2, 3, 4, 5, 6, 7]
 
 NOTE = """> **这是完成版：** 参考答案已经填好，每个单元都从头运行过，下面的输出就是预期结果，可以用来对答案。
 > 自己做请打开 `day{d}_codelab.ipynb`。在这里重新运行，结果的第三位小数可能和下面略有不同，用时也会不一样。"""

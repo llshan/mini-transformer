@@ -1,0 +1,575 @@
+<nav class="toc" aria-label="目录">
+  <div class="t">目录</div>
+  <a href="#prep">准备</a>
+  <a href="#board">一、白板</a>
+  <a class="sub" href="#redo">1.1 重复算了什么</a>
+  <a class="sub" href="#cache">1.2 缓存里存什么</a>
+  <a class="sub" href="#pos">1.3 RoPE 和 mask</a>
+  <a class="sub" href="#hook">1.4 hook：读残差流</a>
+  <a class="sub" href="#steer">1.5 加一个方向</a>
+  <a class="sub" href="#quiz">1.6 快问快答</a>
+  <a href="#code">二、写代码</a>
+  <a href="#test">三、验收</a>
+  <a href="#exp">四、实验</a>
+  <a href="#wrap">五、收尾讨论</a>
+  <a href="#after">课后</a>
+</nav>
+
+<div class="wrap">
+
+<header>
+  <div class="kicker">MINI-TRANSFORMER · 一周手写现代 TRANSFORMER</div>
+  <h1>Day 7：推理与可解释性</h1>
+  <p class="lede">最后一天不训练了，拿 Day 6 训练好的模型做两件事。一是让它生成得快一点：KV 缓存。二是看看它里面在干什么：用 hook 读出、改写残差流。 先说结果：生成 1000 个字，CPU 上从 40 秒左右降到 4 秒左右，写出来的字一个不差。逐层读残差流，"hear me spea" 后面的 k 到第 4 层才冒出来。找到一个"人名行"的方向，加进第 2 层，模型就一行接一行地写起人名来。</p>
+  <div class="chips">
+    <span class="chip">45 分钟</span><span class="chip">纯 PyTorch 张量操作</span><span class="chip">KV 缓存</span><span class="chip">hook 读写残差流</span><span class="chip">不训练</span>
+  </div>
+</header>
+
+<div class="timeline" role="list">
+  <a class="s1" href="#board" role="listitem"><b>0–16 分钟</b>白板</a>
+  <a class="s2" href="#code" role="listitem"><b>16–32 分钟</b>写代码：4 个 TODO</a>
+  <a class="s3" href="#test" role="listitem"><b>32–35</b>测试</a>
+  <a class="s4" href="#exp" role="listitem"><b>35–45</b>实验、收尾</a>
+</div>
+<div class="timeline-caption">实验脚本约 3 分钟，可以边跑边讲。</div>
+
+<div class="goal">
+  <div style="font-weight:650;margin-bottom:4px">今天结束时</div>
+  <ul>
+  <li>能说清楚生成时哪些是重复算的：因果 mask 让前面的字看不到后面的字，所以前面每个字每一层的 k、v 永远不变，存起来就行。</li>
+  <li>会算缓存的形状和大小：每层存 [B, KV 头数, 字数, head_dim] 的 k 和 v；Day 6 的模型每个字 1,536 字节。</li>
+  <li>会画带偏移的因果 mask，说得出新来的字 RoPE 用第几行。</li>
+  <li>会用 <code>register_forward_hook</code> 读出每一层的残差流，接上最后的 RMSNorm 和 LM Head，看模型在第几层"想好了"。</li>
+  <li>亲手写出 4 个部件：<code>causal_mask</code> + <code>KVCache.update</code>、带缓存的多头注意力、<code>generate_cached</code>、<code>capture_residuals</code> + <code>add_to_residual</code>。有缓存和没缓存，logits 最多差 1e-5，生成的字一个不差。</li>
+  <li>实验看到三件事：
+    <ul>
+      <li>生成 1000 个字，不用缓存要把 506,500 个字喂进模型，用缓存只要 1,006 个。CPU 上快了 9 倍多。</li>
+      <li>逐层读残差流："hear me spea" 的下一个字，第 1–3 层都猜 r，第 4 层才换成 k（0.84）。</li>
+      <li>"人名方向"：人名行里的大写字母减去台词里的小写字母，两组残差流平均值的差。在没见过的文本上，它能分开 96% 的人名字母和 99.9% 的台词字母。把它加进第 2 层，"my good " 后面是大写字母的概率从 0.15 升到 0.90。</li>
+    </ul>
+  </li>
+</ul>
+</div>
+
+<h2 id="prep">准备</h2>
+
+<p><strong>课前（可选，不占 45 分钟）</strong></p>
+<ul>
+  <li>回看 Day 3 的验收："改最后一个字，前面所有位置的输出一点都不变"；Day 4 白板 1.3 节 KV 缓存的公式。</li>
+  <li>想一想：生成第 100 个字时，前 99 个字在第 1 层的 k，和生成第 99 个字时算的一样吗？</li>
+</ul>
+
+<pre><code>cd mini-transformer
+git pull                  # 拿到今天的文件
+source .venv/bin/activate</code></pre>
+
+<table>
+  <tr><th>文件</th><th>用途</th></tr>
+  <tr><td><code>day7_skeleton.py</code></td><td>今天要填的 4 个 TODO</td></tr>
+  <tr><td><code>test_day7.py</code></td><td>验收测试</td></tr>
+  <tr><td><code>run_day7.py</code></td><td>实验，现成的，不用写</td></tr>
+  <tr><td><code>data/day6_model.pt</code></td><td>Day 6 训练好的模型（参考答案训练的，验证集 1.55）</td></tr>
+  <tr><td><code>solutions/day7_solution.py</code></td><td>参考答案，写完或卡住再看</td></tr>
+  <tr><td><code>day7_codelab.ipynb</code></td><td>同样的内容做成 codelab，二选一</td></tr>
+  <tr><td><code>day7_guide.html</code></td><td>课后看：参考答案逐行精讲</td></tr>
+</table>
+
+<p>Day 1–6 的部件直接从参考答案导入。模型用仓库里的 <code>data/day6_model.pt</code>，大家拿到的是同一个，下面的数才对得上。想用自己 Day 6 训练的：<code>python run_day7.py --ckpt checkpoints/day6.pt</code>，数会差一点。</p>
+
+<hr>
+
+<h2 id="board">一、白板 <span class="time">16 分钟</span></h2>
+
+<h3 id="redo">1.1 生成时，哪些是重复算的 <span class="time">4 分钟</span></h3>
+
+<p>Day 1 写的生成循环，Day 6 还在用：</p>
+
+<pre><code>for _ in range(max_new_tokens):
+    probs = stable_softmax(self(idx)[:, -1, :], temperature)    # 整段前文过一遍模型，只用最后一个位置
+    idx = torch.cat([idx, torch.multinomial(probs, 1)], dim=1)  # 抽一个字，接到后面</code></pre>
+
+<p><strong>每一步都把整段喂进去。</strong>从 "ROMEO:\n"（7 个字）开始写：</p>
+
+<table>
+  <tr><th>第几步</th><th>喂进模型的字</th><th>用到的</th></tr>
+  <tr><td class="num">1</td><td>7 个：R O M E O : \n</td><td>第 7 个位置的 logits</td></tr>
+  <tr><td class="num">2</td><td>8 个：R O M E O : \n T</td><td>第 8 个位置的 logits</td></tr>
+  <tr><td class="num">3</td><td>9 个</td><td>第 9 个</td></tr>
+  <tr><td>…</td><td>…</td><td>…</td></tr>
+  <tr><td class="num">1000</td><td>1006 个</td><td>第 1006 个</td></tr>
+</table>
+
+<p>写 1000 个字，一共喂进去 7 + 8 + … + 1006 = <strong>506,500</strong> 个字，每一步却只用最后一个位置。</p>
+
+<p><strong>前面那些位置，算的和上一步一样吗？</strong>一样。因果 mask 让每个位置只看自己和前面的字（Day 3 的验收："改最后一个字，前面所有位置的输出一点都不变"）。后面接一个字也一样：前 7 个位置每一层的 x、q、k、v，第 2 步和第 1 步算的一模一样。</p>
+
+<p><strong>新来的字要什么？</strong>第 8 个字（T）在每一层要做的事：</p>
+
+<ul>
+  <li>算它自己的 q、k、v：要它自己这一层的输入，只和它自己有关。</li>
+  <li>拿它的 q 去和<strong>前面所有字的 k</strong> 打分，再按分数把<strong>前面所有字的 v</strong> 加起来。</li>
+</ul>
+
+<p>前面字的 q 不要了：它们的输出上一步已经算过了。所以每一层把每个字的 k、v 存起来，新来一个字时只算它自己：这就是 <strong>KV 缓存</strong>（Day 4 白板 1.3 节）。</p>
+
+<figure class="fig">{{CACHE_SVG}}</figure>
+<div class="cap" style="text-align:center">从 "ROMEO:\n" 开始写 5 个字，每一步要算哪些位置。左边每一步都从头算，右边只算新来的那一个（第 1 步是预填充）。</div>
+
+<p><strong>两个阶段：</strong></p>
+
+<ul>
+  <li><strong>预填充（prefill）：</strong>第一次把整段前文喂进去，每一层的缓存都存满前文的 k、v，顺便拿到最后一个位置的 logits。</li>
+  <li><strong>解码（decode）：</strong>之后每一步只喂新抽出来的那 1 个字。</li>
+</ul>
+
+<p>写 1000 个字，喂进模型的字从 506,500 个降到 7 + 999 = <strong>1,006</strong> 个。可每一步的注意力还是要看前面所有的 k，再加上 Python 循环这些固定开销，实际快不了 500 倍（实验 2）。</p>
+
+<h3 id="cache">1.2 缓存里存什么 <span class="time">3 分钟</span></h3>
+
+<p><strong>每一层一份 k、一份 v，形状都是 [B, KV 头数, 字数, head_dim]。</strong>Day 6 的模型 6 层，2 个 KV 头，head_dim = 16。生成时 B = 1：</p>
+
+<table>
+  <tr><th>这一步</th><th>形状</th></tr>
+  <tr><td>缓存里的 k（已经有 7 个字）</td><td>[1, 2, 7, 16]</td></tr>
+  <tr><td>新来的字：x</td><td>[1, 1, 128]</td></tr>
+  <tr><td>它的 q / k、v</td><td>[1, 8, 1, 16] / [1, 2, 1, 16]</td></tr>
+  <tr><td>k 接到缓存后面：<code>torch.cat([存着的, 新的], dim=-2)</code></td><td>[1, 2, 8, 16]</td></tr>
+  <tr><td><code>repeat_kv</code> 复制成 8 个头</td><td>[1, 8, 8, 16]</td></tr>
+  <tr><td>打分 q @ kᵀ</td><td>[1, 8, 1, 8]：1 个字和 8 个字打分</td></tr>
+  <tr><td>乘 v，合头，W<sub>o</sub></td><td>[1, 8, 1, 16] → [1, 1, 128]</td></tr>
+</table>
+
+<ul>
+  <li><strong>dim=-2 是字数那一维</strong>，新来的接在后面。</li>
+  <li><strong>存的是 RoPE 转过的 k。</strong>每个字的 k 只按它自己的位置转一次，以后不用再转。</li>
+  <li><strong>存的是 <code>repeat_kv</code> 之前的。</strong>只存 2 个头，打分前再复制成 8 个。先复制再存，缓存大 4 倍，结果一样（Day 4 的 GQA）。</li>
+</ul>
+
+<p><strong>有多大：</strong>每个字每层 k、v 各 2 个头 × 16 个数，6 层一共 2 × 6 × 2 × 16 = 384 个数。float32 每个数 4 字节，每个字 <strong>1,536 字节</strong>，1000 个字 1.54 MB。模型本身是 4.27 MB。先复制再存就是 6.14 MB。</p>
+
+<p>Day 4 算过：Llama 3.1 8B 存满 128K 个 token 要 16 GiB，和整个模型差不多大。大模型生成时，KV 缓存是显存里的大头。</p>
+
+<h3 id="pos">1.3 新来的字在第几个位置：RoPE 和 mask <span class="time">3 分钟</span></h3>
+
+<p>注意力里有两处和位置有关，有了缓存都要改。</p>
+
+<p><strong>RoPE：</strong>每个字的 q、k 按它的位置转（Day 5）。缓存里已经有 start 个字（位置 0 到 start − 1），新来的字就在位置 start。</p>
+
+<ul>
+  <li>缓存里有 "ROMEO:\n" 7 个字，新来的 T 在位置 7，要用 cos、sin 表的<strong>第 7 行</strong>（从 0 数）。</li>
+  <li>写法：表算到 start + T 那么长，取第 start 行以后的：<code>cos[start:]</code>、<code>sin[start:]</code>。</li>
+  <li><strong>不挪会怎样：</strong>直接用 <code>rope_cos_sin(1, …)</code>，拿到的是第 0 行，模型以为 T 在位置 0。缓存里 R 的 k 按位置 0 转过，T 的 q 也按位置 0 转：打分时两个字的距离成了 0，实际是 7。</li>
+  <li>为什么前面的 k 不用重转：打分只取决于两个字的距离 m − n（Day 5）。T 的 q 按 7 转，R 的 k 按 0 转，距离 7，对了。</li>
+</ul>
+
+<p><strong>因果 mask：</strong>以前 q、k 一样多，mask 是 T × T 的下三角。现在新来 t_q 个字，加上缓存一共 t_k 个，打分矩阵是 t_q × t_k。新来的字排在最后：第 i 行是位置 t_k − t_q + i，能看第 0 到 t_k − t_q + i 个字。</p>
+
+<p>例子：缓存里有 3 个字（位置 0、1、2），又来了 2 个（位置 3、4）。<code>causal_mask(2, 5)</code>：</p>
+
+<table>
+  <tr><th></th><th>位置 0</th><th class="num">1</th><th class="num">2</th><th class="num">3</th><th class="num">4</th></tr>
+  <tr><td>位置 3</td><td class="num">1</td><td class="num">1</td><td class="num">1</td><td class="num">1</td><td class="num">0</td></tr>
+  <tr><td>位置 4</td><td class="num">1</td><td class="num">1</td><td class="num">1</td><td class="num">1</td><td class="num">1</td></tr>
+</table>
+
+<ul>
+  <li>就是把下三角的对角线往右挪 t_k − t_q = 3 格：<code>torch.ones(t_q, t_k).tril(diagonal=t_k - t_q)</code>。<code>tril(diagonal=d)</code> 留下第 j 列 ≤ 第 i 行 + d 的格子。</li>
+  <li>t_q = t_k（预填充）：d = 0，就是 Day 3 的下三角。</li>
+  <li>t_q = 1（解码）：只有一行，全是 1。新来的字排在最后，什么都能看。</li>
+  <li>一次来好几个字（比如前文太长，分几段预填充）时，mask 才真正用得上。</li>
+</ul>
+
+<h3 id="hook">1.4 hook：把残差流读出来 <span class="time">3 分钟</span></h3>
+
+<p><strong>残差流（Day 2）：</strong>Embedding 出来是 x₀；第 i 层在上面加东西：x_i = x_{i−1} + 注意力 + MLP；最后 RMSNorm、乘 LM Head 得到 logits。每一层出口都是一个 [B, T, 128] 的张量，所有层都往这一条"流"里写。</p>
+
+<p><strong>hook：</strong>不改模型的代码，在某个模块算完时，让 PyTorch 顺便调用一下我们的函数。</p>
+
+<pre><code>saved = []
+def save(module, inputs, output):      # 模块、它的输入（一个 tuple）、它的输出
+    saved.append(output)
+
+handle = model.blocks[2].register_forward_hook(save)
+model(idx)          # 第 3 层（blocks[2]）一算完，PyTorch 就调用 save
+handle.remove()     # 用完摘掉，不然以后每次都调用</code></pre>
+
+<ul>
+  <li>hook 函数返回 None：输出不变，只是"看"。返回一个张量：用它<strong>代替</strong>这个模块的输出（1.5 节）。</li>
+  <li>今天挂在 <code>model.embed</code> 和每个 <code>model.blocks[i]</code> 上，一次记下 7 个：Embedding 出来的 1 个，加上 6 层出口各 1 个。</li>
+</ul>
+
+<figure class="fig">{{HOOK_SVG}}</figure>
+<div class="cap" style="text-align:center">残差流从左往右流。1.4 节在每一层出口"读"（7 个 hook）；1.5 节在第 2 层出口"写"：加上 α × v。</div>
+
+<p><strong>每一层在"想"什么：</strong>把第 i 层出口的残差流直接接上最后的 RMSNorm 和 LM Head，就当模型在这一层就停了，看它会猜哪个字。这叫 <strong>logit lens</strong>。实验 3 的一个例子，"hear me spea" 的下一个字：</p>
+
+<table>
+  <tr><th>读哪儿</th><th>P(k)</th><th>最可能的字</th></tr>
+  <tr><td>Embedding</td><td class="num">0.00</td><td>a 1.00</td></tr>
+  <tr><td>第 1 层</td><td class="num">0.01</td><td>r 0.93</td></tr>
+  <tr><td>第 2 层</td><td class="num">0.01</td><td>r 0.76</td></tr>
+  <tr><td>第 3 层</td><td class="num">0.28</td><td>r 0.35，k 0.28</td></tr>
+  <tr><td>第 4 层</td><td class="num">0.84</td><td>k 0.84</td></tr>
+  <tr><td>第 5、6 层</td><td class="num">0.99</td><td>k 0.99</td></tr>
+</table>
+
+<ul>
+  <li><strong>Embedding 那一行猜的是 a，就是当前这个字。</strong>只看到当前的字，又共享权重：Norm(E[a]) 和 E[a] 自己的点积最大（Day 1 讲共享权重时说过）。</li>
+  <li><strong>第 1–3 层猜 r：</strong>"ea" 后面常接 r（hear、near、year）。只看了最后几个字。</li>
+  <li><strong>第 4 层换成 k：</strong>要看出是 "spea"，再加上前面的 "hear me"，才想到 speak。</li>
+  <li>中间层没被训练成"拿去接 LM Head"，所以这只是个近似。可所有层共用一条残差流，读出来的东西往往说得通。</li>
+</ul>
+
+<h3 id="steer">1.5 改残差流：加一个方向 <span class="time">2 分钟</span></h3>
+
+<p><strong>找一个方向。</strong>剧本里说话人的名字单独一行，全大写，后面跟冒号：</p>
+
+<pre><code>ROMEO:
+I do not know what you mean, my good lord.</code></pre>
+
+<p>在训练集的前 30 万个字上，记下第 2 层出口的残差流，分两组：</p>
+
+<ul>
+  <li>A：人名行里的大写字母（R、O、M、E、O），15,256 个。</li>
+  <li>B：台词里的小写字母，204,319 个。</li>
+</ul>
+
+<p><strong>v = A 组的平均 − B 组的平均</strong>，也是 128 维，叫它"人名方向"。</p>
+
+<p><strong>先读：</strong>验证集（训练时没见过）里每个位置的残差流，减掉两组平均值的中点，投影到 v 上（点乘 v 的单位向量）。人名字母 96% 是正的，台词字母 99.9% 是负的。第 2 层的残差流里，"我在人名行里"这件事是看得出来的。</p>
+
+<p><strong>再改：</strong>挂一个 hook，第 2 层出口每个位置都加上 α × v。α = 1 正好把台词字母的平均搬到人名字母的平均那儿。看 "…my good " 的下一个字：</p>
+
+<table>
+  <tr><th>α</th><th>P(大写字母)</th><th>最可能的字</th></tr>
+  <tr><td>0（不加）</td><td class="num">0.15</td><td>l 0.55（lord）</td></tr>
+  <tr><td class="num">0.5</td><td class="num">0.25</td><td>l 0.59</td></tr>
+  <tr><td class="num">1</td><td class="num">0.90</td><td>I、G、L、P、E，都是大写</td></tr>
+  <tr><td class="num">1.5</td><td class="num">1.00</td><td>I 0.53，O 0.18</td></tr>
+</table>
+
+<p>这叫 <strong>activation steering</strong>（激活引导）：不改参数，只在推理时往残差流里加一个方向，就能改变模型的行为。研究大模型的人就这样找"诚实""拒绝""某个话题"对应的方向。</p>
+
+<h3 id="quiz">1.6 快问快答 <span class="time">1 分钟，挑 2–3 道问</span></h3>
+
+<ol class="quiz">
+  <li>前面已经有 100 个字，要生成第 101 个。不用缓存，要喂进模型几个字？用缓存呢？</li>
+  <li>为什么缓存 k、v，不缓存 q？</li>
+  <li>缓存里的 k 是 RoPE 之前的还是之后的？<code>repeat_kv</code> 之前的还是之后的？</li>
+  <li>缓存里有 10 个字，又来 3 个。<code>causal_mask(3, 13)</code> 第 0 行有几个 True？</li>
+  <li>新来的字在位置 10，cos、sin 表用哪一行？</li>
+  <li>hook 函数返回 None 和返回一个张量，有什么区别？</li>
+  <li>logit lens 读 Embedding 出来的残差流，为什么总是猜当前这个字？</li>
+</ol>
+
+<details>
+  <summary>答案</summary>
+  <ol>
+    <li>不用缓存喂 100 个（整段）；用缓存喂 1 个（新抽出来的那个字）。</li>
+    <li>以前位置的 q 已经用完了，以后没人再用；以前位置的 k、v，以后每个新字都要来查。</li>
+    <li>RoPE 之后（转好了，以后不用再转）；<code>repeat_kv</code> 之前（只存 2 个头，省 4 倍）。</li>
+    <li>11 个：第 0 行是位置 10，能看位置 0–10。</li>
+    <li>第 10 行（从 0 数）。</li>
+    <li>返回 None，输出不变，只是"看"；返回张量，就用它代替这个模块的输出。</li>
+    <li>这时只有当前这个字的 Embedding，又共享权重：logits = Norm(E[当前字]) · E[每个字]，和自己的点积最大。</li>
+  </ol>
+</details>
+
+<hr>
+
+<h2 id="code">二、写代码 <span class="time">16 分钟</span></h2>
+
+<p>打开 <code>day7_skeleton.py</code>，把 4 个 TODO 填完。</p>
+
+<div class="warn">
+  <div class="h">规则</div>
+  <ul style="margin:0">
+  <li>前几天的规则照旧：不能用 <code>F.scaled_dot_product_attention</code>、现成的 softmax、<code>nn.Linear</code>。</li>
+  <li><code>generate_cached</code> 里不能调用 <code>model.generate</code>，要自己写循环。</li>
+  <li>hook 用 PyTorch 的 <code>register_forward_hook</code>。</li>
+  <li>每写完一个 TODO，删掉那一行 <code>raise NotImplementedError</code>。</li>
+</ul>
+</div>
+
+<p>建议节奏：TODO 1 用 3 分钟，TODO 2 用 5 分钟，TODO 3 用 3 分钟，TODO 4 用 5 分钟。</p>
+
+<div class="todo">
+  <h3>TODO 1：<code>causal_mask</code>、<code>KVCache.update</code> <span class="time">3 分钟</span></h3>
+  
+  <pre><code>def causal_mask(t_q, t_k, device=None):
+      return torch.ones(t_q, t_k, dtype=torch.bool, device=device).tril(diagonal=t_k - t_q)
+  
+  
+  class KVCache:
+      def update(self, layer, k, v):
+          if self.k[layer] is not None:
+              k = torch.cat([self.k[layer], k], dim=-2)
+              v = torch.cat([self.v[layer], v], dim=-2)
+          self.k[layer], self.v[layer] = k, v
+          return k, v</code></pre>
+  
+  <ul>
+    <li><code>causal_mask</code> 就是 1.3 节那张表。写完拿 <code>causal_mask(2, 5)</code> 对一下。</li>
+    <li><code>__init__</code>、<code>length</code> 是现成的。缓存是空的时候，<code>self.k[layer]</code> 是 None。</li>
+  </ul>
+  <div class="warn">
+    <ul style="margin:0">
+      <li><strong>坑 1：</strong>对角线不挪（<code>.tril()</code>）。一次只来一个字时，第一行只剩第 0 格是 True，新来的字只能看到第 0 个字。</li>
+      <li><strong>坑 2：</strong>接反了，<code>torch.cat([新的, 存着的])</code>。一个一个喂时碰巧没事：新来的字什么都能看，打分、加权求和不管顺序（RoPE 在存之前就转好了）。一次喂好几个字时就错了：mask 是按位置挡的，顺序一反就挡错了字。测试会直接查顺序。</li>
+      <li><strong>坑 3：</strong>只返回接好的，忘了存回 <code>self.k[layer]</code>。下一步缓存里还是旧的。</li>
+    </ul>
+  </div>
+</div>
+
+<div class="todo">
+  <h3>TODO 2：带缓存的 <code>MultiHeadAttention.forward</code> <span class="time">5 分钟</span></h3>
+  
+  <p>前 4 行（<code>start</code> 和 q、k、v）是现成的，接着写：</p>
+  
+  <pre><code>if self.rope:
+      cos, sin = rope_cos_sin(start + x.shape[1], self.head_dim, self.rope_base)
+      cos, sin = cos[start:].to(x.device), sin[start:].to(x.device)
+      q, k = apply_rope(q, cos, sin), apply_rope(k, cos, sin)
+  if cache is not None:
+      k, v = cache.update(layer_idx, k, v)
+  n_rep = self.n_heads // self.n_kv_heads
+  out, _ = attention(q, repeat_kv(k, n_rep), repeat_kv(v, n_rep))
+  return self.o_proj(merge_heads(out))</code></pre>
+  
+  <ul>
+    <li>和 Day 6 比只多两处：cos、sin 取 <code>[start:]</code>；中间插一句 <code>cache.update</code>。<code>cache</code> 是 None 时，<code>start = 0</code>，和 Day 6 一模一样。</li>
+    <li><strong>顺序：</strong>先转（RoPE），再存（<code>cache.update</code>），再复制（<code>repeat_kv</code>）。</li>
+  </ul>
+  <div class="warn">
+    <ul style="margin:0">
+      <li><strong>坑 1：</strong>RoPE 不挪：<code>rope_cos_sin(x.shape[1], …)</code>，新来的字都当成从位置 0 开始。测试会先关掉 RoPE 试一次：关掉时对、打开就错，就是这里。</li>
+      <li><strong>坑 2：</strong>先存再转。缓存里存的是没转过的 k，每一步都得把整段缓存再转一遍。要是只转新来的那一个，结果就错了。</li>
+      <li><strong>坑 3：</strong>先 <code>repeat_kv</code> 再存。结果一样，可缓存大了 4 倍。测试会查缓存里的 k 是不是 2 个头。</li>
+      <li><strong>坑 4：</strong>忘了 <code>.to(x.device)</code>。CPU 上没事，模型放到 GPU、MPS 上就报错：cos、sin 在 CPU 上，q、k 在 GPU 上。</li>
+    </ul>
+  </div>
+</div>
+
+<p><code>attention</code> 是现成的：Day 3 的注意力，mask 换成 <code>causal_mask(t_q, t_k)</code>。<code>Block</code>、<code>MinimalLM</code> 也是现成的，只是把 <code>cache</code> 和第几层（<code>layer_idx</code>）一路传下去。</p>
+
+<div class="todo">
+  <h3>TODO 3：<code>generate_cached</code> <span class="time">3 分钟</span></h3>
+  
+  <pre><code>cache = KVCache(len(model.blocks))
+  logits = model(idx, cache)                                  # 预填充：整段前文过一遍，缓存就满了
+  for _ in range(max_new_tokens):
+      probs = stable_softmax(logits[:, -1, :], temperature)
+      nxt = torch.multinomial(probs, 1)                        # [B, 1]
+      idx = torch.cat([idx, nxt], dim=1)
+      logits = model(nxt, cache)                               # 解码：只喂新来的这一个字
+  return idx</code></pre>
+  
+  <ul>
+    <li>抽字的写法和 Day 1 的 <code>generate</code> 一样，随机数用的顺序也一样。所以随机种子一样时，两个写出来的字一个不差。测试就这样查。</li>
+    <li>最后一次 <code>model(nxt, cache)</code> 算出的 logits 没用上，白算了一步。想省掉也行，测试允许调用 30 或 31 次。</li>
+  </ul>
+  <div class="warn">
+    <ul style="margin:0">
+      <li><strong>坑 1：</strong>循环里写成 <code>model(idx, cache)</code>，又把整段喂了一遍。缓存里的字越存越多，结果全错。测试会数每次喂了几个字。</li>
+      <li><strong>坑 2：</strong>在循环里新建 <code>KVCache</code>。每一步缓存都是空的，前文全丢了。</li>
+    </ul>
+  </div>
+</div>
+
+<div class="todo">
+  <h3>TODO 4：<code>capture_residuals</code>、<code>add_to_residual</code> <span class="time">5 分钟</span></h3>
+  
+  <pre><code>def capture_residuals(model, idx):
+      saved = []
+      def save(module, inputs, output):
+          saved.append(output)
+      handles = [model.embed.register_forward_hook(save)] + [blk.register_forward_hook(save) for blk in model.blocks]
+      try:
+          model(idx)
+      finally:
+          for h in handles:
+              h.remove()
+      return saved
+  
+  
+  def add_to_residual(model, layer, vec):
+      target = model.embed if layer == 0 else model.blocks[layer - 1]
+      return target.register_forward_hook(lambda module, inputs, output: output + vec)</code></pre>
+  
+  <ul>
+    <li><code>saved</code> 的顺序就是模块算完的顺序：先 Embedding，再第 1、2、……层。</li>
+    <li>写成 <code>output += vec</code>、不返回，测试也能过：原地改了输出，效果一样。可原地修改有时会出问题：要是这个输出反向传播时还要用（比如 sigmoid 的输出），训练时就报错。还是 <code>return output + vec</code> 清楚。</li>
+    <li><code>vec</code> 要和模型在同一个设备上。</li>
+  </ul>
+  <div class="warn">
+    <ul style="margin:0">
+      <li><strong>坑 1：</strong>忘了 <code>remove</code>。hook 一直挂着，以后每次调用模型，<code>saved</code> 那个旧列表都会被追加。</li>
+      <li><strong>坑 2：</strong><code>remove</code> 没放在 <code>finally</code> 里。模型中途出错（比如字的编号超出范围），hook 就摘不掉了。测试会故意让它出错，再查 hook 摘没摘。</li>
+      <li><strong>坑 3：</strong>hook 函数里写了 <code>output + vec</code>，可没有 <code>return</code>。返回 None，输出不变，等于没加。</li>
+      <li><strong>坑 4：</strong>层数差一。第 1 层是 <code>blocks[0]</code>，第 0 层是 Embedding。测试会认出加到了哪一层。</li>
+    </ul>
+  </div>
+</div>
+
+<p><code>load_model</code> 是现成的：读 Day 6 存下的参数和结构，放到设备上。</p>
+
+<hr>
+
+<h2 id="test">三、验收 <span class="time">3 分钟</span></h2>
+
+<pre><code>pytest -v test_day7.py</code></pre>
+
+<table>
+  <tr><th>测试</th><th>检查什么</th></tr>
+  <tr><td><code>test_causal_mask</code></td><td>TODO 1：1.3 节的 2 × 5；t_q = t_k 时是下三角；只来一个字时全是 True</td></tr>
+  <tr><td><code>test_kv_cache_update</code></td><td>TODO 1：接在字数那一维后面，没接反；存回去了；别的层不动</td></tr>
+  <tr><td><code>test_attention_with_cache_matches_full</code></td><td>TODO 2：分 6 次喂（5、1、1、1、1、3 个字）和一次喂完，输出一样（关掉、打开 RoPE 各试一次）；不传 cache 时和 Day 6 一样；缓存里是转过的、2 个头的 k</td></tr>
+  <tr><td><code>test_model_with_cache_matches_full</code></td><td>整个模型：先喂 7 个、再一个一个喂，logits 和一次算完一样；Day 6 训练好的模型也一样</td></tr>
+  <tr><td><code>test_generate_cached_matches_generate</code></td><td>TODO 3：随机种子一样，和 <code>model.generate</code> 写出来的字一个不差（温度 1 和 0.5）；第一次喂整段前文，之后每次只喂 1 个字，用的是同一个缓存</td></tr>
+  <tr><td><code>test_capture_residuals</code></td><td>TODO 4：层数 + 1 个；每一个都对得上；最后一个接上 norm_f 和 LM Head 就是 logits；hook 都摘掉了，出错时也摘掉了</td></tr>
+  <tr><td><code>test_add_to_residual</code></td><td>TODO 4：第 0、1、2 层各加一次，和手算的一样，加错了层会说加到了哪层；摘掉以后恢复原样；挂着 hook 时，缓存照样存满，有缓存和没缓存的 logits、生成的字都一样</td></tr>
+  <tr><td><code>test_no_forbidden_apis</code></td><td>规则：没有用现成的注意力、softmax、线性层；<code>generate_cached</code> 里没有调用 <code>model.generate</code></td></tr>
+  <tr><td><code>test_runs_on_accelerator</code></td><td>有 GPU 或 MPS 时：用缓存算的 logits 和 CPU 上一样；<code>generate_cached</code>、<code>add_to_residual</code> 都能用。没有就跳过</td></tr>
+</table>
+
+<p>9 个全部通过（没有 GPU 时 8 个通过、1 个跳过）后继续。</p>
+
+<hr>
+
+<h2 id="exp">四、实验 <span class="time">10 分钟</span></h2>
+
+<div class="note">
+  <div class="h">停一下，先猜</div>
+  跑之前先猜三件事，写下来再对答案。
+  <ol style="margin:6px 0 0">
+    <li>生成 1000 个字，喂进模型的字少了 500 倍。实际能快多少倍？</li>
+    <li>"hear me spea" 的下一个字是 k。第几层才能看出来？</li>
+    <li>把"人名方向"加进第 2 层，模型会写出什么？</li>
+  </ol>
+</div>
+
+<pre><code>python run_day7.py</code></pre>
+
+<p>约 3 分钟，可以边跑边讲。有 GPU 或 MPS 时，实验 2 在 CPU 和 GPU（MPS）上各测一次。下面是参考答案在一台 Mac（Apple 芯片）上的实际输出。秒数每台机器都不一样，别的数应该一模一样。</p>
+
+<h3>0. 手算的例子</h3>
+
+<pre class="out"><code>{{OUT0}}</code></pre>
+
+<ul>
+  <li>就是 1.3 节的表和 1.2 节的算式。</li>
+</ul>
+
+<h3>1. 有缓存和没缓存，算出来的一样吗？</h3>
+
+<pre class="out"><code>{{OUT1}}</code></pre>
+
+<ul>
+  <li><strong>logits 最多差 1e-5，不是 0：</strong>两种算法做加法的顺序不一样（一次算 128 个字，和一次算 1 个字，矩阵乘法内部分块不同），float32 的舍入误差不一样。128 个位置最可能的字都一样。</li>
+  <li><strong>生成的字一个不差：</strong>每一步抽字用的概率只在小数点后五六位上不一样，同样的随机数，抽到的是同一个字。</li>
+  <li><strong>为什么只写 120 个字：</strong>前文 7 个 + 120 个 = 127 个，不超过训练时的 128。再长，模型没见过那么远的距离（Day 6），就开始乱。</li>
+</ul>
+
+<h3>2. 快多少？</h3>
+
+<pre class="out"><code>{{OUT2}}</code></pre>
+<figure class="fig">{{SPEED_SVG}}</figure>
+<div class="cap" style="text-align:center">CPU 上生成 N 个字用的秒数。不用缓存，大约和 N² 成正比；用缓存慢得多。</div>
+
+<ul>
+  <li><strong>喂进去的字少了 500 倍，CPU 上只快了 9 倍多。</strong>每一步还有很多和字数无关的开销：Python 循环、每层十几次小矩阵乘法的调用。这个模型太小（128 维），这些开销比真正的计算还多。注意力那部分也省不掉：新来的字要和前面所有的字打分。</li>
+  <li><strong>字数多 10 倍，不用缓存慢了 70 倍左右，用缓存慢了 20 倍左右。</strong>不用缓存，每一步都算整段，总时间大约和字数的平方成正比。用缓存理想情况下和字数成正比，可 <code>torch.cat</code> 每一步都把整个缓存复制一遍，越长越慢。真正的推理框架会先开好一大块内存，往里写，不复制。</li>
+  <li><strong>Mac 上 MPS 反而比 CPU 慢：</strong>一次只生成 1 个字，每一步的计算很小，GPU 每次启动的开销占了大头。大模型、一次生成很多条时，GPU 才占优。</li>
+  <li><strong>两种方法写出来的字都一样（最后一列）。</strong>只要随机种子一样，缓存只改变快慢，不改变结果。</li>
+</ul>
+
+<h3>3. 读残差流</h3>
+
+<pre class="out"><code>{{OUT3}}</code></pre>
+<figure class="fig">{{LENS_SVG}}</figure>
+<div class="cap" style="text-align:center">每一层读出来的残差流，给正确答案多大的概率。第 0 层是 Embedding 出来的。</div>
+
+<ul>
+  <li><strong>"spea"：</strong>第 1–3 层都猜 r（"ea" 后面常接 r），第 4 层才换成 k。光看最后几个字不够，要看出是 "hear me spea"。</li>
+  <li><strong>"JULI"：</strong>第 1–2 层猜 I，第 3 层 E 追上来，第 5 层 E 已经 0.94。前文里有 ROMEO，后面的 JULI 多半是 JULIET。</li>
+  <li><strong>"wherefore art thou"：</strong>一直猜 g（thought？），最后一层才改成空格（0.76）。前面每一层都没想好，最后一层翻了过来。</li>
+  <li>第 0 行都是当前这个字自己（a、I、u）：1.4 节说过，只有 Embedding 时，和自己的点积最大。</li>
+</ul>
+
+<h3>4. 改残差流</h3>
+
+<pre class="out"><code>{{OUT4}}</code></pre>
+<figure class="fig">{{STEER_SVG}}</figure>
+<div class="cap" style="text-align:center">“…my good ” 的下一个字：不加（α = 0）和加了 1.5 × v，最可能的 5 个字。</div>
+
+<ul>
+  <li><strong>先读：</strong>在没见过的验证集上，人名字母 96% 投影是正的，台词字母 99.9% 是负的。一个方向就分开了两类，说明第 2 层的残差流里确实有"现在在人名行里"这个信息。</li>
+  <li><strong>再改：</strong>α = 0.5 时变化不大（0.15 → 0.25）；α = 1 时跳到 0.90，最可能的 5 个字全是大写；α = 1.5 以后就是 1.00。去掉 hook，又回到 0.15。</li>
+  <li><strong>生成：</strong>α = 0 时正常写台词。α = 1 时台词里混进了人名和冒号。α = 2 时一行接一行全是编出来的人名，每个都以冒号结尾：模型以为自己一直在人名行里。</li>
+  <li>模型的参数一个没动，只是推理时往第 2 层的残差流里加了一个 128 维的向量。</li>
+</ul>
+
+<hr>
+
+<h2 id="wrap">五、收尾讨论 <span class="time">2 分钟</span></h2>
+
+<div class="point">
+  <div class="h">今天学到了什么？</div>
+  <ul>
+    <li>KV 缓存：因果 mask 让前面字的 k、v 永远不变，存起来，新来一个字只算它自己。先转再存、复制之前存；RoPE 和 mask 都要从缓存的长度开始数。</li>
+    <li>缓存只改变快慢，不改变结果：随机种子一样，写出来的字一个不差。</li>
+    <li>hook：不改模型代码，读出、改写中间的残差流。</li>
+    <li>模型里面不是黑箱：逐层读，看得到答案在哪一层冒出来；找到一个方向，加进去，就能改它的行为。</li>
+  </ul>
+</div>
+
+<p><strong>这一周：</strong></p>
+
+<table>
+  <tr><th>天</th><th>写了什么</th><th>val loss</th></tr>
+  <tr><td class="num">1</td><td>分词器、Embedding、LM Head、softmax、生成循环</td><td>2.49（Bigram）</td></tr>
+  <tr><td class="num">2</td><td>线性层、RMSNorm、SwiGLU、残差</td><td class="num">2.49</td></tr>
+  <tr><td class="num">3</td><td>因果注意力</td><td class="num">2.37</td></tr>
+  <tr><td class="num">4</td><td>多头、GQA、QK-Norm</td><td class="num">2.35</td></tr>
+  <tr><td class="num">5</td><td>RoPE</td><td class="num">1.82</td></tr>
+  <tr><td class="num">6</td><td>交叉熵、三种归一化放法、学习率表、梯度裁剪，叠 6 层</td><td class="num">1.55</td></tr>
+  <tr><td class="num">7</td><td>KV 缓存、hook</td><td>（不训练）</td></tr>
+</table>
+
+<p>一个 Llama / OLMo 2 结构的语言模型，从分词到生成，每一行都是自己写的。和真的大模型比，只是小：OLMo 2 1B 有 16 层、d_model = 2048，参数是我们的 1000 多倍，训练数据也多得多。</p>
+
+<p><strong>加餐：</strong>把 OLMo 2 1B 的权重装进自己写的模型（<code>norm_pos="olmo2"</code>），logits 和 Hugging Face 的实现对齐。</p>
+
+<hr>
+
+<h2 id="after">课后（可选）</h2>
+
+<ul>
+  <li>《Fast Transformer Decoding: One Write-Head is All You Need》（Shazeer, 2019）：KV 缓存为什么吃内存，多个 Q 头共用一份 K、V（GQA 的前身）。</li>
+  <li>《Efficient Memory Management for Large Language Model Serving with PagedAttention》（Kwon 等, 2023）：vLLM 怎么管理很多条序列的 KV 缓存。</li>
+  <li>《interpreting GPT: the logit lens》（nostalgebraist, 2020）：一篇博客，logit lens 就出自这里。</li>
+  <li>《Steering Language Models With Activation Engineering》（Turner 等, 2023）：往残差流里加一个方向来改变模型的行为。</li>
+  <li><code>day7_guide.html</code>：参考答案逐行精讲。</li>
+</ul>
+
+<p><strong>动手试试：</strong></p>
+
+<ol>
+  <li>换一层：<code>run_day7.py</code> 里 <code>LAYER = 2</code> 改成 1、4、6（方向也在那一层找）。要多大的 α，P(大写字母) 才过 0.9？</li>
+  <li>反过来加：前文换成 <code>"ROMEO:\nI do not know what you mean.\n\n"</code>（下一行本该是人名），α 取 −1、−2。模型还写人名吗？</li>
+  <li>自己找一个方向：比如"问句里的字"减"陈述句里的字"，加进去，看模型是不是更爱写问号。</li>
+  <li>Day 6 生成时只看最近 128 个字。有了缓存，还能这样截断吗？</li>
+</ol>
+
+<details>
+  <summary>参考结果</summary>
+  <ol>
+    <li>我们试过：每一层都在 α = 1 到 1.5 之间过 0.9。第 1、2、3、5、6 层 α = 1 时已经是 0.90–0.96，第 4 层要 1.5（0.97）。每一层的方向都是在那一层找的，长短跟着残差流变，所以 α 差不多。</li>
+    <li>α = 0 时下一个字是大写的概率是 1.00，接着写 "LEONTES:"。α = −1 时还是写人名，可写成了 "Clown:"：大写开头、后面小写的那种名字。α = −2 时 P(大写字母) 降到 0.04，最可能的是换行，接着写出来的是一串小写的乱字。</li>
+    <li>没有标准答案。提示：用 <code>labels()</code> 那样的函数给每个字分组，<code>collect()</code> 收集残差流，两组平均值相减。</li>
+    <li>不能直接截。截断以后，窗口里第一个字的位置变成了 0，后面的字看到的前文也变了，每一层的 k、v 都要重算，缓存里存的全作废。只扔掉最老的 k、v、别的不动（滑动窗口），是另一种算法，结果和"截断后整段重算"不完全一样。真正的大模型训练时就用很长的上下文（OLMo 2 是 4096），不用截。</li>
+  </ol>
+</details>
+
+</div>

@@ -1,0 +1,4008 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Mini-Transformer Day 7 逐行代码精讲（带具体举例）</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --surface-2: #f1f5f9;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #475569;
+    --subtle: #64748b;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+    --accent-border: #bfdbfe;
+    --warn-bg: #fffbeb;
+    --warn-border: #fcd34d;
+    --warn-text: #92400e;
+    --good-bg: #ecfdf5;
+    --good-border: #6ee7b7;
+    --good-text: #065f46;
+    --ex-bg: #f0f9ff;
+    --ex-border: #38bdf8;
+    --ex-label: #0369a1;
+    --code-bg: #0f172a;
+    --code-text: #e2e8f0;
+    --code-ln: #64748b;
+    --kw: #c084fc;
+    --fn: #60a5fa;
+    --str: #86efac;
+    --num: #fbbf24;
+    --cmt: #64748b;
+    --cls: #38bdf8;
+    --dec: #f472b6;
+    --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 4px 14px rgba(15, 23, 42, 0.04);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.65;
+  }
+
+  body.hide-ex .ex { display: none; }
+
+  .container {
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 28px 20px 64px;
+  }
+
+  header {
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+    color: #fff;
+    border-radius: 16px;
+    padding: 28px 32px;
+    margin-bottom: 24px;
+    box-shadow: var(--shadow);
+  }
+
+  header h1 {
+    margin: 0 0 8px;
+    font-size: 26px;
+    letter-spacing: -0.01em;
+  }
+
+  header p {
+    margin: 0;
+    color: #cbd5e1;
+    font-size: 15px;
+  }
+
+  .pipeline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+  }
+
+  .pipe-node {
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 10px;
+    padding: 7px 12px;
+    font-size: 13px;
+  }
+
+  .pipe-node strong {
+    display: block;
+    color: #fff;
+    font-size: 13px;
+  }
+
+  .pipe-node span {
+    color: #93c5fd;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+  }
+
+  .pipe-arrow {
+    color: #93c5fd;
+    font-weight: 700;
+    font-size: 16px;
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 18px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 4px 12px;
+  }
+
+  .pill code {
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 20px;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: rgba(248, 250, 252, 0.94);
+    backdrop-filter: blur(8px);
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tab-btn {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    padding: 9px 15px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .tab-btn:hover {
+    border-color: var(--accent-border);
+    color: var(--accent);
+  }
+
+  .tab-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.28);
+  }
+
+  .toggle-ex-btn {
+    margin-left: auto;
+    border: 1px solid var(--ex-border);
+    background: var(--ex-bg);
+    color: var(--ex-label);
+    padding: 8px 13px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .toggle-ex-btn:hover {
+    background: #e0f2fe;
+  }
+
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  .section-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    margin-bottom: 22px;
+    overflow: hidden;
+    box-shadow: var(--shadow);
+  }
+
+  .section-head {
+    padding: 16px 22px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-2);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .section-head h2 {
+    margin: 0;
+    font-size: 17px;
+    color: var(--text);
+  }
+
+  .section-head .range {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    color: var(--accent);
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    padding: 2px 9px;
+    border-radius: 999px;
+  }
+
+  .section-summary {
+    padding: 12px 22px;
+    font-size: 14px;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+    background: #fcfdff;
+  }
+
+  .line-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .line-row {
+    border-bottom: 1px solid var(--border);
+    transition: background 0.12s ease;
+  }
+
+  .line-row:last-child { border-bottom: none; }
+
+  .line-row.blank-row td.code-cell {
+    padding-top: 3px;
+    padding-bottom: 3px;
+  }
+
+  .line-row.blank-row td.note-cell {
+    padding-top: 3px;
+    padding-bottom: 3px;
+    color: #cbd5e1;
+    font-size: 12px;
+  }
+
+  .line-row:not(.blank-row):hover td.note-cell { background: #f8fbff; }
+  .line-row:not(.blank-row):hover td.code-cell { background: #172554; }
+  .line-row.selected td.note-cell { background: #dbeafe; }
+  .line-row.selected td.code-cell { background: #1e3a8a; }
+
+  td.code-cell {
+    width: 47%;
+    background: var(--code-bg);
+    color: var(--code-text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    font-size: 13px;
+    line-height: 1.55;
+    padding: 8px 14px 8px 0;
+    vertical-align: top;
+    white-space: pre;
+    overflow-x: auto;
+    border-right: 1px solid #1e293b;
+  }
+
+  .code-inner {
+    display: flex;
+    align-items: flex-start;
+  }
+
+  .ln {
+    display: inline-block;
+    width: 44px;
+    flex-shrink: 0;
+    text-align: right;
+    padding-right: 12px;
+    color: var(--code-ln);
+    user-select: none;
+  }
+
+  .src {
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  td.note-cell {
+    width: 53%;
+    padding: 9px 18px;
+    vertical-align: top;
+    font-size: 14px;
+    color: var(--text);
+  }
+
+  .note-cell code, .callout code, .lab-card code, .section-summary code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12.5px;
+    background: #eef2ff;
+    color: #1e40af;
+    padding: 1px 5px;
+    border-radius: 5px;
+  }
+
+  .ex {
+    margin-top: 7px;
+    padding: 7px 11px;
+    background: var(--ex-bg);
+    border-left: 3px solid var(--ex-border);
+    border-radius: 0 8px 8px 0;
+    font-size: 13px;
+    color: #1e293b;
+    line-height: 1.55;
+  }
+
+  .ex-tag {
+    display: inline-block;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--ex-label);
+    background: #e0f2fe;
+    padding: 0 6px;
+    border-radius: 4px;
+    margin-right: 6px;
+  }
+
+  .ex pre {
+    margin: 5px 0 0;
+    padding: 6px 9px;
+    background: #ffffff;
+    border: 1px solid #bae6fd;
+    border-radius: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.45;
+    overflow-x: auto;
+    color: #0f172a;
+  }
+
+  .shape-tag {
+    display: inline-block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11.5px;
+    font-weight: 600;
+    background: var(--good-bg);
+    color: var(--good-text);
+    border: 1px solid var(--good-border);
+    padding: 0 6px;
+    border-radius: 6px;
+    margin-left: 4px;
+  }
+
+  .callout {
+    margin: 0;
+    padding: 13px 22px;
+    font-size: 13.5px;
+    border-top: 1px solid var(--border);
+  }
+
+  .callout.warn {
+    background: var(--warn-bg);
+    color: var(--warn-text);
+    border-top-color: var(--warn-border);
+  }
+
+  .callout.info {
+    background: var(--accent-soft);
+    color: #1e3a8a;
+    border-top-color: var(--accent-border);
+  }
+
+  /* Syntax colors */
+  .tok-kw { color: var(--kw); font-weight: 600; }
+  .tok-fn { color: var(--fn); }
+  .tok-cls { color: var(--cls); font-weight: 600; }
+  .tok-str { color: var(--str); }
+  .tok-num { color: var(--num); }
+  .tok-cmt { color: var(--cmt); font-style: italic; }
+  .tok-dec { color: var(--dec); }
+
+  /* Interactive Labs */
+  .lab-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+    gap: 20px;
+  }
+
+  .lab-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px 22px;
+    box-shadow: var(--shadow);
+  }
+
+  .lab-card h3 { margin: 0 0 8px; font-size: 17px; }
+  .lab-card p.desc { margin: 0 0 16px; font-size: 13.5px; color: var(--muted); }
+
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  .slider-row input[type="range"] { flex: 1; accent-color: var(--accent); }
+
+  .temp-badge {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-weight: 700;
+    font-size: 15px;
+    color: var(--accent);
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    padding: 3px 10px;
+    border-radius: 8px;
+    min-width: 78px;
+    text-align: center;
+  }
+
+  .bar-list { display: flex; flex-direction: column; gap: 9px; margin-bottom: 14px; }
+
+  .bar-item {
+    display: grid;
+    grid-template-columns: 44px 1fr 56px;
+    align-items: center;
+    gap: 10px;
+    font-size: 13.5px;
+  }
+
+  .char-box {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-weight: 700;
+    text-align: center;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 3px 0;
+  }
+
+  .bar-track { height: 22px; background: var(--surface-2); border-radius: 6px; overflow: hidden; }
+  .bar-fill { height: 100%; background: linear-gradient(90deg, #3b82f6, #2563eb); border-radius: 6px; transition: width 0.12s ease; }
+  .bar-pct { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; text-align: right; color: var(--muted); font-size: 13px; }
+
+  .stat-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 12px;
+    background: var(--surface-2);
+    border-radius: 10px;
+    font-size: 13.5px;
+  }
+
+  .shift-demo { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow-x: auto; }
+  .char-strip { display: flex; gap: 4px; margin: 8px 0; flex-wrap: wrap; }
+
+  .ch-cell {
+    width: 30px;
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.12s ease;
+  }
+
+  .ch-cell.in-x { background: #dbeafe; border-color: #60a5fa; color: #1e40af; }
+  .ch-cell.in-y { background: #dcfce7; border-color: #4ade80; color: #166534; }
+  .ch-cell.active-pair { transform: translateY(-2px); box-shadow: 0 2px 6px rgba(37, 99, 235, 0.3); border-width: 2px; }
+
+  .btn-group { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+  .mini-btn { border: 1px solid var(--border); background: var(--surface); padding: 4px 10px; border-radius: 7px; font-size: 12.5px; cursor: pointer; }
+  .mini-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  footer { margin-top: 28px; text-align: center; font-size: 13px; color: var(--subtle); }
+
+  @media (max-width: 860px) {
+    .line-table, .line-table tbody, .line-row, td.code-cell, td.note-cell { display: block; width: 100%; }
+    td.code-cell { border-right: none; border-bottom: 1px dashed #334155; }
+    td.note-cell { padding: 8px 14px 12px; }
+    .line-row.blank-row { display: none; }
+    .toggle-ex-btn { margin-left: 0; }
+  }
+
+  /* Day 2 additions */
+  .line-table { table-layout: fixed; }
+  .mini-table { border-collapse: collapse; margin: 8px 0 6px; font-size: 13px; background: #fff; color: var(--text); }
+  .mini-table th, .mini-table td { border: 1px solid var(--border); padding: 4px 10px; text-align: left; vertical-align: top; }
+  .mini-table th { background: var(--surface-2); font-weight: 600; }
+  .mini-table td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; white-space: nowrap; }
+  .mini-table tr.hit td { background: #dbeafe; }
+  .lab-card .mini-table { width: 100%; }
+
+  .calc-grid {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 6px 14px;
+    align-items: baseline;
+    padding: 12px 14px;
+    background: var(--surface-2);
+    border-radius: 10px;
+    font-size: 13.5px;
+    margin-bottom: 12px;
+  }
+  .calc-grid .k { color: var(--muted); }
+  .calc-grid .v { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+
+  .lab-note { padding: 9px 12px; border-radius: 10px; font-size: 13px; border: 1px solid; }
+  .lab-note.warn { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn-text); }
+  .lab-note.good { background: var(--good-bg); border-color: var(--good-border); color: var(--good-text); }
+  .lab-note code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; }
+
+  .mini-btn.on, .mini-btn.on:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  /* Day 3 additions */
+  .lab-card.lab-wide { grid-column: 1 / -1; }
+  .grp-label { font-size: 12.5px; color: var(--muted); font-weight: 600; align-self: center; margin-right: 2px; }
+
+  .mask-wrap { overflow-x: auto; }
+  .mask-table { border-collapse: separate; border-spacing: 3px; margin: 2px 0 12px; font-size: 12.5px; }
+  .mask-table th { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-weight: 600; color: var(--muted); padding: 0 4px; }
+  .mask-table th.row-head { text-align: right; white-space: nowrap; cursor: pointer; }
+  .mask-table th.row-sel, .mask-table th.col-sel { color: var(--accent); }
+  .mcell { width: 30px; height: 28px; text-align: center; border-radius: 6px; border: 1px solid var(--border); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-weight: 700; cursor: pointer; transition: all 0.12s ease; }
+  .mcell.on { background: #dbeafe; border-color: #93c5fd; color: #1e40af; }
+  .mcell.off { background: var(--surface-2); color: #94a3b8; }
+  .mcell.in-row { box-shadow: inset 0 0 0 1px var(--accent); }
+  .mcell.picked { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  .att-io { overflow-x: auto; margin-bottom: 10px; }
+  .att-in td, .att-in th { text-align: center; }
+  .att-in td { padding: 3px 4px; }
+  .num-in { width: 48px; padding: 3px 4px; border: 1px solid var(--border); border-radius: 6px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; text-align: right; }
+  .num-in:focus { outline: 2px solid var(--accent-border); border-color: var(--accent); }
+  .mat-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+  .mat-box { background: var(--surface-2); border-radius: 10px; padding: 8px 10px; }
+  .mat-title { font-size: 12.5px; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+  .mat { border-collapse: collapse; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; }
+  .mat td { padding: 3px 7px; text-align: right; border: 1px solid var(--border); background: #fff; min-width: 48px; }
+  .mat th { padding: 2px 6px; color: var(--muted); font-weight: 600; font-size: 11.5px; text-align: right; }
+  .mat td.ninf { color: #94a3b8; }
+  .mat td.leak { box-shadow: inset 0 0 0 2px #f59e0b; }
+  .mat td.sum { background: transparent; border: none; color: var(--muted); }
+
+  .spark { display: flex; align-items: flex-end; gap: 1px; height: 90px; padding: 4px; background: var(--surface-2); border-radius: 8px; }
+  .spark-bar { flex: 1; min-height: 1px; background: linear-gradient(180deg, #3b82f6, #2563eb); border-radius: 2px 2px 0 0; }
+  .spark-cap { font-size: 12px; color: var(--subtle); margin: 4px 0 12px; }
+
+  .cc-cols { display: flex; gap: 3px; flex-wrap: wrap; margin: 4px 0 12px; }
+  .cc-col { width: 24px; display: flex; flex-direction: column; align-items: center; }
+  .cc-track { width: 100%; height: 60px; background: var(--surface-2); border-radius: 6px; display: flex; align-items: flex-end; overflow: hidden; }
+  .cc-fill { width: 100%; background: linear-gradient(180deg, #f59e0b, #d97706); }
+  .cc-val { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 10px; color: var(--muted); margin-top: 2px; white-space: nowrap; }
+  .ch-cell.changed { background: #fef3c7; border-color: #f59e0b; color: #92400e; }
+  #cc-base, #cc-mod { gap: 3px; }
+  #cc-base .ch-cell, #cc-mod .ch-cell { width: 24px; }
+
+  /* Day 4 additions */
+  .nc { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 26px; padding: 0 3px; border-radius: 5px; border: 1px solid var(--border); background: var(--surface-2); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; font-weight: 600; }
+  .nc.p0 { background: #dbeafe; border-color: #93c5fd; color: #1e40af; }
+  .nc.p1 { background: #dcfce7; border-color: #86efac; color: #166534; }
+  .nc.p2 { background: #fef3c7; border-color: #fcd34d; color: #92400e; }
+  .nc.p3 { background: #ede9fe; border-color: #c4b5fd; color: #5b21b6; }
+  .nc.bad { box-shadow: inset 0 0 0 2px #f97316; }
+  .nc.future { box-shadow: inset 0 0 0 2px #dc2626; }
+  .sm-wrap { overflow-x: auto; margin-bottom: 10px; }
+  .sm-block { background: var(--surface-2); border-radius: 10px; padding: 8px 10px; margin-bottom: 10px; display: inline-block; min-width: 100%; }
+  .sm-title { font-size: 12.5px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+  .sm-row { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
+  .sm-lab { width: 46px; flex: none; font-size: 12px; color: var(--muted); text-align: right; white-space: nowrap; }
+  .sm-grp { display: inline-flex; gap: 2px; padding: 2px; border-radius: 6px; }
+  .sm-grp.g-on { background: #fff; box-shadow: inset 0 0 0 1px var(--border); }
+  .sm-gl { display: inline-flex; justify-content: center; font-size: 11px; color: var(--subtle); }
+  .sm-heads { display: flex; flex-wrap: wrap; gap: 10px; }
+  .sm-head { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; }
+  .sm-legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; color: var(--muted); margin: 2px 0 10px; align-items: center; }
+  .sm-legend .nc { min-width: 22px; height: 20px; }
+
+  .kv-rows { overflow-x: auto; margin-bottom: 10px; }
+  .kv-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+  .kv-lab { width: 150px; flex: none; font-size: 12.5px; color: var(--muted); }
+  .kv-cells { display: flex; flex-wrap: wrap; gap: 3px; }
+  .kvc { width: 30px; height: 34px; border-radius: 6px; border: 1px solid rgba(15, 23, 42, 0.12); display: inline-flex; flex-direction: column; align-items: center; justify-content: center; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; cursor: pointer; line-height: 1.1; }
+  .kvc small { font-size: 9px; opacity: 0.75; }
+  .kvc b { font-size: 12px; }
+  .kvc.sel { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .kvc.dim { opacity: 0.35; }
+
+  .kvcalc-in { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 14px; margin-bottom: 12px; font-size: 13px; }
+  .kvcalc-in label { display: flex; flex-direction: column; gap: 3px; color: var(--muted); }
+  .kvcalc-in .num-in { width: 100%; }
+  .big-num { font-size: 20px; font-weight: 700; color: var(--accent); }
+
+  .qk-table td, .qk-table th { text-align: center; vertical-align: middle; }
+  .qk-table .bar-track { width: 110px; height: 14px; display: inline-block; vertical-align: middle; }
+  .qk-table .bar-fill { display: block; }
+  .qk-table td.lbl { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-weight: 700; }
+
+  /* Day 5 additions */
+  .ra-wrap { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+  .ra-svg { width: 260px; height: 260px; flex: none; background: var(--surface-2); border-radius: 10px; }
+  .ra-side { flex: 1; min-width: 260px; }
+  .svg-lab { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; fill: var(--text); }
+  .svg-lab.muted { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; font-size: 11.5px; font-weight: 600; fill: var(--muted); }
+  .svg-lab.tick { font-size: 11px; font-weight: 400; fill: var(--subtle); }
+  .svg-lab { paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; }
+
+  .clock-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .clock { background: var(--surface-2); border-radius: 10px; padding: 6px 8px; text-align: center; font-size: 11.5px; line-height: 1.45; color: var(--muted); min-width: 104px; }
+  .clock.small { min-width: 0; width: 50px; padding: 3px 2px; font-size: 10px; line-height: 1.3; }
+  .clock b { color: var(--text); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .clock svg { display: block; margin: 0 auto 3px; }
+  .clock.slow { box-shadow: inset 0 0 0 1.5px var(--accent-border); }
+  .num-in.wide { width: 96px; }
+
+  .chart-wrap { width: 100%; overflow-x: auto; margin-bottom: 8px; }
+  .chart-svg { width: 100%; min-width: 560px; height: auto; display: block; background: #fff; border: 1px solid var(--border); border-radius: 10px; }
+
+  .rc-rows { overflow-x: auto; margin-bottom: 10px; }
+  .rc-row { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+  .rc-lab { width: 150px; flex: none; font-size: 12.5px; color: var(--muted); text-align: right; white-space: nowrap; }
+  .rc-cells { display: flex; gap: 3px; }
+  .nc.rc { min-width: 62px; height: 36px; flex-direction: column; line-height: 1.15; font-weight: 400; }
+  .nc.rc b { font-size: 12px; }
+  .nc.rc small { font-size: 9.5px; opacity: 0.8; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; }
+
+  /* Day 6 additions */
+  .ce-lab { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); margin-right: 6px; }
+  .ce-lab .num-in { width: 84px; }
+
+  /* Day 7 additions */
+  .mask-table th.cached-h { color: var(--subtle); font-weight: 500; }
+  .mask-table th.new-h { color: var(--accent); }
+  .mcell.cached.on { background: #e0e7ff; border-color: #a5b4fc; }
+  .gen-text { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; line-height: 1.7; background: var(--surface-2); border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; word-break: break-all; }
+  .gen-text .gp { color: #1e40af; font-weight: 700; }
+  .gen-text .gf { color: var(--text); }
+  .gen-text .gn { background: #fde68a; color: #92400e; font-weight: 700; border-radius: 3px; padding: 0 2px; }
+  .gen-text .gen-tag { color: var(--muted); font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; font-size: 12px; margin-left: 6px; }
+  .gen-text .gen-more { color: var(--muted); font-size: 12.5px; margin-top: 4px; }
+  .bar-fill.tgt { background: linear-gradient(90deg, #34d399, #059669); }
+  .bar-fill.up { background: linear-gradient(90deg, #fbbf24, #d97706); }
+  .gen-cell { white-space: pre-wrap; word-break: break-all; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Mini-Transformer Day 7 逐行代码精讲（带具体举例）</h1>
+    <p>左代码、右精讲 + 蓝色“举例”块，完整覆盖 <code>solutions/day7_solution.py</code>，并对照 <code>day7_skeleton.py</code> 的 4 个 TODO。页面上的计算结果都是用 PyTorch 实际跑出来的，模型是仓库里的 <code>data/day6_model.pt</code>；“常见坑”里每一条都是把参考答案改一处、再跑 <code>test_day7.py</code> 的实测结果；实验数字引自 <code>run_day7.py</code> 用参考答案在一台 Mac（Apple 芯片）上的实际输出 <code>tools/day7_run_output.txt</code>（秒数每台机器都不一样，别的数应该一模一样）。白板小节编号对应 <code>docs/day7.md</code>。点击任意行可锁定高亮。</p>
+    <div class="pipeline">
+      <div class="pipe-node"><strong>预填充：model(idx, cache)</strong><span>"ROMEO:\n" [1, 7] → 每层缓存 [1, 2, 7, 16]</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>抽一个字</strong><span>multinomial → T</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>解码：model(nxt, cache)</strong><span>[1, 1] → 每层缓存 [1, 2, 8, 16]</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>注意力：1 个 q 对 8 个 k</strong><span>scores [1, 8, 1, 8]</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>capture_residuals</strong><span>7 个 [B, T, 128]</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>add_to_residual</strong><span>第 2 层出口 + α × v</span></div>
+    </div>
+  </header>
+
+  <div class="legend">
+    <span class="pill"><code>B</code> batch：生成时是 1</span>
+    <span class="pill"><code>T</code> 这次新来的字数（预填充 7，解码 1）</span>
+    <span class="pill"><code>start</code> 缓存里已经有的字数</span>
+    <span class="pill"><code>t_q</code>、<code>t_k</code> mask 的行数、列数</span>
+    <span class="pill"><code>D</code> = 128（测试的小模型是 64）</span>
+    <span class="pill">8 个 Q 头、2 个 KV 头、<code>head_dim</code> = 16</span>
+    <span class="pill"><code>L</code> 层数：6（测试的小模型是 2）</span>
+    <span class="pill"><code>layer</code> 0 = Embedding 出来的，i = <code>blocks[i − 1]</code> 出口</span>
+    <span class="pill"><code>α</code> 加多少倍的人名方向 v</span>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab-btn active" data-tab="sol">1. solutions/day7_solution.py（138 行）</button>
+    <button class="tab-btn" data-tab="todo">2. day7_skeleton.py 的 4 个 TODO</button>
+    <button class="tab-btn" data-tab="pit">3. 常见坑（错误写法实测）</button>
+    <button class="tab-btn" data-tab="shape">4. 形状、手算、缓存大小</button>
+    <button class="tab-btn" data-tab="lab">5. 互动图解（mask / 缓存 / 逐层读 / 加方向）</button>
+    <button class="toggle-ex-btn" id="toggle-ex" type="button">隐藏举例</button>
+  </div>
+
+  <div id="tab-sol" class="tab-panel active"></div>
+  <div id="tab-todo" class="tab-panel"></div>
+  <div id="tab-pit" class="tab-panel"></div>
+  <div id="tab-shape" class="tab-panel"></div>
+
+  <div id="tab-lab" class="tab-panel">
+    <div class="lab-grid">
+      <div class="lab-card lab-wide">
+        <h3>实验 A：带偏移的因果 mask</h3>
+        <p class="desc">缓存里已经有 t_k − t_q 个字，又新来 t_q 个，一共 t_k 个。<code>causal_mask(t_q, t_k)</code> 的第 i 行是新来的第 i 个字（位置 t_k − t_q + i），1 = 能看，0 = 挡住（白板 1.3 节）。列号是灰色的是缓存里的字，蓝色的是这次新来的。拖 t_q、t_k，或者换成坑 1 的两种错误写法：和参考答案不一样的格子会画上蓝框。</p>
+        <div class="btn-group">
+          <span class="grp-label">例子</span>
+          <button class="mini-btn mk-preset" data-q="2" data-k="5">causal_mask(2, 5)（白板）</button>
+          <button class="mini-btn mk-preset" data-q="7" data-k="7">预填充 "ROMEO:\n"：(7, 7)</button>
+          <button class="mini-btn mk-preset" data-q="1" data-k="8">解码，新来 T：(1, 8)</button>
+          <button class="mini-btn mk-preset" data-q="3" data-k="13">快问快答 4：(3, 13)</button>
+          <button class="mini-btn mk-preset" data-q="3" data-k="12">测试最后一次喂 3 个：(3, 12)</button>
+        </div>
+        <div class="slider-row">
+          <label for="mk-q"><strong>t_q</strong></label>
+          <input id="mk-q" type="range" min="1" max="16" step="1" value="2" />
+          <span class="temp-badge" id="mk-q-val">t_q = 2</span>
+          <label for="mk-k"><strong>t_k</strong></label>
+          <input id="mk-k" type="range" min="1" max="16" step="1" value="5" />
+          <span class="temp-badge" id="mk-k-val">t_k = 5</span>
+        </div>
+        <div class="btn-group">
+          <span class="grp-label">写法</span>
+          <button class="mini-btn mk-mode" data-mode="ref">参考答案：tril(diagonal=t_k − t_q)</button>
+          <button class="mini-btn mk-mode" data-mode="nodiag">坑 1：tril()，没挪</button>
+          <button class="mini-btn mk-mode" data-mode="neg">坑 1：tril(diagonal=t_q − t_k)，挪反了</button>
+        </div>
+        <div class="mask-wrap" id="mk-grid"></div>
+        <div class="calc-grid" id="mk-calc"></div>
+        <div class="lab-note good" id="mk-note"></div>
+      </div>
+
+      <div class="lab-card lab-wide">
+        <h3>实验 B：缓存一步一步长</h3>
+        <p class="desc">从 "ROMEO:\n"（7 个字）开始，第 s 步算第 s 个新字的概率，再抽出这个字。<strong>不用缓存</strong>（<code>model.generate</code>）：每一步把到现在为止的整段喂进去。<strong>用缓存</strong>（<code>generate_cached</code>）：第 1 步预填充整段前文，之后每一步只喂上一步抽出来的那 1 个字，它的 k、v 接到每一层缓存的后面。下面的字是 <code>run_day7.py</code> 实验 1 用随机种子 0 实际写出来的（只打印了前 120 个）；字数、形状、字节数都是算出来的，和标签页 4 第 2、4 节用 hook 数的一样。</p>
+        <div class="btn-group">
+          <button class="mini-btn" id="kv-reset" type="button">回到第 1 步</button>
+          <button class="mini-btn" id="kv-next" type="button">下一个字（+1）</button>
+          <button class="mini-btn" id="kv-p10" type="button">+10</button>
+          <button class="mini-btn" id="kv-p100" type="button">+100</button>
+          <button class="mini-btn" id="kv-end" type="button">跳到第 1000 步</button>
+        </div>
+        <div class="slider-row">
+          <label for="kv-s"><strong>第 s 步</strong></label>
+          <input id="kv-s" type="range" min="1" max="1000" step="1" value="1" />
+          <span class="temp-badge" id="kv-s-val">s = 1</span>
+        </div>
+        <div class="gen-text" id="kv-text"></div>
+        <div class="att-io"><table class="mini-table" id="kv-table"></table></div>
+        <div class="chart-wrap"><svg class="chart-svg" id="kv-svg" viewBox="0 0 760 230" role="img" aria-label="累计喂进模型的字数：用缓存和不用缓存"></svg></div>
+        <div class="lab-note good" id="kv-note"></div>
+        <p class="desc" style="margin:12px 0 4px;">对照：<code>run_day7.py</code> 实验 2 在一台 Mac（Apple 芯片）上实测的秒数。秒数每台机器都不一样，最后一列“一样”是两种方法写出来的字是不是一个不差。</p>
+        <div class="att-io"><table class="mini-table" id="kv-speed"></table></div>
+      </div>
+
+      <div class="lab-card lab-wide">
+        <h3>实验 C：逐层读残差流（logit lens）</h3>
+        <p class="desc">把第 i 层出口最后一个位置的残差流，直接接上最后的 RMSNorm 和 LM Head，就当模型在这一层就停了，看它会猜哪个字（白板 1.4 节）。数都是 <code>run_day7.py</code> 实验 3 的实测输出（保留两位小数，0.00 是小于 0.005）。选一个例子，拖“第几层”。</p>
+        <div class="btn-group">
+          <span class="grp-label">例子</span>
+          <button class="mini-btn ll-ex" data-i="0">“hear me spea” → k</button>
+          <button class="mini-btn ll-ex" data-i="1">“JULI” → E</button>
+          <button class="mini-btn ll-ex" data-i="2">“wherefore art thou” → 空格</button>
+        </div>
+        <div class="gen-text" id="ll-prompt"></div>
+        <div class="slider-row">
+          <label for="ll-l"><strong>读哪儿</strong></label>
+          <input id="ll-l" type="range" min="0" max="6" step="1" value="0" />
+          <span class="temp-badge" id="ll-l-val">Embedding</span>
+        </div>
+        <div class="chart-wrap"><svg class="chart-svg" id="ll-svg" viewBox="0 0 760 220" role="img" aria-label="每一层读出来的正确答案概率"></svg></div>
+        <div class="bar-list" id="ll-bars"></div>
+        <div class="lab-note good" id="ll-note"></div>
+        <div class="att-io"><table class="mini-table" id="ll-table"></table></div>
+      </div>
+
+      <div class="lab-card lab-wide">
+        <h3>实验 D：往第 2 层加“人名方向”</h3>
+        <p class="desc">v = 第 2 层出口“人名行里的大写字母”的平均残差流 − “台词里的小写字母”的平均（训练集前 30 万个字）。用 <code>add_to_residual(model, 2, α * v)</code> 给每个位置都加上 α × v，看 “…my good ” 的下一个字（白板 1.5 节）。实心点是 <code>run_day7.py</code> 实验 4 打印的 5 个 α；空心点是用同样的写法（同一个 v、同一个前文）每隔 0.1 补算的：把 <code>run_day7.py</code> 里的 α 列表换成 0、0.1、…、2 就能得到，5 个实心点上和实验 4 的输出一个数不差。</p>
+        <div class="btn-group">
+          <span class="grp-label">实验 4 的 α</span>
+          <button class="mini-btn st-pt" data-a="0">0（不加）</button>
+          <button class="mini-btn st-pt" data-a="5">0.5</button>
+          <button class="mini-btn st-pt" data-a="10">1</button>
+          <button class="mini-btn st-pt" data-a="15">1.5</button>
+          <button class="mini-btn st-pt" data-a="20">2</button>
+        </div>
+        <div class="slider-row">
+          <label for="st-a"><strong>α</strong></label>
+          <input id="st-a" type="range" min="0" max="20" step="1" value="0" />
+          <span class="temp-badge" id="st-a-val">α = 0</span>
+        </div>
+        <div class="chart-wrap"><svg class="chart-svg" id="st-svg" viewBox="0 0 760 230" role="img" aria-label="P(大写字母) 随 α 的变化"></svg></div>
+        <div class="bar-list" id="st-bars"></div>
+        <div class="calc-grid" id="st-calc"></div>
+        <div class="lab-note good" id="st-note"></div>
+        <p class="desc" style="margin:12px 0 4px;">接着生成的字（实验 4 实测，随机种子一样，温度 0.8）。↵ 是换行。</p>
+        <div class="att-io"><table class="mini-table" id="st-gen"></table></div>
+      </div>
+    </div>
+
+    <div class="section-card" style="margin-top:20px;">
+      <div class="section-head">
+        <h2>Day 7：一页纸</h2>
+        <span class="range">核心直觉</span>
+      </div>
+      <div style="padding:16px 22px;font-size:14px;color:var(--text);" id="sum-body">
+        <p style="margin-top:0;"><strong>KV 缓存：</strong>因果 mask 让前面的字看不到后面的字，所以前面每个字每一层的 k、v 永远不变，存起来就行。新来一个字只算它自己：它的 q 和缓存里所有的 k 打分，按分数把所有的 v 加起来。前面字的 q 以后没人用，不存。</p>
+        <p style="font-family:ui-monospace,Menlo,monospace;background:var(--surface-2);padding:10px 14px;border-radius:8px;margin:10px 0;">
+          每层存 k、v：[B, KV 头数, 字数, head_dim]　　每个字 = 2 × 层数 × KV 头数 × head_dim × 4 字节 = 2 × 6 × 2 × 16 × 4 = 1,536 字节
+        </p>
+        <p><strong>两个阶段：</strong>预填充 <code>model(idx, cache)</code> 把整段前文喂一次，缓存存满；解码 <code>model(nxt, cache)</code> 每次只喂新抽出来的 1 个字，缓存从 [1, 2, 7, 16] 长到 [1, 2, 8, 16]。生成 1000 个字，喂进模型的字从 506,500 个降到 1,006 个；CPU 上实测 39.01 秒 → 4.15 秒（9.4 倍），随机种子一样时写出来的字一个不差：缓存只改变快慢，不改变结果。</p>
+        <p><strong>新来的字在第几个位置：</strong>缓存里已经有 start 个字，新来的字从位置 start 开始。RoPE 用 cos、sin 表的第 start 行起（<code>rope_cos_sin(start + T)[start:]</code>）；mask 是 t_q × t_k，对角线往右挪 t_k − t_q 格：</p>
+        <p style="font-family:ui-monospace,Menlo,monospace;background:var(--surface-2);padding:10px 14px;border-radius:8px;margin:10px 0;">
+          causal_mask(t_q, t_k) = torch.ones(t_q, t_k, dtype=torch.bool).tril(diagonal=t_k − t_q)　　解码时 t_q = 1：全是 True
+        </p>
+        <p><strong>顺序：先转、再存、再复制。</strong>先用 RoPE 转（每个字的 k 按自己的位置转一次，以后不用再转）；再 <code>cache.update</code>（<code>torch.cat([存着的, 新的], dim=-2)</code>，存回去，接住返回值）；打分前才 <code>repeat_kv</code>（缓存里只存 2 个头，省 4 倍）。</p>
+        <p><strong>hook：</strong>不改模型的代码，在模块算完时让 PyTorch 顺便调用我们的函数。</p>
+        <p style="font-family:ui-monospace,Menlo,monospace;background:var(--surface-2);padding:10px 14px;border-radius:8px;margin:10px 0;">
+          handle = 模块.register_forward_hook(fn)　　fn(module, inputs, output)：返回 None = 只看；返回张量 = 代替输出　　handle.remove()（放在 finally 里）
+        </p>
+        <p><strong>读：</strong><code>capture_residuals</code> 在 Embedding 和每一层挂 hook，记下层数 + 1 个残差流。每一层出口接上 norm_f 和 LM Head（logit lens）：“hear me spea” 的下一个字，第 1–3 层都猜 r，第 4 层才换成 k（0.84）。<strong>改：</strong><code>add_to_residual</code> 在第 layer 层出口（第 0 层是 Embedding，第 i 层是 <code>blocks[i − 1]</code>）加一个向量。“人名方向” v = 人名行大写字母的平均 − 台词小写字母的平均（第 2 层，长度 8.1）；加上 α × v，“…my good ” 后面是大写字母的概率 α = 0 时 0.15，α = 1 时 0.90，α = 1.5 时 1.00。参数一个没动。</p>
+        <p style="margin-bottom:0;"><strong>常见坑：</strong>mask 对角线没挪；接反了（一次只来 1 个字时碰巧对）；<code>cache.update</code> 的返回值没接住；RoPE 从 0 开始，或者 start 用了别的层的长度；循环里又喂整段；hook 没 return、层数差一、没摘。32 种改法里 26 种测试会挂，pre-hook 丢了 cache 也挂（测试查每层缓存存了几个字）；<code>output += vec</code>、pre-hook 这些等价写法全过。</p>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    Mini-Transformer Day 7 逐行精讲（带具体举例）· 源码路径：<code>solutions/day7_solution.py</code> &amp; <code>day7_skeleton.py</code> · 教程：<code>docs/day7.md</code> · 测试：<code>test_day7.py</code> · 实验：<code>run_day7.py</code>
+  </footer>
+</div>
+
+<script>
+// Tuple format: [lineNumber, sourceCode, explanationHtml, optionalExampleHtml]
+
+const SOL_SECTIONS = [
+ {
+  "title": "1. 模块说明与导入",
+  "range": "L1 – L16",
+  "summary": "Day 1–6 的部件全部从参考答案导入。今天新写的是 <code>causal_mask<\/code>、<code>KVCache.update<\/code>、带缓存的 <code>MultiHeadAttention.forward<\/code>、<code>generate_cached<\/code>、<code>capture_residuals<\/code>、<code>add_to_residual<\/code>；<code>attention<\/code>、<code>Block<\/code>、<code>MinimalLM<\/code> 只是把缓存一路传下去。",
+  "lines": [
+   [
+    1,
+    "\"\"\"Day 7 参考答案。先自己写，写完或卡住再看。\"\"\"",
+    "模块 docstring。和前几天一样：先自己写，写完或卡住再看。"
+   ],
+   [
+    2,
+    "import math",
+    "导入 math。只在 <code>attention<\/code> 里用：除以 √head_dim 的 <code>math.sqrt<\/code>。"
+   ],
+   [
+    3,
+    "",
+    ""
+   ],
+   [
+    4,
+    "import torch",
+    "导入 PyTorch。这个文件里用到 <code>torch.ones<\/code>、<code>torch.cat<\/code>、<code>torch.multinomial<\/code>、<code>torch.load<\/code>，还有装饰器 <code>torch.no_grad<\/code>。"
+   ],
+   [
+    5,
+    "import torch.nn as nn",
+    "导入 <code>nn<\/code>。<code>MinimalLM<\/code> 用 <code>nn.ModuleList<\/code> 装今天的 Block。"
+   ],
+   [
+    6,
+    "",
+    ""
+   ],
+   [
+    7,
+    "from solutions.day1_solution import CharTokenizer, ManualEmbedding, stable_softmax  # noqa: F401",
+    "从 Day 1 导入。<code>stable_softmax<\/code> 在 L25（注意力）和 L107（生成时抽字）用；<code>CharTokenizer<\/code> 是给 <code>run_day7.py<\/code> 用的，它写的是 <code>m.CharTokenizer<\/code>。<code># noqa: F401<\/code> 告诉代码检查工具“导入了没用到”是故意的。"
+   ],
+   [
+    8,
+    "from solutions.day2_solution import ManualLinear, RMSNorm, SwiGLU, swiglu_hidden_dim  # noqa: F401",
+    "从 Day 2 导入。这个文件里只直接用 <code>swiglu_hidden_dim<\/code>（L89）；RMSNorm、SwiGLU、线性层都由 Day 6 的 <code>__init__<\/code> 建好了。"
+   ],
+   [
+    9,
+    "from solutions.day4_solution import split_heads, merge_heads, repeat_kv  # noqa: F401",
+    "Day 4 的拆头、合头、复制 KV 头，L48–L50、L58–L59 用。"
+   ],
+   [
+    10,
+    "from solutions.day5_solution import rotate_half, rope_cos_sin, apply_rope  # noqa: F401",
+    "Day 5 的 RoPE：<code>rope_cos_sin<\/code> 在 L52 算表，<code>apply_rope<\/code> 在 L54 转 q、k。"
+   ],
+   [
+    11,
+    "from solutions.day6_solution import cross_entropy  # noqa: F401",
+    "Day 6 的交叉熵。今天不训练，没用到，导入是为了让 Day 6 的东西在这个模块里都找得到。"
+   ],
+   [
+    12,
+    "from solutions.day6_solution import MultiHeadAttention as Day6MHA",
+    "Day 6 的多头注意力改名成 <code>Day6MHA<\/code> 导入。L45 继承它：<code>__init__<\/code> 不用重写（投影、QK-Norm、rope 开关都现成），只重写 <code>forward<\/code>。"
+   ],
+   [
+    13,
+    "from solutions.day6_solution import Block as Day6Block",
+    "Day 6 的 Block（三种放法）改名导入。L62 继承它，换掉注意力、让 <code>forward<\/code> 多收两个参数。"
+   ],
+   [
+    14,
+    "from solutions.day6_solution import MinimalLM as Day6LM",
+    "Day 6 的模型改名导入。L81 继承它：换掉 <code>blocks<\/code>，<code>forward<\/code> 多收一个 cache。不用缓存的 <code>generate<\/code> 从 Day 1 一路继承下来，测试拿它当标准答案。"
+   ],
+   [
+    15,
+    "",
+    ""
+   ],
+   [
+    16,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "2. causal_mask：对角线往右挪 t_k − t_q 格",
+  "range": "L17 – L20 · TODO 1（上）",
+  "summary": "以前 q、k 一样多，mask 是 T × T 的下三角。有了缓存，新来 t_q 个字，加上缓存里的一共 t_k 个：打分矩阵是 t_q × t_k，新来的字排在最后（白板 1.3 节）。",
+  "callout": {
+   "type": "info",
+   "html": "<strong>白板 1.3 节的例子：<\/strong>缓存里有 3 个字（位置 0、1、2），又来了 2 个（位置 3、4），<code>causal_mask(2, 5)<\/code>：<table class='mini-table'><tr><th><\/th><th>位置 0<\/th><th>1<\/th><th>2<\/th><th>3<\/th><th>4<\/th><\/tr><tr><td>位置 3（第 0 行）<\/td><td class='mono'>1<\/td><td class='mono'>1<\/td><td class='mono'>1<\/td><td class='mono'>1<\/td><td class='mono'>0<\/td><\/tr><tr><td>位置 4（第 1 行）<\/td><td class='mono'>1<\/td><td class='mono'>1<\/td><td class='mono'>1<\/td><td class='mono'>1<\/td><td class='mono'>1<\/td><\/tr><\/table>第 i 行是位置 t_k − t_q + i，能看第 0 到第 t_k − t_q + i 个字。<code>tril(diagonal=d)<\/code> 留下“列号 ≤ 行号 + d”的格子，d = t_k − t_q = 3。标签页 5 的实验 A 可以拖 t_q、t_k 看。"
+  },
+  "lines": [
+   [
+    17,
+    "def causal_mask(t_q: int, t_k: int, device=None) -> torch.Tensor:",
+    "t_q：这次新来几个字（q 的个数）；t_k：缓存里的加上新来的一共几个（k 的个数）。返回 <code>[t_q, t_k]<\/code> 的 bool 矩阵，True = 能看。<code>device<\/code> 让 mask 和 scores 在同一个设备上。",
+    "预填充（第一次把整段前文喂进去）：t_q = t_k = 7。解码（之后每次 1 个字）：t_q = 1，t_k = 8、9、10、……"
+   ],
+   [
+    18,
+    "    return torch.ones(t_q, t_k, dtype=torch.bool, device=device).tril(diagonal=t_k - t_q)",
+    "全是 True 的 <code>[t_q, t_k]<\/code>，只留下三角，对角线往右挪 t_k − t_q 格。",
+    "实测：<code>causal_mask(2, 5)<\/code> = [[1, 1, 1, 1, 0], [1, 1, 1, 1, 1]]；<code>causal_mask(4, 4)<\/code> 就是 Day 3 的下三角；<code>causal_mask(1, 6)<\/code> = [[1, 1, 1, 1, 1, 1]]：解码时只有一行，全能看。对角线没挪（<code>.tril()<\/code>）的话，<code>causal_mask(1, 8)<\/code> 只剩第 0 格是 True，新来的字只看得到第一个字，连自己都看不到：见“常见坑”坑 1。"
+   ],
+   [
+    19,
+    "",
+    ""
+   ],
+   [
+    20,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "3. attention：Day 3 的注意力，q 可以比 k 短（现成的）",
+  "range": "L21 – L28",
+  "summary": "和 Day 3 只差一处：mask 换成 <code>causal_mask(q 的个数, k 的个数)<\/code>。骨架里是现成的。",
+  "lines": [
+   [
+    21,
+    "def attention(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor):",
+    "q：<code>[B, 头数, t_q, head_dim]<\/code>；k、v：<code>[B, 头数, t_k, head_dim]<\/code>。返回输出和注意力权重。"
+   ],
+   [
+    22,
+    "    scores = q @ k.transpose(-2, -1) / math.sqrt(q.shape[-1])",
+    "打分，再除以 √head_dim（Day 3）。<code>k.transpose(-2, -1)<\/code> 把最后两维对调。",
+    "解码时 Day 6 的模型：q <code>[1, 8, 1, 16]<\/code> @ kᵀ <code>[1, 8, 16, t]<\/code> = <code>[1, 8, 1, t]<\/code>：新来的 1 个字和缓存里所有 t 个字（包括它自己）各打一个分。t = 8 时实测是 <code>[1, 8, 1, 8]<\/code>。"
+   ],
+   [
+    23,
+    "    mask = causal_mask(q.shape[-2], k.shape[-2], q.device)",
+    "<code>q.shape[-2]<\/code> 是 t_q，<code>k.shape[-2]<\/code> 是 t_k。Day 3 这里是 <code>causal_mask(T)<\/code>，只有一个参数。",
+    "解码：<code>causal_mask(1, 8)<\/code> 实测 8 个 True，什么都不挡。mask 真正起作用是预填充（下三角）和一次来好几个字的时候。"
+   ],
+   [
+    24,
+    "    scores = scores.masked_fill(~mask, float(\"-inf\"))",
+    "看不到的格子填 −inf，softmax 以后是 0。<code>~mask<\/code> 把 True、False 对调，所以 mask 必须是 bool。",
+    "mask 写成 float（<code>torch.ones<\/code> 忘了 <code>dtype=torch.bool<\/code>）：这一行实测报 <code>TypeError: ~ (operator.invert) is only implemented on integer and Boolean-type tensors<\/code>，7 个测试挂。见坑 1。"
+   ],
+   [
+    25,
+    "    weights = stable_softmax(scores)",
+    "Day 1 的 <code>stable_softmax<\/code>，沿最后一维（k 那一维）归一化。",
+    "新来的字 T，第 0 层第 0 个头的权重实测 [0.082, 0.174, 0.195, 0.200, 0.084, 0.079, 0.064, 0.122]，加起来是 1。一整行都是 −inf（坑 1 的挪反了）时，softmax 实测全是 nan。"
+   ],
+   [
+    26,
+    "    return weights @ v, weights",
+    "加权求和：<code>[B, 头数, t_q, head_dim]<\/code>。权重也返回，今天没用到。"
+   ],
+   [
+    27,
+    "",
+    ""
+   ],
+   [
+    28,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "4. KVCache：每一层存一份 k、v",
+  "range": "L29 – L44 · TODO 1（下）",
+  "summary": "一个普通的 Python 类，不是 <code>nn.Module<\/code>：没有参数，只装张量。<code>self.k[i]<\/code>、<code>self.v[i]<\/code> 是第 i 层存的，形状 <code>[B, KV 头数, 已经有的字数, head_dim]<\/code>（白板 1.2 节）。今天要写的只有 <code>update<\/code>。",
+  "callout": {
+   "type": "info",
+   "html": "<strong>有多大：<\/strong>Day 6 的模型每个字每层存 k、v 各 2 个头 × 16 个数，6 层一共 2 × 6 × 2 × 16 = 384 个数，float32 是 <strong>1,536 字节<\/strong>。从 \"ROMEO:\\n\" 生成 1 个字以后，缓存里 8 个字，实测 12 张量一共 12,288 字节 = 8 × 1,536。1000 个字 1.54 MB，模型本身 4.27 MB。"
+  },
+  "lines": [
+   [
+    29,
+    "class KVCache:",
+    "一个缓存管所有层。生成开始时建一次（L104），整个生成过程一直用它。"
+   ],
+   [
+    30,
+    "    def __init__(self, n_layers: int):",
+    "n_layers：模型有几层。"
+   ],
+   [
+    31,
+    "        self.k = [None] * n_layers",
+    "每层一格，开始都是 None：还没存过。",
+    "<code>KVCache(6).k<\/code> 实测是 [None, None, None, None, None, None]。"
+   ],
+   [
+    32,
+    "        self.v = [None] * n_layers",
+    "v 也一样。"
+   ],
+   [
+    33,
+    "",
+    ""
+   ],
+   [
+    34,
+    "    def length(self, layer: int) -> int:",
+    "第 layer 层已经存了几个字。现成的。"
+   ],
+   [
+    35,
+    "        return 0 if self.k[layer] is None else self.k[layer].shape[-2]",
+    "没存过是 0；存过就是 k 的倒数第二维（字数那一维）。",
+    "从 \"ROMEO:\\n\" 预填充以后，6 层实测都是 7；再喂 1 个字，都是 8。L47 拿它当新来的字的起始位置。"
+   ],
+   [
+    36,
+    "",
+    ""
+   ],
+   [
+    37,
+    "    def update(self, layer: int, k: torch.Tensor, v: torch.Tensor):",
+    "把这一层新来的 k、v（<code>[B, KV 头数, T_新, head_dim]<\/code>）接在已有的后面，存起来，返回接好的整段。"
+   ],
+   [
+    38,
+    "        if self.k[layer] is not None:",
+    "这一层存过才要接。第一次（预填充）直接存。"
+   ],
+   [
+    39,
+    "            k = torch.cat([self.k[layer], k], dim=-2)",
+    "<code>dim=-2<\/code> 是字数那一维；旧的在前，新的在后。",
+    "<code>[1, 2, 7, 16]<\/code> 接 <code>[1, 2, 1, 16]<\/code> → <code>[1, 2, 8, 16]<\/code>。写成 <code>dim=1<\/code>（头那一维）：头数一样、字数不一样，实测报 <code>Sizes of tensors must match except in dimension 1<\/code>。接反了（新的在前）：一次只来 1 个字时结果碰巧对，一次来好几个字就错。见坑 2。"
+   ],
+   [
+    40,
+    "            v = torch.cat([self.v[layer], v], dim=-2)",
+    "v 一模一样地接。"
+   ],
+   [
+    41,
+    "        self.k[layer], self.v[layer] = k, v",
+    "存回去。第一次走到这里时，k、v 就是传进来的那两个。",
+    "漏了这一步（只在第一次存）：实测 5 个测试挂，<code>test_kv_cache_update<\/code> 报“接好以后要存回去：length(0) 应该是 4，得到 3”。"
+   ],
+   [
+    42,
+    "        return k, v",
+    "返回整段，L56 接住，拿去打分。"
+   ],
+   [
+    43,
+    "",
+    ""
+   ],
+   [
+    44,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "5. MultiHeadAttention.forward：先转、再存、再复制",
+  "range": "L45 – L61 · TODO 2",
+  "summary": "和 Day 6 比只多两处：cos、sin 取 <code>[start:]<\/code>；中间插一句 <code>cache.update<\/code>。顺序是 RoPE → 存进缓存 → <code>repeat_kv<\/code>（白板 1.2、1.3 节）。<code>cache<\/code> 是 None 时 start = 0，和 Day 6 一模一样。",
+  "callout": [
+   {
+    "type": "info",
+    "html": "<strong>从 \"ROMEO:\\n\" 生成第 1 个字（T）时，第 0 层里的形状（标签页 4 第 3 节逐行跑过）：<\/strong><table class='mini-table'><tr><th>这一步<\/th><th>形状<\/th><\/tr><tr><td>缓存里的 k（已经有 7 个字）<\/td><td class='mono'>[1, 2, 7, 16]<\/td><\/tr><tr><td>新来的字 T：x<\/td><td class='mono'>[1, 1, 128]<\/td><\/tr><tr><td>它的 q / k、v<\/td><td class='mono'>[1, 8, 1, 16] / [1, 2, 1, 16]<\/td><\/tr><tr><td>cos、sin 表算到 8 行，取 [7:]<\/td><td class='mono'>[8, 16] → [1, 16]<\/td><\/tr><tr><td>k 接到缓存后面（L56）<\/td><td class='mono'>[1, 2, 8, 16]<\/td><\/tr><tr><td><code>repeat_kv<\/code> 复制成 8 个头（L58）<\/td><td class='mono'>[1, 8, 8, 16]<\/td><\/tr><tr class='hit'><td>打分 q @ kᵀ<\/td><td class='mono'><strong>[1, 8, 1, 8]<\/strong><\/td><\/tr><tr><td>乘 v，合头，W<sub>o<\/sub><\/td><td class='mono'>[1, 8, 1, 16] → [1, 1, 128]<\/td><\/tr><\/table>B = 1，8 个 Q 头，2 个 KV 头，head_dim = 16。一般地，缓存里已经有 t 个字时，新来一个字的 scores 是 <code>[B, 8, 1, t + 1]<\/code>。"
+   },
+   {
+    "type": "warn",
+    "html": "<strong>为什么缓存里的 k 不用重转：<\/strong>打分只看两个字的距离 m − n（Day 5）。T 的 q 按位置 7 转，R 的 k 当初按位置 0 转，距离 7，对了。所以每个字的 k 按自己的位置转一次就存起来，以后不动。"
+   }
+  ],
+  "lines": [
+   [
+    45,
+    "class MultiHeadAttention(Day6MHA):",
+    "继承 Day 6：<code>q_proj<\/code>、<code>k_proj<\/code>、<code>v_proj<\/code>、<code>o_proj<\/code>、<code>q_norm<\/code>、<code>k_norm<\/code>、<code>rope<\/code>、<code>rope_base<\/code>、<code>head_dim<\/code> 都现成。"
+   ],
+   [
+    46,
+    "    def forward(self, x: torch.Tensor, cache: KVCache | None = None, layer_idx: int = 0) -> torch.Tensor:",
+    "x：<code>[B, T, D]<\/code>，T 是这次新来的字数。多两个参数：缓存，和这是第几层（用缓存的哪一格）。"
+   ],
+   [
+    47,
+    "        start = cache.length(layer_idx) if cache is not None else 0",
+    "缓存里已经有几个字：新来的字从位置 start 开始。没有缓存就是 0。注意是 <code>layer_idx<\/code> 这一层的长度。",
+    "预填充时 0，生成第 1 个字时 7。写成 <code>cache.length(0)<\/code>：第 0 层先存了，第 1–5 层看到的长度多了 T，位置全挪错了。单层的测试抓不到，2 层的模型实测 logits 差 0.0571。见坑 4。"
+   ],
+   [
+    48,
+    "        q = split_heads(self.q_norm(self.q_proj(x)), self.n_heads)",
+    "和 Day 6 一样：投影、QK-Norm、拆成 8 个头。",
+    "新来 1 个字：<code>[1, 8, 1, 16]<\/code>。"
+   ],
+   [
+    49,
+    "        k = split_heads(self.k_norm(self.k_proj(x)), self.n_kv_heads)",
+    "k 拆成 2 个头（GQA）。",
+    "<code>[1, 2, 1, 16]<\/code>。"
+   ],
+   [
+    50,
+    "        v = split_heads(self.v_proj(x), self.n_kv_heads)",
+    "v 也是 2 个头，不做 Norm。",
+    "<code>[1, 2, 1, 16]<\/code>。"
+   ],
+   [
+    51,
+    "        if self.rope:",
+    "用 RoPE 时才转（测试会关掉 RoPE 试一次）。"
+   ],
+   [
+    52,
+    "            cos, sin = rope_cos_sin(start + x.shape[1], self.head_dim, self.rope_base)",
+    "表要算到 start + T 那么长：新来的字在位置 start 到 start + T − 1。",
+    "生成第 1 个字：<code>rope_cos_sin(8, 16)<\/code> → <code>[8, 16]<\/code>。写成 <code>rope_cos_sin(x.shape[1], …)<\/code>：新来的字都当成从位置 0 开始，实测 4 个测试挂，第 6 层的模型 logits 差到 15.4，写出来的是 \"Ty remuserererestherererer…\"。见坑 4。"
+   ],
+   [
+    53,
+    "            cos, sin = cos[start:].to(x.device), sin[start:].to(x.device)",
+    "只要第 start 行以后的；再搬到 x 所在的设备上（Day 6）。",
+    "<code>cos[7:]<\/code> 是 <code>[1, 16]<\/code>，实测前 4 个数 [0.754, −0.599, 0.765, 0.976] = cos(7 × 频率)。写成 <code>cos[-x.shape[1]:]<\/code> 也一样（表正好 start + T 行，取最后 T 行），实测 9 个测试全过。"
+   ],
+   [
+    54,
+    "            q, k = apply_rope(q, cos, sin), apply_rope(k, cos, sin)",
+    "q、k 都按各自的位置转。",
+    "转完的 k 和缓存里第 7 格实测一模一样（差 0.0）：存进去的就是转过的。"
+   ],
+   [
+    55,
+    "        if cache is not None:",
+    "有缓存才存。没有缓存（训练、<code>model.generate<\/code>）跳过，和 Day 6 一样。"
+   ],
+   [
+    56,
+    "            k, v = cache.update(layer_idx, k, v)",
+    "存进去，接住返回的整段。从这一行起，k、v 是前面所有字的。",
+    "k：<code>[1, 2, 1, 16]<\/code> → <code>[1, 2, 8, 16]<\/code>。只写 <code>cache.update(layer_idx, k, v)<\/code>、不接返回值：存是存了，可下面打分只用了新来的那一个字，实测 4 个测试挂。见坑 3。"
+   ],
+   [
+    57,
+    "        n_rep = self.n_heads // self.n_kv_heads",
+    "每个 KV 头给几个 Q 头用。",
+    "8 // 2 = 4。"
+   ],
+   [
+    58,
+    "        out, _ = attention(q, repeat_kv(k, n_rep), repeat_kv(v, n_rep))",
+    "打分前才复制成 8 个头。缓存里只存 2 个头，省 4 倍。",
+    "<code>repeat_kv<\/code> → <code>[1, 8, 8, 16]<\/code>，scores <code>[1, 8, 1, 8]<\/code>。先复制再存：结果一样，缓存是 <code>[1, 8, 128, 16]<\/code>，大 4 倍，<code>test_attention_with_cache_matches_full<\/code> 专门查这个。见坑 5。"
+   ],
+   [
+    59,
+    "        return self.o_proj(merge_heads(out))",
+    "合头，输出投影。",
+    "<code>[1, 8, 1, 16]<\/code> → <code>[1, 1, 128]<\/code>：每次返回的字数和喂进来的一样。"
+   ],
+   [
+    60,
+    "",
+    ""
+   ],
+   [
+    61,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "6. Block：把 cache、layer_idx 传给注意力（现成的）",
+  "range": "L62 – L80",
+  "summary": "Day 6 的 Block，只做两件事：注意力换成今天的；<code>forward<\/code> 多收 cache、layer_idx，传给注意力。MLP 不用缓存：它只看每个位置自己。",
+  "lines": [
+   [
+    62,
+    "class Block(Day6Block):",
+    "继承 Day 6 的 Block：三种放法都在。"
+   ],
+   [
+    63,
+    "    def __init__(self, d_model: int, hidden_dim: int, n_heads: int, n_kv_heads: int | None = None,",
+    "参数和 Day 6 一样。"
+   ],
+   [
+    64,
+    "                 qk_norm: bool = True, rope: bool = True, rope_base: float = 10000.0, norm_pos: str = \"pre\"):",
+    "参数还没写完，接上一行。"
+   ],
+   [
+    65,
+    "        super().__init__(d_model, hidden_dim, n_heads, n_kv_heads, qk_norm, rope, rope_base, norm_pos)",
+    "先让 Day 6 把 Norm、注意力、MLP 都建好。"
+   ],
+   [
+    66,
+    "        self.attn = MultiHeadAttention(d_model, n_heads, n_kv_heads, qk_norm, rope, rope_base)",
+    "把注意力换成今天的。参数的名字、形状都和 Day 6 一样，Day 6 存下的参数直接装得进来（L136）。",
+    "测试先建今天的模型，再把它的参数装进 Day 6 的模型（<code>load_state_dict<\/code>，名字、形状必须一模一样），不传 cache 时两边的输出实测差 0.0。"
+   ],
+   [
+    67,
+    "",
+    ""
+   ],
+   [
+    68,
+    "    def forward(self, x: torch.Tensor, cache: KVCache | None = None, layer_idx: int = 0) -> torch.Tensor:",
+    "多两个参数。不传就是 None、0，和 Day 6 一样。"
+   ],
+   [
+    69,
+    "        def attn(h):",
+    "一个小函数，把 cache、layer_idx 包进去，三个分支就不用每次都写一遍。"
+   ],
+   [
+    70,
+    "            return self.attn(h, cache, layer_idx)",
+    "今天的注意力，带着缓存和层号。"
+   ],
+   [
+    71,
+    "        if self.norm_pos == \"pre\":",
+    "下面 6 行和 Day 6 一样，只是 <code>self.attn(…)<\/code> 换成了 <code>attn(…)<\/code>。Day 6 的模型是 Pre-Norm。"
+   ],
+   [
+    72,
+    "            x = x + attn(self.attn_norm(x))",
+    "Pre-Norm 的注意力那一半。"
+   ],
+   [
+    73,
+    "            return x + self.mlp(self.mlp_norm(x))",
+    "MLP 那一半：没有缓存，新来的字只算它自己。"
+   ],
+   [
+    74,
+    "        if self.norm_pos == \"post\":",
+    "Post-Norm。"
+   ],
+   [
+    75,
+    "            x = self.attn_norm(x + attn(x))",
+    "同上。"
+   ],
+   [
+    76,
+    "            return self.mlp_norm(x + self.mlp(x))",
+    "同上。"
+   ],
+   [
+    77,
+    "        x = x + self.attn_norm(attn(x))",
+    "OLMo 2。"
+   ],
+   [
+    78,
+    "        return x + self.mlp_norm(self.mlp(x))",
+    "同上。"
+   ],
+   [
+    79,
+    "",
+    ""
+   ],
+   [
+    80,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "7. MinimalLM：第 i 层用缓存的第 i 格（现成的）",
+  "range": "L81 – L101",
+  "summary": "Day 6 的模型，<code>blocks<\/code> 换成今天的 Block，<code>forward<\/code> 多一个 cache。Embedding、norm_f、LM Head 都不用缓存：它们只看每个位置自己。",
+  "lines": [
+   [
+    81,
+    "class MinimalLM(Day6LM):",
+    "继承 Day 6 的模型。"
+   ],
+   [
+    82,
+    "    def __init__(self, vocab_size: int, d_model: int, n_layers: int = 1, n_heads: int = 8,",
+    "参数和 Day 6 一样。<code>load_model<\/code> 用存下的 config 建它。"
+   ],
+   [
+    83,
+    "                 n_kv_heads: int | None = None, qk_norm: bool = True, rope: bool = True,",
+    "同上。"
+   ],
+   [
+    84,
+    "                 rope_base: float = 10000.0, hidden_dim: int | None = None, tie_weights: bool = True,",
+    "同上。"
+   ],
+   [
+    85,
+    "                 norm_pos: str = \"pre\"):",
+    "同上。"
+   ],
+   [
+    86,
+    "        super().__init__(vocab_size, d_model, n_layers=0, n_heads=n_heads, n_kv_heads=n_kv_heads, qk_norm=qk_norm,",
+    "<code>n_layers=0<\/code>：先让 Day 6 建好 Embedding、norm_f，一层 Block 都不建。"
+   ],
+   [
+    87,
+    "                         rope=rope, rope_base=rope_base, hidden_dim=hidden_dim, tie_weights=tie_weights,",
+    "同上。"
+   ],
+   [
+    88,
+    "                         norm_pos=norm_pos)",
+    "<code>norm_pos<\/code> 也传进去：Post-Norm 时 Day 6 会把 norm_f 换成 <code>nn.Identity<\/code>。"
+   ],
+   [
+    89,
+    "        hidden_dim = hidden_dim or swiglu_hidden_dim(d_model)",
+    "SwiGLU 的隐藏层宽度。",
+    "D = 128 时是 352（Day 2）。"
+   ],
+   [
+    90,
+    "        self.blocks = nn.ModuleList([Block(d_model, hidden_dim, n_heads, n_kv_heads, qk_norm, rope, rope_base, norm_pos)",
+    "自己建 n_layers 层今天的 Block。",
+    "Day 6 的模型：6 层，参数 1,067,712 个，和 Day 6 一个不差。"
+   ],
+   [
+    91,
+    "                                     for _ in range(n_layers)])",
+    "同上。"
+   ],
+   [
+    92,
+    "",
+    ""
+   ],
+   [
+    93,
+    "    def forward(self, idx: torch.Tensor, cache: KVCache | None = None) -> torch.Tensor:",
+    "idx：<code>[B, T]<\/code>，T 是这次新来的字数。cache 是 None 时和 Day 6 一模一样。"
+   ],
+   [
+    94,
+    "        x = self.embed(idx)",
+    "Embedding：<code>[B, T, D]<\/code>。",
+    "生成第 1 个字时喂 T 一个字：<code>[1, 1, 128]<\/code>。"
+   ],
+   [
+    95,
+    "        for i, blk in enumerate(self.blocks):",
+    "i 是层号，从 0 数。"
+   ],
+   [
+    96,
+    "            x = blk(x, cache, i)",
+    "第 i 层用缓存的第 i 格。整个模型共用一个 KVCache，每层只碰自己那一格。",
+    "6 层各存各的：预填充以后 6 层的 length 实测都是 7。"
+   ],
+   [
+    97,
+    "        x = self.norm_f(x)",
+    "最后的 RMSNorm。"
+   ],
+   [
+    98,
+    "        w = self.embed.weight if self.tie_weights else self.lm_head_weight",
+    "共享权重时 LM Head 就是 Embedding 的表（Day 1）。"
+   ],
+   [
+    99,
+    "        return x @ w.T",
+    "logits：<code>[B, T, V]<\/code>。",
+    "预填充 <code>[1, 7, 65]<\/code>；之后每步 <code>[1, 1, 65]<\/code>。生成第 1 个字后，有缓存算的 logits 和把 8 个字整段重算的，实测最多差 2.9e-06。"
+   ],
+   [
+    100,
+    "",
+    ""
+   ],
+   [
+    101,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "8. generate_cached：先喂整段，之后每次喂 1 个字",
+  "range": "L102 – L113 · TODO 3",
+  "summary": "和 Day 1 的 <code>generate<\/code> 一样的循环，只有两处不同：开头把整段前文喂一次（预填充），之后每次只喂新抽出来的那 1 个字（解码）。抽字的写法、随机数用的顺序都一样，所以随机种子一样时写出来的字一个不差（白板 1.1 节）。",
+  "callout": {
+   "type": "info",
+   "html": "<strong>从 \"ROMEO:\\n\"（7 个字）生成 1000 个字，喂进模型多少个字（标签页 4 第 4 节实测）：<\/strong><table class='mini-table'><tr><th><\/th><th>调用模型几次<\/th><th>喂进去的字一共<\/th><th>每一层打分的格子（每个头）<\/th><\/tr><tr><td>不用缓存（<code>model.generate<\/code>）<\/td><td class='mono'>1000<\/td><td class='mono'>7 + 8 + … + 1006 = <strong>506,500<\/strong><\/td><td class='mono'>每一步 t × t<\/td><\/tr><tr><td>用缓存（参考答案）<\/td><td class='mono'>1001<\/td><td class='mono'>7 + 1000 = 1,007<\/td><td class='mono'>第一次 7 × 7，之后每步 1 × t<\/td><\/tr><tr><td>用缓存（最少）<\/td><td class='mono'>1000<\/td><td class='mono'>7 + 999 = <strong>1,006<\/strong><\/td><td class='mono'>同上<\/td><\/tr><\/table>参考答案循环里最后一次 <code>model(nxt, cache)<\/code> 算出的 logits 没用上，所以比最少的多喂 1 个，调用 1001 次（用 hook 数的）。测试允许调用 30 或 31 次，就是为了这一步。<code>run_day7.py<\/code> 实测 CPU 上 39.01 秒 → 4.15 秒，快 9.4 倍，写出来的字一样（标签页 5 实验 B）。"
+  },
+  "lines": [
+   [
+    102,
+    "@torch.no_grad()",
+    "只做推理，不算梯度。",
+    "去掉这一行，9 个测试照样全过，写出来的字也一样；可缓存里的 k 实测 <code>requires_grad=True<\/code>、带着 <code>grad_fn=CatBackward0<\/code>：PyTorch 在为反向传播记账，每一步都把计算图接长，白占内存。<code>run_day7.py<\/code> 一开头就 <code>torch.set_grad_enabled(False)<\/code>，在那里看不出来。"
+   ],
+   [
+    103,
+    "def generate_cached(model: MinimalLM, idx: torch.Tensor, max_new_tokens: int, temperature: float = 1.0) -> torch.Tensor:",
+    "参数和 Day 1 的 <code>generate<\/code> 一样，返回整段 <code>[B, T + max_new_tokens]<\/code>。"
+   ],
+   [
+    104,
+    "    cache = KVCache(len(model.blocks))",
+    "建一次缓存，整个生成过程都用它。",
+    "在循环里新建：每一步缓存都是空的，测试报“整个生成过程用同一个 KVCache：在循环外面建一次”。见坑 7。"
+   ],
+   [
+    105,
+    "    logits = model(idx, cache)",
+    "预填充：整段前文过一遍，6 层的缓存都存满前文的 k、v，顺便拿到最后一个位置的 logits。",
+    "\"ROMEO:\\n\"：logits <code>[1, 7, 65]<\/code>，缓存每层 <code>[1, 2, 7, 16]<\/code>。"
+   ],
+   [
+    106,
+    "    for _ in range(max_new_tokens):",
+    "写 max_new_tokens 个字。"
+   ],
+   [
+    107,
+    "        probs = stable_softmax(logits[:, -1, :], temperature)",
+    "只用最后一个位置的 logits，除以温度，变成概率。和 Day 1 一模一样。",
+    "<code>[1, 65]<\/code>。忘了传 temperature：温度 1 时碰巧对，测试拿温度 0.5 再试一次才抓到。"
+   ],
+   [
+    108,
+    "        nxt = torch.multinomial(probs, 1)",
+    "按概率抽一个字。<code>[B, 1]<\/code>。",
+    "随机种子 0：实测抽到第 32 个字 T，和 <code>run_day7.py<\/code> 实验 1 写出来的第一个字一样。换成 argmax 也能写字，可和 <code>model.generate<\/code> 不一样了，2 个测试挂。"
+   ],
+   [
+    109,
+    "        idx = torch.cat([idx, nxt], dim=1)",
+    "接到后面，最后返回。"
+   ],
+   [
+    110,
+    "        logits = model(nxt, cache)",
+    "解码：只喂新来的这 1 个字。它在每一层算自己的 q、k、v，k、v 接到缓存后面，q 和缓存里所有的 k 打分。",
+    "logits <code>[1, 1, 65]<\/code>，缓存每层变成 <code>[1, 2, 8, 16]<\/code>。写成 <code>model(idx, cache)<\/code>：整段又喂一遍，缓存里的字越存越多，测试报“缓存没用上：之后每次只喂新来的那一个字，可喂了 35 个”。写成 <code>model(idx[:, -1:], cache)<\/code> 也对：<code>idx[:, -1:]<\/code> 就是 nxt。"
+   ],
+   [
+    111,
+    "    return idx",
+    "返回整段：前文 + 新写的。"
+   ],
+   [
+    112,
+    "",
+    ""
+   ],
+   [
+    113,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "9. capture_residuals：用 hook 记下每一层出口",
+  "range": "L114 – L127 · TODO 4（上）",
+  "summary": "hook 是挂在模块上的函数：模块一算完，PyTorch 就调用它，传进模块、输入、输出（白板 1.4 节）。在 <code>model.embed<\/code> 和每一个 <code>model.blocks[i]<\/code> 上各挂一个，跑一遍模型，就按顺序记下层数 + 1 个残差流。",
+  "callout": {
+   "type": "info",
+   "html": "<strong>logit lens，“hear me spea” 的下一个字（标签页 4 第 5 节实测，和 <code>run_day7.py<\/code> 实验 3 一样）：<\/strong>把每一层出口最后一个位置的残差流直接接上 norm_f 和 LM Head：<table class='mini-table'><tr><th>读哪儿<\/th><th>P(k)<\/th><th>最可能的字<\/th><th>最后一个位置的残差流长度<\/th><\/tr><tr><td>Embedding<\/td><td class='mono'>0.00<\/td><td class='mono'>a 1.00<\/td><td class='mono'>1.1<\/td><\/tr><tr><td>第 1 层<\/td><td class='mono'>0.01<\/td><td class='mono'>r 0.93<\/td><td class='mono'>9.1<\/td><\/tr><tr><td>第 2 层<\/td><td class='mono'>0.01<\/td><td class='mono'>r 0.76<\/td><td class='mono'>12.6<\/td><\/tr><tr><td>第 3 层<\/td><td class='mono'>0.28<\/td><td class='mono'>r 0.35，k 0.28<\/td><td class='mono'>21.5<\/td><\/tr><tr class='hit'><td>第 4 层<\/td><td class='mono'>0.84<\/td><td class='mono'>k 0.84<\/td><td class='mono'>28.6<\/td><\/tr><tr><td>第 5 层<\/td><td class='mono'>0.99<\/td><td class='mono'>k 0.99<\/td><td class='mono'>33.0<\/td><\/tr><tr><td>第 6 层<\/td><td class='mono'>0.99<\/td><td class='mono'>k 0.99<\/td><td class='mono'>42.5<\/td><\/tr><\/table>第 1–3 层都猜 r（“ea” 后面常接 r），第 4 层才换成 k。残差流越往后越长：每一层都在往里加东西。最后一个（第 6 层）接上 norm_f 和 LM Head，和 <code>model(idx)<\/code> 的 logits 实测差 0.0。"
+  },
+  "lines": [
+   [
+    114,
+    "@torch.no_grad()",
+    "只读，不算梯度。"
+   ],
+   [
+    115,
+    "def capture_residuals(model: MinimalLM, idx: torch.Tensor) -> list[torch.Tensor]:",
+    "返回一个列表：第 0 个是 Embedding 出来的，第 i 个是第 i 层出口的，都是 <code>[B, T, D]<\/code>。"
+   ],
+   [
+    116,
+    "    saved = []",
+    "hook 往这个列表里追加。"
+   ],
+   [
+    117,
+    "    def save(module, inputs, output):",
+    "hook 函数的三个参数是 PyTorch 定的：模块、它的输入（一个 tuple）、它的输出。"
+   ],
+   [
+    118,
+    "        saved.append(output)",
+    "记第 3 个参数：输出。返回 None：输出不变，只是“看”。",
+    "记成 <code>inputs[0]<\/code>：Embedding 的输入是字的编号，测试报“记成了模块的输入：hook 函数 save(module, inputs, output) 要记第 3 个参数 output”。"
+   ],
+   [
+    119,
+    "    handles = [model.embed.register_forward_hook(save)] + [blk.register_forward_hook(save) for blk in model.blocks]",
+    "挂 1 + 层数个：先 Embedding，再每一层。<code>register_forward_hook<\/code> 返回一个 handle，留着摘用。",
+    "Day 6 的模型：7 个 handle。漏了 Embedding：2 层的小模型只记下 2 个，测试报“应该记下 3 个（Embedding 出来的 1 个 + 每层出口各 1 个），得到 2”。"
+   ],
+   [
+    120,
+    "    try:",
+    "下面要跑模型，可能出错。"
+   ],
+   [
+    121,
+    "        model(idx)",
+    "跑一遍。返回的 logits 不要，要的是 hook 记下的。模块按顺序算完，saved 就按这个顺序：Embedding、第 1 层、……、第 6 层。",
+    "\"hear me spea\" 那段 58 个字：7 个 <code>[1, 58, 128]<\/code>。"
+   ],
+   [
+    122,
+    "    finally:",
+    "不管出没出错，都走这里。"
+   ],
+   [
+    123,
+    "        for h in handles:",
+    "每一个 handle。"
+   ],
+   [
+    124,
+    "            h.remove()",
+    "摘掉。不摘的话，以后每次调用模型，hook 都往那个旧列表里追加。",
+    "测试故意喂一个不存在的字（编号 999），Embedding 实测报 <code>IndexError: index 999 is out of bounds for dimension 0 with size 65<\/code>；之后模型上一个 hook 都不能剩。remove 不放在 finally 里：报“模型出错时也要把 hook 摘掉”。"
+   ],
+   [
+    125,
+    "    return saved",
+    "返回列表。"
+   ],
+   [
+    126,
+    "",
+    ""
+   ],
+   [
+    127,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "10. add_to_residual：第 layer 层出口加上 vec",
+  "range": "L128 – L132 · TODO 4（下）",
+  "summary": "forward hook 返回一个张量时，PyTorch 就用它<strong>代替<\/strong>这个模块的输出，后面的层接着用改过的（白板 1.5 节）。返回 handle，用完摘掉。",
+  "callout": {
+   "type": "info",
+   "html": "<strong>层号对应哪个模块：<\/strong>第 0 层是 Embedding 出来的（<code>model.embed<\/code>），第 i 层是 <code>model.blocks[i − 1]<\/code> 出口的，和 <code>capture_residuals<\/code> 返回的列表下标一样。标签页 4 第 5 节实测：挂在第 2 层，hook 在 <code>blocks[1]<\/code> 上；手算“第 2 层出口加 vec，再接着过第 3–6 层”，和挂 hook 的 logits 差 0.0。<br><strong>实验 4：<\/strong>v 是“人名行里的大写字母”减去“台词里的小写字母”在第 2 层出口的平均值之差。加上 α × v，“…my good ” 后面是大写字母的概率：α = 0 时 0.15，α = 1 时 0.90，α = 1.5 以后 1.00（标签页 5 实验 D）。"
+  },
+  "lines": [
+   [
+    128,
+    "def add_to_residual(model: MinimalLM, layer: int, vec: torch.Tensor):",
+    "vec 是 <code>[D]<\/code>，会广播到每一个位置。返回 handle。"
+   ],
+   [
+    129,
+    "    target = model.embed if layer == 0 else model.blocks[layer - 1]",
+    "挂在哪儿：第 0 层挂 Embedding，第 i 层挂 <code>blocks[i − 1]<\/code>。",
+    "layer = 2 → <code>blocks[1]<\/code>（实测 <code>blocks[1]<\/code> 上 1 个 hook，Embedding 上 0 个）。差一（<code>blocks[layer]<\/code>）：测试报“layer = 0 加到了第 1 层出口”。"
+   ],
+   [
+    130,
+    "    return target.register_forward_hook(lambda module, inputs, output: output + vec)",
+    "hook 返回 <code>output + vec<\/code>：一个新张量，代替这个模块的输出。<code>[B, T, D] + [D]<\/code>，每个位置都加。",
+    "只写 <code>output + vec<\/code> 不 return：算出来就扔了，返回 None，输出不变，测试报“hook 没起作用，logits 没变”。写 <code>output += vec<\/code> 不 return：原地改了输出，效果一样，9 个测试全过；可原地修改有它的麻烦，见坑 11。"
+   ],
+   [
+    131,
+    "",
+    ""
+   ],
+   [
+    132,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "11. load_model：读 Day 6 存下的模型（现成的）",
+  "range": "L133 – L138",
+  "summary": "Day 6 的训练脚本存的是一个字典：<code>{\"model\": 参数, \"config\": 结构}<\/code>。先按 config 建一个一样的模型，再把参数装进去。",
+  "lines": [
+   [
+    133,
+    "def load_model(path: str, device: str = \"cpu\") -> MinimalLM:",
+    "path：文件路径；device：放到哪儿。",
+    "<code>run_day7.py<\/code> 实验 0、1、3、4 在 CPU 上，实验 2 在 CPU 和 GPU / MPS 上各跑一次。"
+   ],
+   [
+    134,
+    "    ckpt = torch.load(path, map_location=\"cpu\")",
+    "先读到 CPU 上：不管当初在哪儿存的，都能读。"
+   ],
+   [
+    135,
+    "    model = MinimalLM(**ckpt[\"config\"])",
+    "按存下的结构建模型。",
+    "<code>data/day6_model.pt<\/code> 的 config 实测是 {'vocab_size': 65, 'd_model': 128, 'n_layers': 6, 'n_heads': 8, 'n_kv_heads': 2}；没写的用默认值（Pre-Norm、RoPE、QK-Norm、共享权重）。"
+   ],
+   [
+    136,
+    "    model.load_state_dict(ckpt[\"model\"])",
+    "装参数。名字、形状必须一模一样（L66 换注意力时没改名字，这里才装得进）。"
+   ],
+   [
+    137,
+    "    model.config = ckpt[\"config\"]",
+    "把 config 也挂在模型上，<code>run_day7.py<\/code> 用它算缓存大小。"
+   ],
+   [
+    138,
+    "    return model.to(device).eval()",
+    "放到设备上，切到 eval 模式。"
+   ]
+  ]
+ }
+];
+
+const TODO_SECTIONS = [
+ {
+  "title": "0. 文件头：规则与导入",
+  "range": "骨架 L1 – L23",
+  "summary": "今天两件事：KV 缓存（生成时新来一个字，只算它自己）；hook（读取、改写模型中间的残差流）。导入和答案一模一样。",
+  "lines": [
+   [
+    1,
+    "\"\"\"Day 7：推理与可解释性。KV 缓存：生成时新来一个字，只算它自己；hook：读取、改写模型中间的残差流。",
+    "今天的两件事，一句话一件。"
+   ],
+   [
+    2,
+    "",
+    ""
+   ],
+   [
+    3,
+    "规则：前几天禁用的照旧：F.scaled_dot_product_attention、现成的 softmax、nn.Linear。",
+    "前几天禁用的照旧：现成的注意力、softmax、线性层。<code>test_no_forbidden_apis<\/code> 会读源码检查。"
+   ],
+   [
+    4,
+    "generate_cached 里不能调用 model.generate。hook 用 PyTorch 的 register_forward_hook。",
+    "<code>generate_cached<\/code> 要自己写循环，不能偷懒调用 <code>model.generate<\/code>（测试也查）。hook 用 PyTorch 自带的 <code>register_forward_hook<\/code>。"
+   ],
+   [
+    5,
+    "把 4 个 TODO 填完（记得删掉 raise）。",
+    "4 个 TODO，每写完一个，删掉那一行 <code>raise NotImplementedError<\/code>。"
+   ],
+   [
+    6,
+    "验收：pytest -v test_day7.py，然后 python run_day7.py",
+    "验收：先 <code>pytest -v test_day7.py<\/code>，再 <code>python run_day7.py<\/code>。想用参考答案跑测试：<code>IMPL=solutions.day7_solution pytest -v test_day7.py<\/code>，在这台 Mac 上实测 9 个全过（没有 GPU、MPS 时 8 个过、1 个跳过）。"
+   ],
+   [
+    7,
+    "\"\"\"",
+    "docstring 结束。"
+   ],
+   [
+    8,
+    "import math",
+    "= 答案 L2。"
+   ],
+   [
+    9,
+    "",
+    ""
+   ],
+   [
+    10,
+    "import torch",
+    "= 答案 L4。"
+   ],
+   [
+    11,
+    "import torch.nn as nn",
+    "= 答案 L5。"
+   ],
+   [
+    12,
+    "",
+    ""
+   ],
+   [
+    13,
+    "# Day 1–6 的部件直接用参考答案，保证今天的结果不受前几天代码的影响。",
+    "Day 1–6 的部件直接用参考答案，今天的结果不受你前几天代码的影响。"
+   ],
+   [
+    14,
+    "from solutions.day1_solution import CharTokenizer, ManualEmbedding, stable_softmax  # noqa: F401",
+    "= 答案 L7。"
+   ],
+   [
+    15,
+    "from solutions.day2_solution import ManualLinear, RMSNorm, SwiGLU, swiglu_hidden_dim  # noqa: F401",
+    "= 答案 L8。"
+   ],
+   [
+    16,
+    "from solutions.day4_solution import split_heads, merge_heads, repeat_kv  # noqa: F401",
+    "= 答案 L9。"
+   ],
+   [
+    17,
+    "from solutions.day5_solution import rotate_half, rope_cos_sin, apply_rope  # noqa: F401",
+    "= 答案 L10。"
+   ],
+   [
+    18,
+    "from solutions.day6_solution import cross_entropy  # noqa: F401",
+    "= 答案 L11。"
+   ],
+   [
+    19,
+    "from solutions.day6_solution import MultiHeadAttention as Day6MHA",
+    "= 答案 L12。"
+   ],
+   [
+    20,
+    "from solutions.day6_solution import Block as Day6Block",
+    "= 答案 L13。"
+   ],
+   [
+    21,
+    "from solutions.day6_solution import MinimalLM as Day6LM",
+    "= 答案 L14。"
+   ],
+   [
+    22,
+    "",
+    ""
+   ],
+   [
+    23,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "TODO 1（上）：causal_mask",
+  "range": "骨架 L24 – L36 → 答案 L17 – L18",
+  "summary": "一行。对应测试 <code>test_causal_mask<\/code>：白板 1.3 节的 2 × 5、t_q = t_k 的下三角、只来一个字时全是 True。",
+  "lines": [
+   [
+    24,
+    "def causal_mask(t_q: int, t_k: int, device=None) -> torch.Tensor:",
+    "= 答案 L17。"
+   ],
+   [
+    25,
+    "    \"\"\"[t_q, t_k] 的 bool 矩阵，True = 能看。新来的 t_q 个字排在最后：它们之前还有 t_k − t_q 个字（存在缓存里）。",
+    "形状和含义：True = 能看。新来的字排在最后，前面还有 t_k − t_q 个在缓存里。"
+   ],
+   [
+    26,
+    "",
+    ""
+   ],
+   [
+    27,
+    "    例子：缓存里有 3 个字，又来了 2 个：causal_mask(2, 5) =",
+    "白板 1.3 节的例子。"
+   ],
+   [
+    28,
+    "      [[1, 1, 1, 1, 0],     位置 3 能看 0–3",
+    "位置 3 是新来的第 0 个字，能看位置 0–3。",
+    "这一行 4 个 1：<code>causal_mask(2, 5).sum(dim=-1)<\/code> 实测 [4, 5]。"
+   ],
+   [
+    29,
+    "       [1, 1, 1, 1, 1]]     位置 4 能看 0–4",
+    "位置 4 能看 0–4，全是 1。"
+   ],
+   [
+    30,
+    "    t_q = t_k 时就是 Day 3 的下三角。",
+    "预填充时 t_q = t_k，对角线不用挪。",
+    "<code>causal_mask(4, 4)<\/code> 实测就是 Day 3 的 4 × 4 下三角。"
+   ],
+   [
+    31,
+    "    \"\"\"",
+    "docstring 结束。"
+   ],
+   [
+    32,
+    "    # TODO 1（上）: 一行（白板 1.3 节）：全是 True 的 [t_q, t_k] 矩阵，只留下三角，对角线往右挪 t_k − t_q 格。",
+    "提示：只留下三角，对角线往右挪 t_k − t_q 格。"
+   ],
+   [
+    33,
+    "    #   torch.ones(t_q, t_k, dtype=torch.bool, device=device).tril(diagonal=...)",
+    "→ 答案 L18，<code>diagonal=t_k - t_q<\/code>。",
+    "写成 <code>.tril()<\/code>：<code>test_causal_mask<\/code> 专门认出来，报“对角线没挪：新来的 2 个字前面还有 3 个字在缓存里，位置 3 要能看 0–3。tril(diagonal=t_k − t_q)”，一共挂 5 个。写成 <code>diagonal=t_q - t_k<\/code>（反了）：2 × 5 全是 0，挂 6 个。见“常见坑”坑 1。"
+   ],
+   [
+    34,
+    "    raise NotImplementedError",
+    "换成答案 L18。"
+   ],
+   [
+    35,
+    "",
+    ""
+   ],
+   [
+    36,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "TODO 1（下）：KVCache.update",
+  "range": "骨架 L37 – L55 → 答案 L29 – L42",
+  "summary": "<code>__init__<\/code>、<code>length<\/code> 是现成的，只写 <code>update<\/code>：四行。对应测试 <code>test_kv_cache_update<\/code>（接在字数那一维后面、没接反、存回去、别的层不动）。",
+  "lines": [
+   [
+    37,
+    "class KVCache:",
+    "= 答案 L29。"
+   ],
+   [
+    38,
+    "    \"\"\"每一层存一份 k、v：[B, KV 头数, 已经有的字数, head_dim]。还没存过是 None。\"\"\"",
+    "每层一份 k、v，形状 <code>[B, KV 头数, 已经有的字数, head_dim]<\/code>。"
+   ],
+   [
+    39,
+    "",
+    ""
+   ],
+   [
+    40,
+    "    def __init__(self, n_layers: int):",
+    "= 答案 L30。"
+   ],
+   [
+    41,
+    "        self.k = [None] * n_layers",
+    "= 答案 L31。"
+   ],
+   [
+    42,
+    "        self.v = [None] * n_layers",
+    "= 答案 L32。"
+   ],
+   [
+    43,
+    "",
+    ""
+   ],
+   [
+    44,
+    "    def length(self, layer: int) -> int:",
+    "= 答案 L34。"
+   ],
+   [
+    45,
+    "        \"\"\"第 layer 层已经存了几个字。（现成的）\"\"\"",
+    "现成的。"
+   ],
+   [
+    46,
+    "        return 0 if self.k[layer] is None else self.k[layer].shape[-2]",
+    "= 答案 L35。"
+   ],
+   [
+    47,
+    "",
+    ""
+   ],
+   [
+    48,
+    "    def update(self, layer: int, k: torch.Tensor, v: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:",
+    "答案 L37，多了返回值的类型标注 <code>-&gt; tuple[torch.Tensor, torch.Tensor]<\/code>，意思一样。"
+   ],
+   [
+    49,
+    "        \"\"\"把新来的 k、v（[B, KV 头数, T_新, head_dim]）接在第 layer 层已有的后面，存起来，返回接好的整段 k、v。\"\"\"",
+    "要做的三件事：接、存、返回。"
+   ],
+   [
+    50,
+    "        # TODO 1（下）: 白板 1.2 节：",
+    "白板 1.2 节。"
+   ],
+   [
+    51,
+    "        # 1) 这一层存过的话：k = torch.cat([存着的 k, 新的 k], dim=-2)，v 也一样（dim=-2 是字数那一维）",
+    "→ 答案 L38–L40。",
+    "<code>[1, 2, 7, 16]<\/code> 接 <code>[1, 2, 1, 16]<\/code> → <code>[1, 2, 8, 16]<\/code>。测试：先存 3 个字，再来 1 个，k 要是 <code>[1, 2, 4, 4]<\/code>。"
+   ],
+   [
+    52,
+    "        # 2) 存回 self.k[layer]、self.v[layer]，返回 k, v",
+    "→ 答案 L41–L42。",
+    "存了 3 个字，<code>length(0)<\/code> 要是 3；再来 1 个，要是 4。第二次没存回去：报“接好以后要存回去：length(0) 应该是 4，得到 3”。"
+   ],
+   [
+    53,
+    "        raise NotImplementedError",
+    "换成答案 L38–L42 五行。"
+   ],
+   [
+    54,
+    "",
+    ""
+   ],
+   [
+    55,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "attention（现成的）",
+  "range": "骨架 L56 – L64 → 答案 L21 – L26",
+  "summary": "Day 3 的注意力，mask 换成 <code>causal_mask(t_q, t_k)<\/code>。骨架里已经写好，可它调用你写的 <code>causal_mask<\/code>：mask 写错，下面的测试一起挂。",
+  "lines": [
+   [
+    56,
+    "def attention(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor):",
+    "= 答案 L21。"
+   ],
+   [
+    57,
+    "    \"\"\"Day 3 的注意力，mask 换成 causal_mask(t_q, t_k)：q 可以比 k 短。（现成的）\"\"\"",
+    "现成的。q 可以比 k 短。"
+   ],
+   [
+    58,
+    "    scores = q @ k.transpose(-2, -1) / math.sqrt(q.shape[-1])",
+    "= 答案 L22。"
+   ],
+   [
+    59,
+    "    mask = causal_mask(q.shape[-2], k.shape[-2], q.device)",
+    "= 答案 L23。"
+   ],
+   [
+    60,
+    "    scores = scores.masked_fill(~mask, float(\"-inf\"))",
+    "= 答案 L24。"
+   ],
+   [
+    61,
+    "    weights = stable_softmax(scores)",
+    "= 答案 L25。"
+   ],
+   [
+    62,
+    "    return weights @ v, weights",
+    "= 答案 L26。"
+   ],
+   [
+    63,
+    "",
+    ""
+   ],
+   [
+    64,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "TODO 2：带缓存的 MultiHeadAttention.forward",
+  "range": "骨架 L65 – L82 → 答案 L45 – L59",
+  "summary": "前 4 行（start 和 q、k、v）是现成的，接着写 9 行。对应测试 <code>test_attention_with_cache_matches_full<\/code>（分 6 次喂和一次喂完一样；缓存里是转过的、2 个头的 k）和 <code>test_model_with_cache_matches_full<\/code>（整个模型）。",
+  "lines": [
+   [
+    65,
+    "class MultiHeadAttention(Day6MHA):",
+    "= 答案 L45。"
+   ],
+   [
+    66,
+    "    \"\"\"Day 6 的多头注意力，多了一个可选的 cache。\"\"\"",
+    "和 Day 6 比，只多一个可选的 cache。"
+   ],
+   [
+    67,
+    "",
+    ""
+   ],
+   [
+    68,
+    "    def forward(self, x: torch.Tensor, cache: KVCache | None = None, layer_idx: int = 0) -> torch.Tensor:",
+    "= 答案 L46。"
+   ],
+   [
+    69,
+    "        \"\"\"x: [B, T, D]，T 是这次新来的字数。cache 是 None 时和 Day 6 一模一样。\"\"\"",
+    "cache 是 None 时和 Day 6 一模一样：测试会拿 Day 6 的注意力来比。"
+   ],
+   [
+    70,
+    "        start = cache.length(layer_idx) if cache is not None else 0   # 缓存里已经有几个字：新来的字从位置 start 开始",
+    "答案 L47，多一句注释。",
+    "生成第 1 个字时，缓存里有 \"ROMEO:\\n\" 7 个字，start = 7：T 在位置 7。"
+   ],
+   [
+    71,
+    "        q = split_heads(self.q_norm(self.q_proj(x)), self.n_heads)",
+    "= 答案 L48。"
+   ],
+   [
+    72,
+    "        k = split_heads(self.k_norm(self.k_proj(x)), self.n_kv_heads)",
+    "= 答案 L49。"
+   ],
+   [
+    73,
+    "        v = split_heads(self.v_proj(x), self.n_kv_heads)",
+    "= 答案 L50。"
+   ],
+   [
+    74,
+    "        # TODO 2: 接着写（白板 1.2、1.3 节）：",
+    "三步，顺序不能换：转、存、复制。"
+   ],
+   [
+    75,
+    "        # 1) RoPE：新来的字在位置 start、start + 1、……。cos、sin 表算到 start + T 那么长，只取第 start 行以后的：",
+    "→ 答案 L51–L52。新来的字在位置 start、start + 1、……"
+   ],
+   [
+    76,
+    "        #    cos, sin = rope_cos_sin(start + T, self.head_dim, self.rope_base)",
+    "→ 答案 L52。",
+    "start = 7、T = 1：表算 8 行，<code>[8, 16]<\/code>。"
+   ],
+   [
+    77,
+    "        #    cos, sin = cos[start:].to(x.device), sin[start:].to(x.device)；q、k 都转（if self.rope:）",
+    "→ 答案 L53–L54。",
+    "取 <code>[7:]<\/code>，<code>[1, 16]<\/code>。不挪（直接 <code>rope_cos_sin(T, …)<\/code>）：测试先关掉 RoPE 试一次，关掉时对、打开就错，报“关掉 RoPE 时对，打开就差 0.0305：新来的字在位置 start、start + 1、……”。见坑 4。"
+   ],
+   [
+    78,
+    "        # 2) cache 不是 None：k, v = cache.update(layer_idx, k, v)。存的是转过的 k，而且是 repeat_kv 之前的",
+    "→ 答案 L55–L56。",
+    "存的是转过的：测试最后拿缓存里的 k 和“整段一次转好”的比。先存再转，输出对、这一句报“输出是对的，可缓存里存的不是转过的 k”。存的是复制以前的：缓存应该是 <code>[2, 2, 12, 8]<\/code>，先复制再存得到 <code>[2, 8, 12, 8]<\/code>，报“只存 2 个头，省 4 倍”。见坑 5。"
+   ],
+   [
+    79,
+    "        # 3) 后面和 Day 6 一样：repeat_kv，attention(q, k, v)，merge_heads，o_proj",
+    "→ 答案 L57–L59，和 Day 6 一样。"
+   ],
+   [
+    80,
+    "        raise NotImplementedError",
+    "换成答案 L51–L59 九行。"
+   ],
+   [
+    81,
+    "",
+    ""
+   ],
+   [
+    82,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "Block（现成的）",
+  "range": "骨架 L83 – L103 → 答案 L62 – L78",
+  "summary": "Day 6 的 Block，注意力换成今天的，把 cache、layer_idx 传进去。不用改。",
+  "lines": [
+   [
+    83,
+    "class Block(Day6Block):",
+    "= 答案 L62。"
+   ],
+   [
+    84,
+    "    \"\"\"Day 6 的 Block，注意力换成今天的，把 cache、layer_idx 传进去。（现成的）\"\"\"",
+    "说明。"
+   ],
+   [
+    85,
+    "",
+    ""
+   ],
+   [
+    86,
+    "    def __init__(self, d_model: int, hidden_dim: int, n_heads: int, n_kv_heads: int | None = None,",
+    "= 答案 L63。"
+   ],
+   [
+    87,
+    "                 qk_norm: bool = True, rope: bool = True, rope_base: float = 10000.0, norm_pos: str = \"pre\"):",
+    "= 答案 L64。"
+   ],
+   [
+    88,
+    "        super().__init__(d_model, hidden_dim, n_heads, n_kv_heads, qk_norm, rope, rope_base, norm_pos)",
+    "= 答案 L65。"
+   ],
+   [
+    89,
+    "        self.attn = MultiHeadAttention(d_model, n_heads, n_kv_heads, qk_norm, rope, rope_base)",
+    "= 答案 L66。"
+   ],
+   [
+    90,
+    "",
+    ""
+   ],
+   [
+    91,
+    "    def forward(self, x: torch.Tensor, cache: KVCache | None = None, layer_idx: int = 0) -> torch.Tensor:",
+    "= 答案 L68。"
+   ],
+   [
+    92,
+    "        def attn(h):",
+    "= 答案 L69。"
+   ],
+   [
+    93,
+    "            return self.attn(h, cache, layer_idx)",
+    "= 答案 L70。"
+   ],
+   [
+    94,
+    "        if self.norm_pos == \"pre\":",
+    "= 答案 L71。"
+   ],
+   [
+    95,
+    "            x = x + attn(self.attn_norm(x))",
+    "= 答案 L72。"
+   ],
+   [
+    96,
+    "            return x + self.mlp(self.mlp_norm(x))",
+    "= 答案 L73。"
+   ],
+   [
+    97,
+    "        if self.norm_pos == \"post\":",
+    "= 答案 L74。"
+   ],
+   [
+    98,
+    "            x = self.attn_norm(x + attn(x))",
+    "= 答案 L75。"
+   ],
+   [
+    99,
+    "            return self.mlp_norm(x + self.mlp(x))",
+    "= 答案 L76。"
+   ],
+   [
+    100,
+    "        x = x + self.attn_norm(attn(x))",
+    "= 答案 L77。"
+   ],
+   [
+    101,
+    "        return x + self.mlp_norm(self.mlp(x))",
+    "= 答案 L78。"
+   ],
+   [
+    102,
+    "",
+    ""
+   ],
+   [
+    103,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "MinimalLM（现成的）",
+  "range": "骨架 L104 – L126 → 答案 L81 – L99",
+  "summary": "Day 6 的模型，第 i 层用缓存的第 i 格。不用缓存的 <code>generate<\/code> 直接继承，测试拿它当标准答案。",
+  "lines": [
+   [
+    104,
+    "class MinimalLM(Day6LM):",
+    "= 答案 L81。"
+   ],
+   [
+    105,
+    "    \"\"\"Day 6 的模型。forward 多了一个可选的 cache，第 i 层用缓存的第 i 格。generate（不用缓存）直接继承。（现成的）\"\"\"",
+    "说明。"
+   ],
+   [
+    106,
+    "",
+    ""
+   ],
+   [
+    107,
+    "    def __init__(self, vocab_size: int, d_model: int, n_layers: int = 1, n_heads: int = 8,",
+    "= 答案 L82。"
+   ],
+   [
+    108,
+    "                 n_kv_heads: int | None = None, qk_norm: bool = True, rope: bool = True,",
+    "= 答案 L83。"
+   ],
+   [
+    109,
+    "                 rope_base: float = 10000.0, hidden_dim: int | None = None, tie_weights: bool = True,",
+    "= 答案 L84。"
+   ],
+   [
+    110,
+    "                 norm_pos: str = \"pre\"):",
+    "= 答案 L85。"
+   ],
+   [
+    111,
+    "        super().__init__(vocab_size, d_model, n_layers=0, n_heads=n_heads, n_kv_heads=n_kv_heads, qk_norm=qk_norm,",
+    "= 答案 L86。"
+   ],
+   [
+    112,
+    "                         rope=rope, rope_base=rope_base, hidden_dim=hidden_dim, tie_weights=tie_weights,",
+    "= 答案 L87。"
+   ],
+   [
+    113,
+    "                         norm_pos=norm_pos)",
+    "= 答案 L88。"
+   ],
+   [
+    114,
+    "        hidden_dim = hidden_dim or swiglu_hidden_dim(d_model)",
+    "= 答案 L89。"
+   ],
+   [
+    115,
+    "        self.blocks = nn.ModuleList([Block(d_model, hidden_dim, n_heads, n_kv_heads, qk_norm, rope, rope_base, norm_pos)",
+    "= 答案 L90。"
+   ],
+   [
+    116,
+    "                                     for _ in range(n_layers)])",
+    "= 答案 L91。"
+   ],
+   [
+    117,
+    "",
+    ""
+   ],
+   [
+    118,
+    "    def forward(self, idx: torch.Tensor, cache: KVCache | None = None) -> torch.Tensor:",
+    "= 答案 L93。"
+   ],
+   [
+    119,
+    "        x = self.embed(idx)",
+    "= 答案 L94。"
+   ],
+   [
+    120,
+    "        for i, blk in enumerate(self.blocks):",
+    "= 答案 L95。"
+   ],
+   [
+    121,
+    "            x = blk(x, cache, i)",
+    "= 答案 L96。"
+   ],
+   [
+    122,
+    "        x = self.norm_f(x)",
+    "= 答案 L97。"
+   ],
+   [
+    123,
+    "        w = self.embed.weight if self.tie_weights else self.lm_head_weight",
+    "= 答案 L98。"
+   ],
+   [
+    124,
+    "        return x @ w.T",
+    "= 答案 L99。"
+   ],
+   [
+    125,
+    "",
+    ""
+   ],
+   [
+    126,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "TODO 3：generate_cached",
+  "range": "骨架 L127 – L141 → 答案 L102 – L111",
+  "summary": "七行。对应测试 <code>test_generate_cached_matches_generate<\/code>：用一个“间谍”函数替换 <code>model.forward<\/code>，记下每次喂了几个字、传的是哪个缓存；再拿温度 1 和 0.5 各和 <code>model.generate<\/code> 比一次。",
+  "lines": [
+   [
+    127,
+    "@torch.no_grad()",
+    "= 答案 L102。"
+   ],
+   [
+    128,
+    "def generate_cached(model: MinimalLM, idx: torch.Tensor, max_new_tokens: int, temperature: float = 1.0) -> torch.Tensor:",
+    "= 答案 L103。"
+   ],
+   [
+    129,
+    "    \"\"\"和 model.generate 一样：从 idx（[B, T]）开始接着写 max_new_tokens 个字，返回整段。只是用了 KV 缓存。",
+    "和 <code>model.generate<\/code> 做一样的事，只是快。"
+   ],
+   [
+    130,
+    "",
+    ""
+   ],
+   [
+    131,
+    "    随机种子一样时，写出来的字和 model.generate 一个不差。",
+    "测试就查这一句：同一个随机种子，两个写出来的字一个不差。"
+   ],
+   [
+    132,
+    "    \"\"\"",
+    "docstring 结束。"
+   ],
+   [
+    133,
+    "    # TODO 3: 白板 1.1 节：",
+    "白板 1.1 节：预填充、解码。"
+   ],
+   [
+    134,
+    "    # 1) cache = KVCache(len(model.blocks))；logits = model(idx, cache)：整段前文先过一遍，缓存就满了",
+    "→ 答案 L104–L105。",
+    "前文 5 个字：第一次调用要喂 5 个。只喂最后一个字（<code>idx[:, -1:]<\/code>）：报“第一次要把整段前文（5 个字）喂进去，缓存才是满的，得到 1 个”。"
+   ],
+   [
+    135,
+    "    # 2) 循环 max_new_tokens 次：",
+    "→ 答案 L106。"
+   ],
+   [
+    136,
+    "    #      probs = stable_softmax(logits[:, -1, :], temperature)；nxt = torch.multinomial(probs, 1)   # [B, 1]",
+    "→ 答案 L107–L108。和 Day 1 的写法一样，随机数用的顺序才一样。"
+   ],
+   [
+    137,
+    "    #      idx 后面接上 nxt；logits = model(nxt, cache)：只喂新来的这一个字",
+    "→ 答案 L109–L110。",
+    "之后每次只能喂 1 个字，测试数过：生成 30 个字，参考答案调用模型 31 次，喂的字数是 [5, 1, 1, …]。"
+   ],
+   [
+    138,
+    "    # 3) return idx",
+    "→ 答案 L111。",
+    "返回 <code>[2, 35]<\/code>：前文 5 个 + 新写的 30 个。"
+   ],
+   [
+    139,
+    "    raise NotImplementedError",
+    "换成答案 L104–L111 八行。"
+   ],
+   [
+    140,
+    "",
+    ""
+   ],
+   [
+    141,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "TODO 4（上）：capture_residuals",
+  "range": "骨架 L142 – L152 → 答案 L114 – L125",
+  "summary": "九行。对应测试 <code>test_capture_residuals<\/code>：2 层的小模型要记下 3 个；每一个都和手算的一样；最后一个接上 norm_f 和 LM Head 就是 logits；用完、出错时，hook 都要摘掉。",
+  "lines": [
+   [
+    142,
+    "@torch.no_grad()",
+    "= 答案 L114。"
+   ],
+   [
+    143,
+    "def capture_residuals(model: MinimalLM, idx: torch.Tensor) -> list[torch.Tensor]:",
+    "= 答案 L115。"
+   ],
+   [
+    144,
+    "    \"\"\"跑一遍 model(idx)，记下残差流：第 0 个是 Embedding 出来的，第 i 个是第 i 层出口的。一共 层数 + 1 个，都是 [B, T, D]。\"\"\"",
+    "返回什么：层数 + 1 个残差流。",
+    "Day 6 的模型 6 层：7 个，都是 <code>[B, T, 128]<\/code>。"
+   ],
+   [
+    145,
+    "    # TODO 4（上）: 白板 1.4 节：",
+    "白板 1.4 节。"
+   ],
+   [
+    146,
+    "    # 1) saved = []；hook 函数 save(module, inputs, output)：saved.append(output)",
+    "→ 答案 L116–L118。"
+   ],
+   [
+    147,
+    "    # 2) 挂到 model.embed 和每一个 model.blocks[i] 上：handle = 模块.register_forward_hook(save)，handle 都记下来",
+    "→ 答案 L119。"
+   ],
+   [
+    148,
+    "    # 3) model(idx)；然后每个 handle.remove()（放在 try/finally 里，出错也要摘掉）",
+    "→ 答案 L120–L124。",
+    "测试最后故意喂一个编号 999 的字，让模型出错，再查模型上还有没有 hook。"
+   ],
+   [
+    149,
+    "    # 4) return saved",
+    "→ 答案 L125。"
+   ],
+   [
+    150,
+    "    raise NotImplementedError",
+    "换成答案 L116–L125 十行。"
+   ],
+   [
+    151,
+    "",
+    ""
+   ],
+   [
+    152,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "TODO 4（下）：add_to_residual",
+  "range": "骨架 L153 – L164 → 答案 L128 – L130",
+  "summary": "两行。对应测试 <code>test_add_to_residual<\/code>：第 0、1、2 层各挂一次，和手算的比；加错了层会说加到了第几层；摘掉以后恢复原样；挂着 hook 时，两层的缓存都要存满，有缓存和没缓存的 logits、生成的字都要一样。",
+  "lines": [
+   [
+    153,
+    "def add_to_residual(model: MinimalLM, layer: int, vec: torch.Tensor):",
+    "= 答案 L128。"
+   ],
+   [
+    154,
+    "    \"\"\"挂一个 hook：第 layer 层出口的残差流，每个位置都加上 vec（[D]）。layer = 0 是 Embedding 出来的。",
+    "vec 是 <code>[D]<\/code>，每个位置都加。第 0 层就是 Embedding 出来的，和 <code>capture_residuals<\/code> 的下标一样。"
+   ],
+   [
+    155,
+    "",
+    ""
+   ],
+   [
+    156,
+    "    返回 handle，用完调用 handle.remove() 摘掉。没摘之前，每次调用模型都会加。",
+    "返回 handle。没摘之前，每次调用模型都会加：测试连调两次，查只加了一次。"
+   ],
+   [
+    157,
+    "    \"\"\"",
+    "docstring 结束。"
+   ],
+   [
+    158,
+    "    # TODO 4（下）: 白板 1.5 节：",
+    "白板 1.5 节。"
+   ],
+   [
+    159,
+    "    # 1) 挂在哪儿：layer = 0 挂 model.embed，否则挂 model.blocks[layer − 1]（第 1 层是 blocks[0]）",
+    "→ 答案 L129。",
+    "第 1 层是 <code>blocks[0]<\/code>：Embedding 占了第 0 层，下标差一。"
+   ],
+   [
+    160,
+    "    # 2) hook 函数 return output + vec：forward hook 返回一个张量，就用它代替这个模块的输出",
+    "→ 答案 L130 的 lambda。",
+    "返回 None（只写 <code>output + vec<\/code> 没 return）：输出不变，报“hook 没起作用，logits 没变”。"
+   ],
+   [
+    161,
+    "    # 3) return 那个模块.register_forward_hook(...) 返回的 handle",
+    "→ 答案 L130 的 return。",
+    "不 return handle：<code>test_add_to_residual<\/code> 报“要返回 register_forward_hook 给的 handle”，<code>test_runs_on_accelerator<\/code> 报 <code>AttributeError: 'NoneType' object has no attribute 'remove'<\/code>。"
+   ],
+   [
+    162,
+    "    raise NotImplementedError",
+    "换成答案 L129–L130 两行。"
+   ],
+   [
+    163,
+    "",
+    ""
+   ],
+   [
+    164,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "load_model（现成的）",
+  "range": "骨架 L165 – L171 → 答案 L133 – L138",
+  "summary": "读 Day 6 存下的模型。不用改。",
+  "lines": [
+   [
+    165,
+    "def load_model(path: str, device: str = \"cpu\") -> MinimalLM:",
+    "= 答案 L133。"
+   ],
+   [
+    166,
+    "    \"\"\"读 Day 6 存下的模型（{\"model\": 参数, \"config\": 结构}），放到 device 上，切到 eval 模式。（现成的）\"\"\"",
+    "说明。"
+   ],
+   [
+    167,
+    "    ckpt = torch.load(path, map_location=\"cpu\")",
+    "= 答案 L134。"
+   ],
+   [
+    168,
+    "    model = MinimalLM(**ckpt[\"config\"])",
+    "= 答案 L135。"
+   ],
+   [
+    169,
+    "    model.load_state_dict(ckpt[\"model\"])",
+    "= 答案 L136。"
+   ],
+   [
+    170,
+    "    model.config = ckpt[\"config\"]",
+    "= 答案 L137。"
+   ],
+   [
+    171,
+    "    return model.to(device).eval()",
+    "= 答案 L138。"
+   ]
+  ]
+ },
+ {
+  "title": "9 个测试各查什么",
+  "range": "test_day7.py",
+  "summary": "<code>pytest -v test_day7.py<\/code> 跑的 9 个测试，按顺序对应 4 个 TODO。左边是测试函数所在的行。大部分测试用一个随机初始化的 2 层小模型（D = 64、8 个 Q 头、2 个 KV 头），几秒就跑完。",
+  "lines": [
+   [
+    33,
+    "def test_causal_mask():",
+    "TODO 1（上）。<code>causal_mask(2, 5)<\/code> 要是 bool、形状 <code>[2, 5]<\/code>、等于白板 1.3 节的表；如果正好是没挪对角线的下三角，专门提示“对角线没挪”。再查 <code>causal_mask(4, 4)<\/code> 是 Day 3 的下三角，<code>causal_mask(1, 6)<\/code> 全是 True。"
+   ],
+   [
+    47,
+    "def test_kv_cache_update():",
+    "TODO 1（下）。先存 3 个字（<code>[1, 2, 3, 4]<\/code>）：返回的就是传进去的，<code>length(0)<\/code> 是 3。再来 1 个：接的时候出错，提示接错了维；k 要是 <code>[1, 2, 4, 4]<\/code>；正好是 <code>cat([新的, 存着的])<\/code>，提示接反了；<code>length(0)<\/code> 是 4；第 1 层没动。"
+   ],
+   [
+    69,
+    "def test_attention_with_cache_matches_full():",
+    "TODO 2。一个 8 个 Q 头、2 个 KV 头、D = 64 的注意力，12 个字分 6 次喂（5、1、1、1、1、3 个），和一次喂完比（容差 1e-5），关掉、打开 RoPE 各一次。不传 cache 时要和 Day 6 的注意力一样。缓存里的 k 要是 <code>[2, 2, 12, 8]<\/code>，而且等于整段一次转好的 k（容差 1e-5）。最后那次一次喂 3 个字，是专门给 mask 和“接反了”准备的：一次只来 1 个字时 mask 全是 True，k、v 的顺序也不影响结果。",
+    "参考答案实测：不传 cache 时和 Day 6 差 0.0；分 6 次喂和一次喂完，关掉 RoPE 差 2.2e-08，打开差 1.7e-08；缓存里的 k 和整段转好的差 7.2e-07。"
+   ],
+   [
+    106,
+    "def test_model_with_cache_matches_full():",
+    "整个模型（2 层的小模型）。不传 cache 时和 Day 6 的模型一样；先喂 7 个字、再一个一个喂到 20 个，logits 和一次算完比（容差 1e-5），两层各存了 20 个字。仓库里有 <code>data/day6_model.pt<\/code> 时，再拿 Day 6 训练好的 6 层模型试一次（随机 64 个字，先喂 32 个，容差 1e-4）。只有一层的 <code>test_attention_with_cache_matches_full<\/code> 查不出“用错了层的长度”，这个测试能。",
+    "参考答案实测：小模型差 3.0e-07；6 层模型差 1.6e-05 左右（喂的字是随机的，每次略有不同）。"
+   ],
+   [
+    131,
+    "def test_generate_cached_matches_generate():",
+    "TODO 3。用间谍函数替换 <code>model.forward<\/code>，从 5 个字生成 30 个：返回 <code>[2, 35]<\/code>，前 5 个是前文；每次调用都传了 cache，而且是同一个；第一次喂 5 个，之后每次喂 1 个；一共调用 30 或 31 次。再拿温度 1 和 0.5，和 <code>model.generate<\/code> 比，要一个字不差。",
+    "参考答案实测：调用 31 次，喂的字数 [5, 1, 1, …]，一共 35 个。"
+   ],
+   [
+    168,
+    "def test_capture_residuals():",
+    "TODO 4（上）。2 层的小模型、10 个字：返回 3 个；hook 都摘了；第 0 个正好是输入的编号，提示记成了输入；每个都是 <code>[2, 10, 64]<\/code>；和手算的 <code>embed<\/code>、<code>blocks[0]<\/code>、<code>blocks[1]<\/code> 一样；最后一个接上 norm_f 和 LM Head 就是 logits。再调用一次还是 3 个；喂一个编号 999 的字让模型出错，hook 也要摘掉。"
+   ],
+   [
+    195,
+    "def test_add_to_residual():",
+    "TODO 4（下）。手算“第 layer 层出口加 vec”的 logits（layer = 0、1、2）。每一层挂一次：返回的要有 <code>remove<\/code>；logits 没变，提示没 return；正好等于加在别的层，提示加到了第几层；连调两次一样（只加一次）；摘掉以后回到原样。接着先不挂 hook，先喂 4 个、再一个一个喂到 10 个，两层的 <code>cache.length<\/code> 和 logits 要对（不对就报“不挂 hook 时，有缓存和没缓存就不一样：先把 test_model_with_cache_matches_full 改对”）。然后挂在第 1 层，同样喂一遍，按顺序查三样：两层的 <code>cache.length<\/code> 都要是 10（报“hook 不能把 cache 弄丢”）；这样算的 logits 和一次算完的要一样（容差 1e-5）；<code>model.generate<\/code> 和 <code>generate_cached<\/code> 从同一个随机种子生成 20 个字，要一样（报错里提示先看 <code>test_generate_cached_matches_generate<\/code>）。",
+    "为什么先查缓存长度：坑 11 的“pre-hook 丢了参数”，挂着 pre-hook 的那个 Block 收不到 cache。这个随机初始化的小模型上，有缓存和没缓存的 logits 实测只差 3.65e-4（参考答案 1.2e-07），抽到的字一个没变，光比生成的字抓不到；缓存长度实测是 10、0，一眼就看出来。换成 Day 6 训练好的模型（<code>add_to_residual(model, 2, …)<\/code>，加的是随机向量），logits 差 7.25，写出来的字从第 2 个起就不一样了。缓存那边的错（mask 没挪、<code>update<\/code> 没存回去、RoPE 没挪）也会让这个测试挂，可挂在“不挂 hook 时……”那一条上：一看就知道和 hook 无关。"
+   ],
+   [
+    269,
+    "def test_no_forbidden_apis():",
+    "规则：读 <code>causal_mask<\/code>、<code>KVCache<\/code>、<code>attention<\/code>、<code>MultiHeadAttention<\/code>、<code>generate_cached<\/code>、<code>capture_residuals<\/code>、<code>add_to_residual<\/code> 的源码，找 <code>scaled_dot_product_attention<\/code>、<code>MultiheadAttention<\/code>、<code>softmax<\/code>、<code>log_softmax<\/code>、<code>nn.Linear<\/code> 等；<code>generate_cached<\/code> 里不能出现 <code>.generate<\/code>；<code>from torch… import softmax<\/code> 这种导入也查。Day 1 自己写的 <code>stable_softmax<\/code> 不算。"
+   ],
+   [
+    287,
+    "def test_runs_on_accelerator():",
+    "有 GPU 或 MPS 时：同一个 2 层模型，CPU 上先查有缓存和没缓存一样（不一样就提示先改对上一个测试）；再放到 GPU / MPS 上用缓存算，和 CPU 比（容差 1e-3），出错时提示 <code>.to(x.device)<\/code>。最后挂着 hook 在 GPU / MPS 上生成 10 个字，要返回那个设备上的 <code>[2, 14]<\/code>。没有 GPU、MPS 就跳过。",
+    "这台 Mac（MPS）上实测和 CPU 差 4.2e-07。"
+   ]
+  ]
+ }
+];
+
+const PIT_SECTIONS = [
+ {
+  "title": "坑 1：mask 的对角线没挪、挪反了，或者不是 bool",
+  "range": "答案 L18",
+  "summary": "<code>causal_mask<\/code> 只有一行，可后面所有用缓存的地方都靠它。✗ 是错误写法，≈ 是结果一样的另一种写法，✓ 是参考答案。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong>没挪（<code>.tril()<\/code>）：<\/strong>实测挂 6 个。<code>test_causal_mask<\/code> 一眼认出来，报“对角线没挪：新来的 2 个字前面还有 3 个字在缓存里，位置 3 要能看 0–3。tril(diagonal=t_k − t_q)”。别的 5 个是跟着挂的：<code>test_attention_with_cache_matches_full<\/code> 报“分几次喂和一次喂完，输出最多差 0.0756。先看 test_causal_mask、test_kv_cache_update 过没过；……”，指对了地方；<code>test_add_to_residual<\/code> 报“不挂 hook 时，有缓存和没缓存就不一样：先把 test_model_with_cache_matches_full 改对”，也指对了地方。预填充时 t_q = t_k，对角线本来就不用挪，所以 <code>model.generate<\/code> 不受影响；只有用缓存时才错。<br><strong>挪反了：<\/strong>挂 6 个。整行都是 False，softmax 全是 nan，<code>torch.multinomial<\/code> 报 <code>RuntimeError: probability tensor contains either `inf`, `nan` or element &lt; 0<\/code>。<br><strong>不是 bool：<\/strong>挂 7 个，除了 <code>test_kv_cache_update<\/code> 和 <code>test_no_forbidden_apis<\/code> 全挂：<code>test_causal_mask<\/code> 报“应该是 bool（True = 能看），得到 torch.float32”，别的都在 <code>attention<\/code> 的 <code>~mask<\/code> 那一行报 <code>TypeError<\/code>。"
+  },
+  "lines": [
+   [
+    "✗",
+    "return torch.ones(t_q, t_k, dtype=torch.bool, device=device).tril()",
+    "Day 3 的下三角，没管缓存。",
+    "解码时 <code>causal_mask(1, 8)<\/code> 只剩第 0 格是 True：新来的字只看得到第一个字 R，连自己都看不到。第 6 层的模型实测 logits 差 17.9，128 个位置里只有 75 个最可能的字还对，写出来的是 <code>\"TLEUT:\\n\\n\\nB AR:LH:\\nLUTHoHcc…\"<\/code>。"
+   ],
+   [
+    "✗",
+    "return torch.ones(t_q, t_k, dtype=torch.bool, device=device).tril(diagonal=t_q - t_k)",
+    "往左挪了 3 格。",
+    "<code>causal_mask(2, 5)<\/code> 实测全是 0：每一行都没有能看的字。"
+   ],
+   [
+    "✗",
+    "return torch.ones(t_q, t_k, device=device).tril(diagonal=t_k - t_q)",
+    "数是对的，可类型是 float32。",
+    "<code>~<\/code> 只能用在整数和 bool 上：<code>TypeError: ~ (operator.invert) is only implemented on integer and Boolean-type tensors<\/code>。"
+   ],
+   [
+    "≈",
+    "return torch.ones(t_k, t_k, dtype=torch.bool, device=device).tril()[t_k - t_q:]",
+    "另一种想法：先建 t_k × t_k 的下三角（假装整段一次算），新来的字是最后 t_q 行，就取最后 t_q 行。9 个测试全过。",
+    "<code>torch.ones(5, 5).tril()[3:]<\/code> 实测 = [[1, 1, 1, 1, 0], [1, 1, 1, 1, 1]]，和 <code>causal_mask(2, 5)<\/code> 一样。只是多建了 t_k × t_k 个格子再扔掉大半：t_k = 1006 时一百万个，参考答案只建 1006 个。"
+   ],
+   [
+    "✓",
+    "return torch.ones(t_q, t_k, dtype=torch.bool, device=device).tril(diagonal=t_k - t_q)",
+    "<code>diagonal=t_k - t_q<\/code>：留下“列号 ≤ 行号 + (t_k − t_q)”的格子。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 2：KVCache.update 接反了、接错了维、没存回去",
+  "range": "答案 L38 – L42",
+  "summary": "三种都能跑出数来，第一种还经常是对的：一次只来 1 个字时，k、v 的顺序根本不影响结果。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong>接反了：<\/strong>实测只挂 2 个。<code>test_kv_cache_update<\/code> 报“接反了：新来的字要接在后面，torch.cat([存着的, 新的], dim=-2)”；<code>test_attention_with_cache_matches_full<\/code> 报“输出最多差 0.0161”。<code>test_model_with_cache_matches_full<\/code>、生成的测试都过：它们先预填充，之后一次只喂 1 个字。一次来 1 个字时 mask 全是 True，注意力是“按权重把所有 v 加起来”，换个顺序加，结果一样；位置早在存进去之前就用 RoPE 转进 k 里了。只有一次来好几个字时，mask 默认新来的字排在最后，顺序才要紧：<code>test_attention_with_cache_matches_full<\/code> 最后一次喂 3 个字，就是为了这个。第 6 层的模型实测：一个一个喂时 logits 差 9.5e-06（参考答案是 1.1e-05，都只是舍入误差），一次喂 4 个时差 8.21。<br><strong>接错了维（dim=1）：<\/strong>挂 6 个，都是 <code>RuntimeError: Sizes of tensors must match except in dimension 1<\/code>，<code>test_kv_cache_update<\/code> 把它翻译成“要接在字数那一维，torch.cat([存着的, 新的], dim=-2)”。<br><strong>只在第一次存：<\/strong>挂 6 个。<code>test_kv_cache_update<\/code> 报“接好以后要存回去：length(0) 应该是 4，得到 3”，说中了。<code>test_add_to_residual<\/code> 也跟着挂，报“不挂 hook 时，有缓存和没缓存就不一样：先把 test_model_with_cache_matches_full 改对”。"
+  },
+  "lines": [
+   [
+    "✗",
+    "k = torch.cat([k, self.k[layer]], dim=-2)",
+    "新的在前，旧的在后。",
+    "缓存里第 0 格变成了最新的字。下一次再接，顺序更乱：[最新, 上一个, …, 前文]。"
+   ],
+   [
+    "✗",
+    "k = torch.cat([self.k[layer], k], dim=1)",
+    "dim=1 是头那一维。",
+    "<code>[1, 2, 7, 16]<\/code> 和 <code>[1, 2, 1, 16]<\/code> 要在头那一维接，别的维得一样大，可字数 7 ≠ 1，报错。"
+   ],
+   [
+    "✗",
+    "if self.k[layer] is None:",
+    "只有第一次才存。"
+   ],
+   [
+    "✗",
+    "self.k[layer], self.v[layer] = k, v",
+    "以后接好的整段只返回、不存。",
+    "这一步用的 k 是对的（前文 + 新来的），可下一步缓存里还是只有前文：每个新字只看得到前文和它自己。第 6 层的模型实测缓存一直停在 <code>[1, 2, 64, 16]<\/code>，logits 差 14.0，写出来的是 <code>\"Thoremofanofawhenotrifouna hexasof…\"<\/code>。"
+   ],
+   [
+    "✓",
+    "k = torch.cat([self.k[layer], k], dim=-2)",
+    "旧的在前，新的在后，接在字数那一维。"
+   ],
+   [
+    "✓",
+    "self.k[layer], self.v[layer] = k, v",
+    "不管是不是第一次，都存回去。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 3：cache.update 的返回值没接住",
+  "range": "答案 L56",
+  "summary": "<code>update<\/code> 存是存了，可返回的整段没人用：下面打分时 k、v 还是新来的那几个字。",
+  "callout": {
+   "type": "warn",
+   "html": "实测挂 5 个。<code>test_attention_with_cache_matches_full<\/code> 报“分几次喂和一次喂完，输出最多差 0.153。先看 test_causal_mask、test_kv_cache_update 过没过；都过了的话，缓存里要是前面所有字的 k、v，新来的 q 和它们一起打分”：那两个测试确实都过了，后半句说中了。缓存本身是满的（缓存的形状也对），错在没用上。<code>test_add_to_residual<\/code> 也跟着挂，报“不挂 hook 时，有缓存和没缓存就不一样：先把 test_model_with_cache_matches_full 改对”。"
+  },
+  "lines": [
+   [
+    "✗",
+    "cache.update(layer_idx, k, v)",
+    "返回值扔了。",
+    "解码时 k 还是 <code>[1, 2, 1, 16]<\/code>：新来的字只和自己打分，权重全给自己。第 6 层的模型实测 logits 差 10.7，写出来的是 <code>\"Th remhis kes:\\nHelle, ouca meaman…\"<\/code>：每个字只看得到自己，和 Day 1 的 Bigram 差不多。"
+   ],
+   [
+    "✓",
+    "k, v = cache.update(layer_idx, k, v)",
+    "接住：从这一行起，k、v 是前面所有字的。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 4：RoPE 没从 start 开始，或者 start 用错了层",
+  "range": "答案 L47、L52 – L53",
+  "summary": "新来的字在位置 start，RoPE 要用 cos、sin 表的第 start 行（白板 1.3 节）。start 要是这一层缓存的长度。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong>RoPE 不挪：<\/strong>实测挂 5 个。<code>test_attention_with_cache_matches_full<\/code> 先关掉 RoPE 试一次（过了），再打开，报“关掉 RoPE 时对，打开就差 0.0305：新来的字在位置 start、start + 1、……，cos、sin 要算到 start + T 那么长，取 [start:]；而且要先转再存进缓存”。<br><strong>用第 0 层的长度：<\/strong>（骨架里 start 那一行是现成的，这一条是给从头自己写的人看的。）挂 4 个。只有一层的注意力测试查不出来；整个模型（2 层）的测试报“先喂 7 个、再一个一个喂，logits 和一次算完最多差 0.0571”，<code>test_add_to_residual<\/code> 报“不挂 hook 时，有缓存和没缓存就不一样：先把 test_model_with_cache_matches_full 改对”，都没说是 start 错了。原因是第 0 层先算、先存：轮到第 1 层时，<code>cache.length(0)<\/code> 已经多了 T。第 6 层的模型实测 logits 差 10.1，可写出来的 <code>\"Thy farmest Romeo? are you never brother to the Menenius,\"<\/code> 看着还挺像样：光看生成的字，很难发现。"
+  },
+  "lines": [
+   [
+    "✗",
+    "cos, sin = rope_cos_sin(x.shape[1], self.head_dim, self.rope_base)",
+    "表只算 T 行，从位置 0 开始。",
+    "解码时 T = 1：每个新字都按位置 0 转。缓存里 R 的 k 也是按 0 转的，T 和 R 的距离成了 0，实际是 7。第 6 层的模型实测 logits 差 15.4，写出来的是 <code>\"Ty remuserererestherererer…\"<\/code>。"
+   ],
+   [
+    "✗",
+    "start = cache.length(0) if cache is not None else 0",
+    "所有层都看第 0 层存了多少。",
+    "预填充 7 个字时：第 0 层 start = 0，对；第 1–5 层 start = 7，以为这 7 个字在位置 7–13。"
+   ],
+   [
+    "≈",
+    "cos, sin = cos[-x.shape[1]:].to(x.device), sin[-x.shape[1]:].to(x.device)",
+    "表正好 start + T 行，取最后 T 行就是取第 start 行以后的。9 个测试全过。"
+   ],
+   [
+    "✓",
+    "start = cache.length(layer_idx) if cache is not None else 0",
+    "这一层（<code>layer_idx<\/code>）存了几个字。"
+   ],
+   [
+    "✓",
+    "cos, sin = rope_cos_sin(start + x.shape[1], self.head_dim, self.rope_base)",
+    "表算到 start + T 那么长。"
+   ],
+   [
+    "✓",
+    "cos, sin = cos[start:].to(x.device), sin[start:].to(x.device)",
+    "取第 start 行以后的。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 5：先存再转，或者先复制再存",
+  "range": "答案 L51 – L58",
+  "summary": "两种写法算出来的输出都对，测试是专门去看缓存里存了什么才抓到的。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong>先存再转：<\/strong>实测只挂 1 个，<code>test_attention_with_cache_matches_full<\/code> 最后一句：“输出是对的，可缓存里存的不是转过的 k：先转再存，以后每一步就不用把缓存里的 k 再转一遍”。这样写，每一步都把整段缓存（几百、上千个字）从头转一遍，参考答案只转新来的 1 个。要是只转新来的那一个、缓存里的不转，结果就错了（白板 1.2 节）。<br><strong>先复制再存：<\/strong>也只挂这 1 个，报“缓存里的 k 应该是 [2, 2, 12, 8]……得到 [2, 8, 12, 8]。存的是 repeat_kv 之前的：只存 2 个头，省 4 倍”。第 6 层的模型 128 个字实测缓存是 <code>[1, 8, 128, 16]<\/code>；1000 个字 6.14 MB，参考答案 1.54 MB。"
+  },
+  "lines": [
+   [
+    "✗",
+    "k, v = cache.update(layer_idx, k, v)",
+    "没转就存。"
+   ],
+   [
+    "✗",
+    "q, k = apply_rope(q, cos[start:], sin[start:]), apply_rope(k, cos, sin)",
+    "q 只转新来的；k 是整段缓存，每一步全部重转。",
+    "第 6 层的模型实测 logits 差 1.1e-05，和参考答案一样：结果对，只是白干活。"
+   ],
+   [
+    "✗",
+    "k, v = repeat_kv(k, n_rep), repeat_kv(v, n_rep)",
+    "先复制成 8 个头。"
+   ],
+   [
+    "✗",
+    "k, v = cache.update(layer_idx, k, v)",
+    "再存：存进去的是 8 个头。",
+    "8 个头里每 4 个一模一样，存 4 份同样的数。"
+   ],
+   [
+    "✓",
+    "q, k = apply_rope(q, cos, sin), apply_rope(k, cos, sin)",
+    "先转。"
+   ],
+   [
+    "✓",
+    "k, v = cache.update(layer_idx, k, v)",
+    "再存：存转过的、2 个头的。"
+   ],
+   [
+    "✓",
+    "out, _ = attention(q, repeat_kv(k, n_rep), repeat_kv(v, n_rep))",
+    "打分前才复制。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 6：cos、sin 没搬到 x 所在的设备上",
+  "range": "答案 L53",
+  "summary": "Day 6 加的 <code>.to(x.device)<\/code>，今天改这一行时容易漏掉。",
+  "callout": {
+   "type": "warn",
+   "html": "实测只挂 1 个，<code>test_runs_on_accelerator<\/code>：“在 mps 上出错了（Expected all tensors to be on the same device, but found at least two devices, m……）：cos、sin 表要搬到 x 所在的设备上，.to(x.device)”。CPU 上一切正常，没有 GPU、MPS 的电脑上这个测试跳过，就发现不了。"
+  },
+  "lines": [
+   [
+    "✗",
+    "cos, sin = cos[start:], sin[start:]",
+    "表留在 CPU 上。",
+    "<code>rope_cos_sin<\/code> 用 <code>torch.arange<\/code> 建表，不指定设备就在 CPU 上；x 在 MPS 上，两个一乘就报错。"
+   ],
+   [
+    "✓",
+    "cos, sin = cos[start:].to(x.device), sin[start:].to(x.device)",
+    "取 <code>[start:]<\/code>，再搬过去。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 7：生成循环里缓存没用对",
+  "range": "答案 L104 – L110",
+  "summary": "四种写法都能写出像样的字，有两种还和 <code>model.generate<\/code> 一个不差，只是没快。<code>test_generate_cached_matches_generate<\/code> 的“间谍”记下每次喂了几个字、传的是哪个缓存，四种都在这一步就抓到了。",
+  "callout": {
+   "type": "warn",
+   "html": "四种各挂 1 个，都是 <code>test_generate_cached_matches_generate<\/code>，报错各说中一种：<br>循环里喂整段：“缓存没用上：之后每次只喂新来的那一个字，可喂了 35 个。logits = model(nxt, cache)，不是 model(idx, cache)”。<br>不传 cache：“每次调用模型都要把 cache 传进去：model(idx, cache)”。<br>每一步新建缓存：“整个生成过程用同一个 KVCache：在循环外面建一次”。<br>预填充只喂最后一个字：“第一次要把整段前文（5 个字）喂进去，缓存才是满的，得到 1 个”。<br>第 6 层的模型从 \"ROMEO:\\n\" 用随机种子 0 实测：不传 cache、每步新建缓存，写出来的字和 <code>model.generate<\/code> 一个不差（就是它，只是多了一个没用上的缓存）；循环里喂整段、预填充只喂最后一个字，写出来的字不一样了。测试在比字之前就停下了。"
+  },
+  "lines": [
+   [
+    "✗",
+    "logits = model(idx, cache)",
+    "（循环里）整段又喂一遍。",
+    "缓存里 \"ROMEO:\\n\" 存了 7 个，又把同样的 7 个 + T 接上去，变成 15 个，新接的这 8 个按位置 7–14 转。实测写出来的是 <code>\"Thou chidest whoulonkidoman…\"<\/code>，参考答案是 <code>\"Thy father have you made…\"<\/code>。"
+   ],
+   [
+    "✗",
+    "logits = model(idx)",
+    "开头和循环里都不传 cache。",
+    "就是 <code>model.generate<\/code>：写出来的字对，喂进去的字和不用缓存一样多。"
+   ],
+   [
+    "✗",
+    "cache = KVCache(len(model.blocks))",
+    "（循环里）每一步新建。"
+   ],
+   [
+    "✗",
+    "logits = model(idx[:, -1:], cache)",
+    "（循环前）预填充只喂了最后一个字。",
+    "\"ROMEO:\\n\" 只剩 \"\\n\"：不知道是谁在说话。实测写出来的是 <code>\"Thy farmer haste: the duke of hand…\"<\/code>。"
+   ],
+   [
+    "≈",
+    "logits = model(idx[:, -1:], cache)",
+    "（循环里）<code>idx<\/code> 刚接上 nxt，最后一列就是 nxt。9 个测试全过。"
+   ],
+   [
+    "✓",
+    "cache = KVCache(len(model.blocks))",
+    "循环外建一次。"
+   ],
+   [
+    "✓",
+    "logits = model(idx, cache)",
+    "预填充：整段前文。"
+   ],
+   [
+    "✓",
+    "logits = model(nxt, cache)",
+    "解码：只喂新来的字。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 8：抽字写错，或者去掉了 @torch.no_grad()",
+  "range": "答案 L102、L107 – L108",
+  "summary": "缓存只改变快慢，不改变结果：抽字必须和 Day 1 的 <code>generate<\/code> 一模一样，测试才能一个字一个字地比。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong>argmax：<\/strong>实测挂 2 个。<code>test_generate_cached_matches_generate<\/code> 报“温度 1.0：写出来的字和 model.generate 不一样。每一步：用最后一个位置的 logits 和 temperature 算概率，torch.multinomial 抽一个……”；<code>test_add_to_residual<\/code> 也跟着挂，报“挂着 hook 时，有缓存和没缓存生成的字应该一样（先看 test_generate_cached_matches_generate 过没过）”：括号里已经指了路，错在抽字，不在 hook。<br><strong>忘了温度：<\/strong>挂 1 个，温度 1.0 那次过了（除以 1 等于没除），温度 0.5 那次报同样的话。<br><strong>去掉 @torch.no_grad()：<\/strong>9 个测试全过，写出来的字也一样。可测试的小模型参数 <code>requires_grad=True<\/code>，缓存里的 k 实测带着 <code>grad_fn=CatBackward0<\/code>：PyTorch 每一步都在为反向传播记账，计算图越接越长，白占内存。"
+  },
+  "lines": [
+   [
+    "✗",
+    "nxt = probs.argmax(-1, keepdim=True)",
+    "每次挑最可能的字。",
+    "也能写字：第 6 层的模型从 \"ROMEO:\\n\" 实测写出 <code>\"The man of the state of the senate that hath been\"<\/code>。可不管随机种子是几，每次都是这一段，和 <code>model.generate<\/code>（抽样）不一样。"
+   ],
+   [
+    "✗",
+    "probs = stable_softmax(logits[:, -1, :])",
+    "temperature 没传，总是 1。"
+   ],
+   [
+    "≈",
+    "def generate_cached(model: MinimalLM, idx: torch.Tensor, max_new_tokens: int, temperature: float = 1.0) -> torch.Tensor:",
+    "上面少了 <code>@torch.no_grad()<\/code>。结果一样，测试抓不到。"
+   ],
+   [
+    "✓",
+    "@torch.no_grad()",
+    "只做推理，不记梯度。"
+   ],
+   [
+    "✓",
+    "probs = stable_softmax(logits[:, -1, :], temperature)",
+    "最后一个位置、带温度。"
+   ],
+   [
+    "✓",
+    "nxt = torch.multinomial(probs, 1)",
+    "按概率抽。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 9：capture_residuals 漏了 Embedding、记成了输入、hook 没摘干净",
+  "range": "答案 L118 – L124",
+  "summary": "四种各挂 1 个，都是 <code>test_capture_residuals<\/code>，每一种都有专门的报错。",
+  "callout": {
+   "type": "warn",
+   "html": "漏了 Embedding：“2 层的模型应该记下 3 个（Embedding 出来的 1 个 + 每层出口各 1 个），得到 2”。<br>记成了输入：“记成了模块的输入：hook 函数 save(module, inputs, output) 要记第 3 个参数 output”。<br>没摘：“用完要把 hook 摘掉：每个 handle.remove()，不然以后每次调用模型都会记”。<br>没放在 finally 里：正常调用时摘掉了，前面几句都过；测试最后喂一个编号 999 的字让模型出错，报“模型出错时也要把 hook 摘掉：model(idx) 放在 try 里，remove 放在 finally 里”。"
+  },
+  "lines": [
+   [
+    "✗",
+    "handles = [blk.register_forward_hook(save) for blk in model.blocks]",
+    "只挂了每一层。",
+    "6 层的模型只记下 6 个，<code>rs[i]<\/code> 变成了第 i + 1 层出口：下标全差一。"
+   ],
+   [
+    "✗",
+    "saved.append(inputs[0])",
+    "记的是输入。",
+    "Embedding 的输入是字的编号 <code>[B, T]<\/code>；第 i 层的输入是第 i − 1 层出口，最后一层的出口就漏了。"
+   ],
+   [
+    "✗",
+    "model(idx)",
+    "（没有 try、没有 remove）",
+    "hook 一直挂着：以后每调用一次模型，都往那个早就返回了的 saved 里追加 7 个张量，越积越多。"
+   ],
+   [
+    "✗",
+    "h.remove()",
+    "remove 写在 <code>model(idx)<\/code> 后面。",
+    "<code>model(idx)<\/code> 一出错，下面这两行就跳过了，7 个 hook 留在模型上。"
+   ],
+   [
+    "✓",
+    "saved.append(output)",
+    "记输出。"
+   ],
+   [
+    "✓",
+    "handles = [model.embed.register_forward_hook(save)] + [blk.register_forward_hook(save) for blk in model.blocks]",
+    "Embedding + 每一层。"
+   ],
+   [
+    "✓",
+    "try:",
+    "出不出错，finally 都会走。"
+   ],
+   [
+    "✓",
+    "h.remove()",
+    "摘掉。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 10：add_to_residual 没 return、层数差一、没返回 handle",
+  "range": "答案 L129 – L130",
+  "summary": "hook 函数返回什么，决定了它是“看”还是“改”。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong>没 return：<\/strong>实测挂 1 个，“hook 没起作用，logits 没变：hook 函数要 return output + vec”。<br><strong>层数差一：<\/strong>挂 1 个，测试拿手算的三层结果一一比对，认出来“layer = 0 加到了第 1 层出口：第 0 层挂 model.embed，第 i 层挂 model.blocks[i − 1]”。<br><strong>没返回 handle：<\/strong>挂 2 个，<code>test_add_to_residual<\/code> 报“要返回 register_forward_hook 给的 handle”，<code>test_runs_on_accelerator<\/code> 报 <code>AttributeError: 'NoneType' object has no attribute 'remove'<\/code>。更糟的是 hook 永远摘不掉：以后每次调用模型都会加。"
+  },
+  "lines": [
+   [
+    "✗",
+    "output + vec",
+    "算出了加好的张量，没有 return，扔了。",
+    "hook 返回 None：PyTorch 当它只是“看”，输出不变。"
+   ],
+   [
+    "✗",
+    "target = model.blocks[layer] if layer < len(model.blocks) else model.norm_f",
+    "第 layer 层挂 <code>blocks[layer]<\/code>；最后一层挂到 norm_f 上。",
+    "layer = 0 时加到了 <code>blocks[0]<\/code> 出口，也就是第 1 层出口。"
+   ],
+   [
+    "✗",
+    "target.register_forward_hook(lambda module, inputs, output: output + vec)",
+    "挂上了，没返回 handle。"
+   ],
+   [
+    "✓",
+    "target = model.embed if layer == 0 else model.blocks[layer - 1]",
+    "第 0 层是 Embedding，第 i 层是 <code>blocks[i − 1]<\/code>。"
+   ],
+   [
+    "✓",
+    "return target.register_forward_hook(lambda module, inputs, output: output + vec)",
+    "返回新张量代替输出；返回 handle。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 11：output += vec、pre-hook：两种等价写法，一种错写法",
+  "range": "答案 L129 – L130",
+  "summary": "前两种 9 个测试全过，真的和参考答案一样。第三种是错的，挂 1 个：<code>test_add_to_residual<\/code> 查出挂着 hook 时有一层的缓存是空的。",
+  "callout": [
+   {
+    "type": "info",
+    "html": "<strong><code>output += vec<\/code>、不 return（等价）：<\/strong><code>+=<\/code> 是原地修改：直接改了模块输出的那个张量，PyTorch 把同一个张量传给下一层，所以效果和 <code>return output + vec<\/code> 一样。测试全在 <code>torch.no_grad()<\/code> 下跑，9 个全过；在 Day 7 这个模型上开着梯度做 backward 也实测没问题，梯度一模一样（Embedding、Block 的输出都是新算出来的张量，反向传播用不着它）。可原地修改有两个麻烦，这页实测过：<br>① 改的是别人手里也拿着的那个张量。先在 <code>blocks[1]<\/code> 上挂一个 hook 记下输出，再用这种写法 <code>add_to_residual(model, 2, v)<\/code>：先记下的那个张量也变了，和“加了 v 的”差 0，和“没加的”差 2.34。用 <code>return output + vec<\/code>，先记下的还是没加的。<br>② 要是那个输出是反向传播要用的（比如 <code>nn.Sigmoid<\/code> 的输出，sigmoid 求导要用它自己），backward 实测报 <code>one of the variables needed for gradient computation has been modified by an inplace operation<\/code>。<br>所以还是 <code>return output + vec<\/code> 清楚：不动原来的，给一个新的。"
+   },
+   {
+    "type": "warn",
+    "html": "<strong>pre-hook（等价）：<\/strong>“第 layer 层出口”也就是“下一个模块的入口”：第 2 层出口 = <code>blocks[2]<\/code> 的输入，第 6 层出口 = <code>norm_f<\/code> 的输入。<code>register_forward_pre_hook<\/code> 在模块算之前调用，hook 函数收到（模块，输入的 tuple），返回一个新的 tuple 就代替输入。这样写 9 个全过，第 6 层的模型挂着 α = 1 的人名方向，有缓存和没缓存写出来的字也一样。<br><strong>pre-hook 只返回 <code>(args[0] + vec,)<\/code>（错）：<\/strong>Block 是这样调用的：<code>blk(x, cache, i)<\/code>，输入的 tuple 是 (x, cache, i)。只返回 x 一个，cache、i 就丢了：这个 Block 收到的 cache 是 None，每次只看得到新来的字，它那一格缓存一直是空的。第 6 层的模型实测：挂着 α = 1 的人名方向，有缓存写出来的 <code>\"ThordYhURERAR:\\nHelORELUHERLIO:…\"<\/code> 和没缓存的 <code>\"TutULINA:\\nGod:\\nHel'l RoHERLIO:…\"<\/code> 不一样。测试用的是随机初始化的 2 层小模型，挂在第 1 层（挂 pre-hook 的是 <code>blocks[1]<\/code>），实测挂 1 个。测试先不挂 hook 比一次（缓存本身没问题，过了），再挂上 hook，第一句就报出来：“挂着 hook 时，两层的缓存存了 10、0 个字，都应该是 10：hook 不能把 cache 弄丢”。光比生成的字是抓不到的：这个小模型里注意力几乎不影响输出，有缓存和没缓存的 logits 只差 3.65e-4（参考答案 1.2e-07），抽到的字一个没变。所以挂着 hook 时，测试先查每层缓存存了几个字，再比 logits，最后才比生成的字。"
+   }
+  ],
+  "lines": [
+   [
+    "≈",
+    "def hook(module, inputs, output):",
+    "普通的函数，不用 lambda（lambda 里不能写 <code>+=<\/code>）。"
+   ],
+   [
+    "≈",
+    "output += vec",
+    "原地加，不 return。",
+    "和坑 10 的 <code>output + vec<\/code> 只差一个等号：一个改了原来的张量，一个算出新的又扔了。"
+   ],
+   [
+    "≈",
+    "return target.register_forward_pre_hook(lambda module, args: (args[0] + vec,) + args[1:])",
+    "挂在下一个模块的入口（target 和坑 10 的“层数差一”那一行一样），x 换成 x + vec，cache、i 原样传下去。"
+   ],
+   [
+    "✗",
+    "return target.register_forward_pre_hook(lambda module, args: (args[0] + vec,))",
+    "只剩 x 一个参数。",
+    "<code>Block.forward(x)<\/code>：cache 默认 None，layer_idx 默认 0。不用缓存时（训练、<code>model.generate<\/code>）本来就是这样，所以看不出错。"
+   ],
+   [
+    "✓",
+    "return target.register_forward_hook(lambda module, inputs, output: output + vec)",
+    "forward hook 收到的是输出，返回新张量；Block 的参数它不碰。"
+   ]
+  ]
+ },
+ {
+  "title": "32 种改法一览",
+  "range": "全部实测",
+  "summary": "每一种都是把参考答案改坏一处（或者换一种写法），再跑 <code>pytest test_day7.py<\/code>（这台 Mac 有 MPS，9 个测试都跑）。“挂的测试”一栏省略了 <code>test_<\/code> 前缀和后半截名字。参考答案 9 个全过。",
+  "callout": {
+   "type": "info",
+   "html": "<table class='mini-table'><tr><th>改法<\/th><th style='white-space:nowrap'>答案的行<\/th><th style='white-space:nowrap'>挂几个<\/th><th>挂的测试<\/th><\/tr><tr><td>mask 对角线没挪：<code>.tril()<\/code><\/td><td style='white-space:nowrap'>L18<\/td><td class='mono'>6<\/td><td>causal_mask、attention_with_cache、model_with_cache、generate_cached、add_to_residual、accelerator<\/td><\/tr><tr><td>mask 对角线挪反了<\/td><td style='white-space:nowrap'>L18<\/td><td class='mono'>6<\/td><td>causal_mask、attention_with_cache、model_with_cache、generate_cached、add_to_residual、accelerator<\/td><\/tr><tr><td>mask 不是 bool<\/td><td style='white-space:nowrap'>L18<\/td><td class='mono'>7<\/td><td>causal_mask、attention_with_cache、model_with_cache、generate_cached、capture_residuals、add_to_residual、accelerator<\/td><\/tr><tr class='hit'><td>t_k × t_k 下三角取最后 t_q 行<\/td><td style='white-space:nowrap'>L18<\/td><td class='mono'>0<\/td><td>（全过）<\/td><\/tr><tr><td>接反了：<code>cat([新的, 存着的])<\/code><\/td><td style='white-space:nowrap'>L39–L40<\/td><td class='mono'>2<\/td><td>kv_cache_update、attention_with_cache<\/td><\/tr><tr><td>接错了维：<code>dim=1<\/code><\/td><td style='white-space:nowrap'>L39–L40<\/td><td class='mono'>6<\/td><td>kv_cache_update、attention_with_cache、model_with_cache、generate_cached、add_to_residual、accelerator<\/td><\/tr><tr><td>只在第一次存<\/td><td style='white-space:nowrap'>L41<\/td><td class='mono'>6<\/td><td>kv_cache_update、attention_with_cache、model_with_cache、generate_cached、add_to_residual、accelerator<\/td><\/tr><tr><td><code>cache.update<\/code> 的返回值没接住<\/td><td style='white-space:nowrap'>L56<\/td><td class='mono'>5<\/td><td>attention_with_cache、model_with_cache、generate_cached、add_to_residual、accelerator<\/td><\/tr><tr><td>start 用第 0 层的长度<\/td><td style='white-space:nowrap'>L47<\/td><td class='mono'>4<\/td><td>model_with_cache、generate_cached、add_to_residual、accelerator<\/td><\/tr><tr><td>RoPE 不挪：表从位置 0 开始<\/td><td style='white-space:nowrap'>L52–L53<\/td><td class='mono'>5<\/td><td>attention_with_cache、model_with_cache、generate_cached、add_to_residual、accelerator<\/td><\/tr><tr class='hit'><td><code>cos[-T:]<\/code> 代替 <code>cos[start:]<\/code><\/td><td style='white-space:nowrap'>L53<\/td><td class='mono'>0<\/td><td>（全过）<\/td><\/tr><tr><td>先存再转（每步重转整段缓存）<\/td><td style='white-space:nowrap'>L51–L56<\/td><td class='mono'>1<\/td><td>attention_with_cache<\/td><\/tr><tr><td>先 <code>repeat_kv<\/code> 再存<\/td><td style='white-space:nowrap'>L56–L58<\/td><td class='mono'>1<\/td><td>attention_with_cache<\/td><\/tr><tr><td>去掉 <code>.to(x.device)<\/code><\/td><td style='white-space:nowrap'>L53<\/td><td class='mono'>1<\/td><td>accelerator<\/td><\/tr><tr><td>循环里喂整段：<code>model(idx, cache)<\/code><\/td><td style='white-space:nowrap'>L110<\/td><td class='mono'>1<\/td><td>generate_cached<\/td><\/tr><tr><td>不传 cache<\/td><td style='white-space:nowrap'>L105、L110<\/td><td class='mono'>1<\/td><td>generate_cached<\/td><\/tr><tr><td>每一步新建 KVCache<\/td><td style='white-space:nowrap'>L110<\/td><td class='mono'>1<\/td><td>generate_cached<\/td><\/tr><tr><td>预填充只喂最后一个字<\/td><td style='white-space:nowrap'>L105<\/td><td class='mono'>1<\/td><td>generate_cached<\/td><\/tr><tr><td>argmax 代替抽样<\/td><td style='white-space:nowrap'>L108<\/td><td class='mono'>2<\/td><td>generate_cached、add_to_residual<\/td><\/tr><tr><td>忘了传 temperature<\/td><td style='white-space:nowrap'>L107<\/td><td class='mono'>1<\/td><td>generate_cached<\/td><\/tr><tr class='hit'><td><code>model(idx[:, -1:], cache)<\/code><\/td><td style='white-space:nowrap'>L110<\/td><td class='mono'>0<\/td><td>（全过）<\/td><\/tr><tr class='hit'><td>去掉 <code>@torch.no_grad()<\/code><\/td><td style='white-space:nowrap'>L102<\/td><td class='mono'>0<\/td><td>（全过）<\/td><\/tr><tr><td>漏了 Embedding<\/td><td style='white-space:nowrap'>L119<\/td><td class='mono'>1<\/td><td>capture_residuals<\/td><\/tr><tr><td>记成了输入 <code>inputs[0]<\/code><\/td><td style='white-space:nowrap'>L118<\/td><td class='mono'>1<\/td><td>capture_residuals<\/td><\/tr><tr><td>没摘 hook<\/td><td style='white-space:nowrap'>L120–L124<\/td><td class='mono'>1<\/td><td>capture_residuals<\/td><\/tr><tr><td>remove 没放在 finally 里<\/td><td style='white-space:nowrap'>L120–L124<\/td><td class='mono'>1<\/td><td>capture_residuals<\/td><\/tr><tr><td><code>output + vec<\/code> 没 return<\/td><td style='white-space:nowrap'>L130<\/td><td class='mono'>1<\/td><td>add_to_residual<\/td><\/tr><tr><td>层数差一：<code>blocks[layer]<\/code><\/td><td style='white-space:nowrap'>L129<\/td><td class='mono'>1<\/td><td>add_to_residual<\/td><\/tr><tr><td>没返回 handle<\/td><td style='white-space:nowrap'>L130<\/td><td class='mono'>2<\/td><td>add_to_residual、accelerator<\/td><\/tr><tr class='hit'><td><code>output += vec<\/code>，不 return<\/td><td style='white-space:nowrap'>L130<\/td><td class='mono'>0<\/td><td>（全过）<\/td><\/tr><tr class='hit'><td>pre-hook，参数原样传下去<\/td><td style='white-space:nowrap'>L129–L130<\/td><td class='mono'>0<\/td><td>（全过）<\/td><\/tr><tr><td>pre-hook 只返回 <code>(args[0] + vec,)<\/code><\/td><td style='white-space:nowrap'>L129–L130<\/td><td class='mono'>1<\/td><td>add_to_residual<\/td><\/tr><\/table>四个规律：① 32 种里 26 种至少挂 1 个，6 种 9 个全过。全过的里面，5 种是等价写法：t_k × t_k 下三角取最后 t_q 行、<code>cos[-T:]<\/code> 代替 <code>cos[start:]<\/code>、<code>model(idx[:, -1:], cache)<\/code>、<code>output += vec<\/code>，不 return、pre-hook，参数原样传下去，结果和参考答案一样（<code>output += vec<\/code> 原地修改，测试都在 <code>no_grad<\/code> 下跑，效果一样，见坑 11）；“去掉 <code>@torch.no_grad()<\/code>” 结果也一样，只是白建计算图。“pre-hook 只返回 <code>(args[0] + vec,)<\/code>” 是真错，挂 1 个，靠查每层缓存存了几个字抓到（坑 11）。② 26 种挂了的里面有 15 种只挂 1 个：生成循环、hook 写错，写出来的字常常照样对，只有专门数“喂了几个字”“挂了几个 hook”的测试看得出来。③ 缓存的错，测试不止比结果，还去看缓存里存了什么：先存再转、先复制再存，输出都对，是查缓存内容才抓到的。④ 一个错常常让好几个测试一起挂，先看直接查这个函数的那个。报错里多半写了先看哪个：<code>test_attention_with_cache_matches_full<\/code> 说“先看 test_causal_mask、test_kv_cache_update 过没过”，<code>test_add_to_residual<\/code> 比生成的字时说“先看 test_generate_cached_matches_generate 过没过”。缓存那边的错（mask 写错、<code>update<\/code> 没存回去或返回值没接住、RoPE 没挪、start 用错层）也会让 <code>test_add_to_residual<\/code> 挂，可报的是“不挂 hook 时，有缓存和没缓存就不一样：先把 test_model_with_cache_matches_full 改对”，和 hook 无关；“挂着 hook 时……”那几条只在缓存本身没问题时才出现。<code>test_runs_on_accelerator<\/code> 挂的时候，如果它说“CPU 上有缓存和没缓存就不一样”，先把 <code>test_model_with_cache_matches_full<\/code> 改对。"
+  },
+  "lines": []
+ }
+];
+
+const SHAPE_SECTIONS = [
+ {
+  "title": "1. 带偏移的因果 mask",
+  "range": "白板 1.3 节",
+  "summary": "<code>.int()<\/code> 只是为了打印成 0、1。",
+  "lines": [
+   [
+    1,
+    "from solutions.day7_solution import *",
+    "导入参考答案。"
+   ],
+   [
+    2,
+    "causal_mask(2, 5).int()",
+    "<span class='shape-tag'>[2, 5]<\/span> <strong>[[1, 1, 1, 1, 0], [1, 1, 1, 1, 1]]<\/strong>：缓存里 3 个字，又来 2 个。和白板 1.3 节、<code>run_day7.py<\/code> 实验 0 一样。"
+   ],
+   [
+    3,
+    "causal_mask(2, 5).sum(dim=-1)",
+    "<strong>[4, 5]<\/strong>：位置 3 能看 4 个字（0–3），位置 4 能看 5 个。"
+   ],
+   [
+    4,
+    "torch.ones(2, 5, dtype=torch.bool).tril().int()",
+    "坑 1 的写法，对角线没挪：<strong>[[1, 0, 0, 0, 0], [1, 1, 0, 0, 0]]<\/strong>。",
+    "位置 3 只看得到位置 0，位置 4 只看得到 0、1：缓存里的字大半看不到。"
+   ],
+   [
+    5,
+    "torch.ones(2, 5, dtype=torch.bool).tril(diagonal=-3).int()",
+    "对角线挪反了：<strong>全是 0<\/strong>。"
+   ],
+   [
+    6,
+    "causal_mask(4, 4).int()",
+    "<span class='shape-tag'>[4, 4]<\/span> t_q = t_k（预填充）：就是 Day 3 的下三角。"
+   ],
+   [
+    7,
+    "causal_mask(1, 6).int()",
+    "<span class='shape-tag'>[1, 6]<\/span> t_q = 1（解码）：<strong>全是 1<\/strong>。新来的字排在最后，什么都能看。"
+   ],
+   [
+    8,
+    "torch.ones(5, 5, dtype=torch.bool).tril()[3:].int()",
+    "坑 1 里的等价写法：5 × 5 的下三角取最后 2 行，<strong>[[1, 1, 1, 1, 0], [1, 1, 1, 1, 1]]<\/strong>，和第 2 行一样。"
+   ],
+   [
+    9,
+    "stable_softmax(torch.full((1, 5), float(\"-inf\")))",
+    "一整行都是 −inf 时，softmax 是 <strong>[nan, nan, nan, nan, nan]<\/strong>：减掉最大值 −inf，得到 −inf − (−inf) = nan。",
+    "所以 mask 挪反了，模型输出全是 nan，抽字时报错。"
+   ]
+  ]
+ },
+ {
+  "title": "2. 生成一个字：缓存从 [1, 2, 7, 16] 长到 [1, 2, 8, 16]",
+  "range": "Day 6 的模型 · \"ROMEO:\\n\"",
+  "summary": "把 <code>generate_cached<\/code> 的第一步拆开跑：预填充 7 个字，抽一个字，再喂这一个字。",
+  "callout": {
+   "type": "info",
+   "html": "<strong>12,288 字节 = 8 个字 × 1,536：<\/strong>6 层，每层 k、v 两个 <code>[1, 2, 8, 16]<\/code> 的 float32 张量，一共 12 × 256 个数 × 4 字节。每多一个字，多 1,536 字节（白板 1.2 节）。"
+  },
+  "lines": [
+   [
+    1,
+    "from solutions.day7_solution import *",
+    "导入参考答案。"
+   ],
+   [
+    2,
+    "tok = CharTokenizer(open(\"data/tinyshakespeare.txt\", encoding=\"utf-8\").read())",
+    "字表：65 个字，和训练时一样。"
+   ],
+   [
+    3,
+    "model = load_model(\"data/day6_model.pt\")",
+    "读 Day 6 训练好的模型，在 CPU 上，eval 模式。"
+   ],
+   [
+    4,
+    "model.config",
+    "<strong>{'vocab_size': 65, 'd_model': 128, 'n_layers': 6, 'n_heads': 8, 'n_kv_heads': 2}<\/strong>：head_dim = 128 / 8 = 16。"
+   ],
+   [
+    5,
+    "idx = torch.tensor([tok.encode(\"ROMEO:\\n\")])",
+    "<span class='shape-tag'>[1, 7]<\/span> <strong>[[30, 27, 25, 17, 27, 10, 0]]<\/strong>：R O M E O : \\n。"
+   ],
+   [
+    6,
+    "cache = KVCache(len(model.blocks))",
+    "6 层的缓存。"
+   ],
+   [
+    7,
+    "cache.k",
+    "<strong>[None, None, None, None, None, None]<\/strong>：还没存过。"
+   ],
+   [
+    8,
+    "logits = model(idx, cache)",
+    "<span class='shape-tag'>[1, 7, 65]<\/span> 预填充：整段前文过一遍。"
+   ],
+   [
+    9,
+    "cache.k[0].shape, cache.v[5].shape",
+    "<strong>[1, 2, 7, 16]、[1, 2, 7, 16]<\/strong>：第 0 层的 k、第 5 层的 v，每层都存满了 7 个字。",
+    "B = 1，2 个 KV 头，7 个字，head_dim = 16。"
+   ],
+   [
+    10,
+    "[cache.length(i) for i in range(6)]",
+    "<strong>[7, 7, 7, 7, 7, 7]<\/strong>。"
+   ],
+   [
+    11,
+    "torch.manual_seed(0)",
+    "固定随机数，和 <code>run_day7.py<\/code> 实验 1 一样。"
+   ],
+   [
+    12,
+    "nxt = torch.multinomial(stable_softmax(logits[:, -1, :]), 1)",
+    "<span class='shape-tag'>[1, 1]<\/span> 用最后一个位置的 logits 抽一个字：<strong>[[32]]<\/strong>。"
+   ],
+   [
+    13,
+    "tok.decode(nxt[0].tolist())",
+    "<strong>'T'<\/strong>：和实验 1 写出来的第一个字一样（\"Thy father…\"）。"
+   ],
+   [
+    14,
+    "logits = model(nxt, cache)",
+    "<span class='shape-tag'>[1, 1, 65]<\/span> 解码：只喂 T 一个字。"
+   ],
+   [
+    15,
+    "cache.k[0].shape",
+    "<strong>[1, 2, 8, 16]<\/strong>：每一层都接上了 T 的 k、v。"
+   ],
+   [
+    16,
+    "full = model(torch.cat([idx, nxt], dim=1))",
+    "<span class='shape-tag'>[1, 8, 65]<\/span> 对照：不用缓存，把 8 个字整段重算一遍。"
+   ],
+   [
+    17,
+    "(logits[0, -1] - full[0, -1]).abs().max()",
+    "<strong>2.86e-06<\/strong>：T 这个位置的 65 个 logits，两种算法最多差这么多。",
+    "不是 0：一次算 8 个字和一次算 1 个字，矩阵乘法里加法的顺序不一样，float32 的舍入误差不一样。实验 1 的 128 个字最多差 1.1e-05。"
+   ],
+   [
+    18,
+    "sum(t.numel() * t.element_size() for t in cache.k + cache.v)",
+    "<strong>12288<\/strong>：缓存里所有张量一共多少字节。"
+   ]
+  ]
+ },
+ {
+  "title": "3. 注意力里面：新来一个字，scores 是 [B, 8, 1, t + 1]",
+  "range": "第 0 层 · 缓存里 7 个字 + T",
+  "summary": "接着上一节，把第 0 层的 <code>MultiHeadAttention.forward<\/code>（答案 L47–L59）对 T 这一个字手动走一遍，和缓存里存的对一下。缓存里已经有 t = 7 个字，scores 是 <code>[1, 8, 1, 8]<\/code>。",
+  "lines": [
+   [
+    1,
+    "attn = model.blocks[0].attn",
+    "第 0 层的注意力。"
+   ],
+   [
+    2,
+    "x = model.blocks[0].attn_norm(model.embed(nxt))",
+    "<span class='shape-tag'>[1, 1, 128]<\/span> 第 0 层注意力的输入：T 的 Embedding 过 <code>attn_norm<\/code>（Pre-Norm）。"
+   ],
+   [
+    3,
+    "start = 7",
+    "答案 L47：缓存里已经有 7 个字，T 在位置 7。"
+   ],
+   [
+    4,
+    "q = split_heads(attn.q_norm(attn.q_proj(x)), attn.n_heads)",
+    "<span class='shape-tag'>[1, 8, 1, 16]<\/span> 答案 L48：8 个 Q 头，1 个字。"
+   ],
+   [
+    5,
+    "k = split_heads(attn.k_norm(attn.k_proj(x)), attn.n_kv_heads)",
+    "<span class='shape-tag'>[1, 2, 1, 16]<\/span> 答案 L49：2 个 KV 头。"
+   ],
+   [
+    6,
+    "cos, sin = rope_cos_sin(start + x.shape[1], attn.head_dim, attn.rope_base)",
+    "<span class='shape-tag'>[8, 16]<\/span> 答案 L52：表算到 start + T = 8 行。"
+   ],
+   [
+    7,
+    "cos, sin = cos[start:], sin[start:]",
+    "<span class='shape-tag'>[1, 16]<\/span> 答案 L53：只要第 7 行。",
+    "cos 的前 4 个数实测 [0.754, −0.599, 0.765, 0.976]：cos(7 × 1)、cos(7 × 0.316)、cos(7 × 0.1)、cos(7 × 0.0316)，每对维度一个频率（Day 5）。"
+   ],
+   [
+    8,
+    "q, k = apply_rope(q, cos, sin), apply_rope(k, cos, sin)",
+    "答案 L54：q、k 都按位置 7 转。"
+   ],
+   [
+    9,
+    "(k - cache.k[0][:, :, 7:]).abs().max()",
+    "<strong>0.0<\/strong>：手算的 k 和缓存里第 7 格（第 8 个字）一模一样：存进去的是转过的 k。"
+   ],
+   [
+    10,
+    "k_all = torch.cat([cache.k[0][:, :, :7], k], dim=-2)",
+    "<span class='shape-tag'>[1, 2, 8, 16]<\/span> 答案 L39：缓存里前 7 个，接上 T 的。"
+   ],
+   [
+    11,
+    "scores = q @ repeat_kv(k_all, 4).transpose(-2, -1) / math.sqrt(attn.head_dim)",
+    "<span class='shape-tag'>[1, 8, 1, 8]<\/span> 答案 L22：<code>repeat_kv<\/code> 把 k 复制成 8 个头 <code>[1, 8, 8, 16]<\/code>，q @ kᵀ。<strong>[B, 8, 1, t + 1]<\/strong>，t = 7。",
+    "第 0 个头的前 4 个分数 [1.037, 1.785, 1.901, 1.924]。不用缓存时，这一步是 <code>[1, 8, 8, 8]<\/code>：8 个字两两打分，有用的只有最后一行。"
+   ],
+   [
+    12,
+    "causal_mask(1, 8)",
+    "<span class='shape-tag'>[1, 8]<\/span> 全是 True：只来一个字时，mask 什么都不挡。"
+   ],
+   [
+    13,
+    "out, w = attention(q, repeat_kv(k_all, 4), repeat_kv(cache.v[0], 4))",
+    "现成的 <code>attention<\/code>：out <span class='shape-tag'>[1, 8, 1, 16]<\/span>，权重 <span class='shape-tag'>[1, 8, 1, 8]<\/span>。"
+   ],
+   [
+    14,
+    "w[0, 0, 0]",
+    "第 0 个头，T 分给 8 个字的权重：<strong>[0.082, 0.174, 0.195, 0.200, 0.084, 0.079, 0.064, 0.122]<\/strong>，加起来是 1。",
+    "最后一个 0.122 是 T 自己。"
+   ],
+   [
+    15,
+    "merge_heads(out).shape",
+    "<span class='shape-tag'>[1, 1, 128]<\/span> 答案 L59 的合头：每次返回的字数和喂进来的一样。"
+   ]
+  ]
+ },
+ {
+  "title": "4. 生成 1000 个字，喂进模型多少个字；缓存多大",
+  "range": "白板 1.1、1.2 节",
+  "summary": "先算，再用一个挂在 Embedding 上的 hook 数一数参考答案实际喂了多少：模型每被调用一次，Embedding 就算一次，hook 记下这次有几个字。",
+  "callout": {
+   "type": "info",
+   "html": "<strong>为什么是 1,007 不是 1,006：<\/strong>参考答案的循环每一圈都是“抽一个字，再喂进去”。第 1000 圈抽完第 1000 个字，又把它喂了一次，算出的 logits 没人用。最少只要 1,006 个（白板 1.1 节、<code>run_day7.py<\/code> 实验 2 打印的就是这个数）。不用缓存的 <code>model.generate<\/code> 是“喂进去，再抽”，最后一圈抽完就停，所以正好 7 + 8 + … + 1006 = 506,500 个。"
+  },
+  "lines": [
+   [
+    1,
+    "sum(7 + i for i in range(1000))",
+    "<strong>506500<\/strong>：不用缓存，第 i 步把整段 7 + i 个字喂进去（i 从 0 到 999）。",
+    "也就是 7 × 1000 + (0 + 1 + … + 999) = 7,000 + 499,500。"
+   ],
+   [
+    2,
+    "7 + 999",
+    "<strong>1006<\/strong>：用缓存，最少只要预填充 7 个，再喂 999 个新字。"
+   ],
+   [
+    3,
+    "fed = []",
+    "记每次喂了几个字。"
+   ],
+   [
+    4,
+    "h = model.embed.register_forward_hook(lambda mod, inp, out: fed.append(out.shape[1]))",
+    "hook 挂在 Embedding 上：<code>out<\/code> 是 <code>[B, T, D]<\/code>，<code>out.shape[1]<\/code> 就是这次的字数。lambda 里 <code>fed.append<\/code> 返回 None，hook 只是“看”。"
+   ],
+   [
+    5,
+    "torch.manual_seed(0)",
+    "固定随机数。"
+   ],
+   [
+    6,
+    "out = generate_cached(model, idx, 1000)",
+    "<span class='shape-tag'>[1, 1007]<\/span> 生成 1000 个字。",
+    "比训练时的 128 长很多，后面写的字会乱，这里只数数。"
+   ],
+   [
+    7,
+    "h.remove()",
+    "摘掉 hook。"
+   ],
+   [
+    8,
+    "len(fed), fed[:4], sum(fed)",
+    "<strong>(1001, [7, 1, 1, 1], 1007)<\/strong>：调用 1001 次，第一次 7 个，之后每次 1 个，一共 1,007 个。"
+   ],
+   [
+    9,
+    "out.shape",
+    "<strong>[1, 1007]<\/strong>：7 + 1000。"
+   ],
+   [
+    10,
+    "2 * 6 * 2 * 16",
+    "<strong>384<\/strong>：每个字，k、v 两份 × 6 层 × 2 个 KV 头 × 16 个数。"
+   ],
+   [
+    11,
+    "2 * 6 * 2 * 16 * 4",
+    "<strong>1536<\/strong>：float32 每个数 4 字节。"
+   ],
+   [
+    12,
+    "1536 * 1000 / 1e6, 1536 * 1000 * 8 // 2 / 1e6",
+    "<strong>(1.536, 6.144)<\/strong>：1000 个字的缓存是 1.54 MB；先复制成 8 个头再存（坑 5），是 6.14 MB。"
+   ],
+   [
+    13,
+    "sum(p.numel() for p in model.parameters()) * 4 / 1e6",
+    "<strong>4.270848<\/strong>：模型本身 1,067,712 个参数，4.27 MB。1000 个字的缓存是模型的三分之一多。"
+   ]
+  ]
+ },
+ {
+  "title": "5. hook：读出每一层，在第 2 层出口加一个向量",
+  "range": "白板 1.4、1.5 节",
+  "summary": "接着用同一个模型。先用 <code>capture_residuals<\/code> 读 “hear me spea” 每一层的残差流（实验 3 的第一个例子）；再用 <code>add_to_residual<\/code> 在第 2 层出口加一个随机向量，和手算的对一下，看 hook 挂在了哪儿。",
+  "lines": [
+   [
+    1,
+    "W = model.embed.weight",
+    "<span class='shape-tag'>[65, 128]<\/span> Embedding 的表，也是 LM Head（共享权重）。"
+   ],
+   [
+    2,
+    "x = torch.tensor([tok.encode(\"First Citizen:\\nBefore we proceed any further, hear me spea\")])",
+    "<span class='shape-tag'>[1, 58]<\/span> 实验 3 的第一个例子，58 个字，下一个字应该是 k。"
+   ],
+   [
+    3,
+    "rs = capture_residuals(model, x)",
+    "7 个 <span class='shape-tag'>[1, 58, 128]<\/span>：Embedding 出来的，加上 6 层出口。"
+   ],
+   [
+    4,
+    "len(rs), rs[0].shape, rs[6].shape",
+    "<strong>(7, [1, 58, 128], [1, 58, 128])<\/strong>。"
+   ],
+   [
+    5,
+    "sum(len(mod._forward_hooks) for mod in model.modules())",
+    "<strong>0<\/strong>：hook 都摘干净了。"
+   ],
+   [
+    6,
+    "[round(h[0, -1].norm().item(), 1) for h in rs]",
+    "最后一个位置的残差流有多长：<strong>[1.1, 9.1, 12.6, 21.5, 28.6, 33.0, 42.5]<\/strong>。",
+    "每一层都往残差流里加东西，越来越长。norm_f 会把它拉回同样的大小，所以读每一层时都要先过 norm_f。"
+   ],
+   [
+    7,
+    "[tok.decode([int((model.norm_f(h[0, -1]) @ W.T).argmax())]) for h in rs]",
+    "每一层出口接上 norm_f 和 LM Head，最可能的字：<strong>['a', 'r', 'r', 'r', 'k', 'k', 'k']<\/strong>。",
+    "Embedding 那一行猜 a，就是当前这个字自己（白板 1.4 节）；第 1–3 层猜 r（“ea” 后面常接 r）；第 4 层才换成 k。"
+   ],
+   [
+    8,
+    "[round(stable_softmax(model.norm_f(h[0, -1]) @ W.T)[tok.encode(\"k\")[0]].item(), 2) for h in rs]",
+    "P(k)：<strong>[0.0, 0.01, 0.01, 0.28, 0.84, 0.99, 0.99]<\/strong>。和实验 3 一样。"
+   ],
+   [
+    9,
+    "(model.norm_f(rs[-1]) @ W.T - model(x)).abs().max()",
+    "<strong>0.0<\/strong>：最后一个（第 6 层出口）接上 norm_f 和 LM Head，就是模型的 logits，一点不差。"
+   ],
+   [
+    10,
+    "torch.manual_seed(0)",
+    "固定随机数。"
+   ],
+   [
+    11,
+    "vec = torch.randn(128)",
+    "<span class='shape-tag'>[128]<\/span> 一个随机向量，只是为了看 hook 加在了哪儿（实验 4 的人名方向见标签页 5 实验 D）。"
+   ],
+   [
+    12,
+    "handle = add_to_residual(model, 2, vec)",
+    "在第 2 层出口加 vec。"
+   ],
+   [
+    13,
+    "len(model.blocks[1]._forward_hooks), len(model.embed._forward_hooks)",
+    "<strong>(1, 0)<\/strong>：hook 挂在 <code>blocks[1]<\/code> 上（第 2 层），Embedding 上没有。"
+   ],
+   [
+    14,
+    "with_hook = model(x)",
+    "<span class='shape-tag'>[1, 58, 65]<\/span> 挂着 hook 跑一遍。"
+   ],
+   [
+    15,
+    "handle.remove()",
+    "摘掉。"
+   ],
+   [
+    16,
+    "h = model.blocks[1](model.blocks[0](model.embed(x))) + vec",
+    "<span class='shape-tag'>[1, 58, 128]<\/span> 手算：Embedding → 第 1 层 → 第 2 层，出口加 vec。<code>[1, 58, 128] + [128]<\/code>，每个位置都加。"
+   ],
+   [
+    17,
+    "for blk in model.blocks[2:]: h = blk(h)",
+    "接着过第 3–6 层（<code>blocks[2:]<\/code>）。一行的 for 循环。"
+   ],
+   [
+    18,
+    "(with_hook - model.norm_f(h) @ W.T).abs().max()",
+    "<strong>0.0<\/strong>：挂 hook 算的和手算的一模一样。"
+   ],
+   [
+    19,
+    "(model(x) - model.norm_f(rs[-1]) @ W.T).abs().max()",
+    "<strong>0.0<\/strong>：摘掉 hook 以后，模型回到原样。"
+   ]
+  ]
+ }
+];
+
+// 实验数据：tools/day7_run_output.txt（实验 1–4），实验 D 的细网格用 run_day7.py 同样的写法补算
+const D7 = {"prompt": "ROMEO:\n", "exp1Text": "Thy father have you made a merry brother,\nTherefore humble thither records of bleed\nFor soul him; that's your way, a whi", "kvBytes": 1536, "speed": [["cpu", 100, "0.56", "0.20", "2.7", true], ["cpu", 500, "10.34", "1.83", "5.6", true], ["cpu", 1000, "39.01", "4.15", "9.4", true], ["mps", 100, "2.39", "1.00", "2.4", true], ["mps", 500, "15.73", "6.90", "2.3", true], ["mps", 1000, "38.65", "11.89", "3.2", true]], "lens": [{"prompt": "First Citizen:\nBefore we proceed any further, hear me spea", "target": "k", "rows": [["Embedding", "0.00", [["a", "1.00"], ["e", "0.00"], ["o", "0.00"]]], ["第 1 层", "0.01", [["r", "0.93"], ["d", "0.02"], ["g", "0.01"]]], ["第 2 层", "0.01", [["r", "0.76"], ["y", "0.05"], ["c", "0.05"]]], ["第 3 层", "0.28", [["r", "0.35"], ["k", "0.28"], ["i", "0.13"]]], ["第 4 层", "0.84", [["k", "0.84"], ["s", "0.07"], ["i", "0.03"]]], ["第 5 层", "0.99", [["k", "0.99"], ["r", "0.00"], ["s", "0.00"]]], ["第 6 层", "0.99", [["k", "0.99"], ["r", "0.01"], ["l", "0.00"]]]]}, {"prompt": "ROMEO:\nI do not know what you mean.\n\nJULI", "target": "E", "rows": [["Embedding", "0.00", [["I", "1.00"], ["E", "0.00"], ["O", "0.00"]]], ["第 1 层", "0.07", [["I", "0.76"], ["N", "0.10"], ["E", "0.07"]]], ["第 2 层", "0.18", [["I", "0.61"], ["E", "0.18"], ["N", "0.07"]]], ["第 3 层", "0.48", [["E", "0.48"], ["I", "0.21"], ["N", "0.10"]]], ["第 4 层", "0.45", [["E", "0.45"], ["a", "0.29"], ["I", "0.11"]]], ["第 5 层", "0.94", [["E", "0.94"], ["a", "0.03"], ["p", "0.01"]]], ["第 6 层", "1.00", [["E", "1.00"], ["N", "0.00"], ["M", "0.00"]]]]}, {"prompt": "JULIET:\nO Romeo, Romeo! wherefore art thou", "target": " ", "rows": [["Embedding", "0.00", [["u", "1.00"], ["o", "0.00"], ["r", "0.00"]]], ["第 1 层", "0.00", [["g", "0.60"], ["s", "0.14"], ["r", "0.08"]]], ["第 2 层", "0.00", [["g", "0.69"], ["s", "0.09"], ["u", "0.04"]]], ["第 3 层", "0.00", [["g", "0.87"], ["n", "0.04"], ["r", "0.01"]]], ["第 4 层", "0.07", [["g", "0.73"], [" ", "0.07"], ["n", "0.05"]]], ["第 5 层", "0.13", [["g", "0.63"], [" ", "0.13"], ["r", "0.06"]]], ["第 6 层", "0.76", [[" ", "0.76"], [",", "0.12"], ["?", "0.04"]]]]}], "grid": [{"a": 0.0, "up": 0.14815789461135864, "top": [["l", 0.5458498597145081], ["f", 0.06354621052742004], ["s", 0.051031745970249176], ["L", 0.043302446603775024], ["c", 0.03282977268099785]]}, {"a": 0.1, "up": 0.14846143126487732, "top": [["l", 0.6149154901504517], ["L", 0.0470697283744812], ["f", 0.044632092118263245], ["s", 0.040296103805303574], ["c", 0.029307397082448006]]}, {"a": 0.2, "up": 0.14478562772274017, "top": [["l", 0.6675356030464172], ["L", 0.04865273833274841], ["s", 0.031718190759420395], ["f", 0.031176721677184105], ["c", 0.02659755013883114]]}, {"a": 0.3, "up": 0.14691227674484253, "top": [["l", 0.6940272450447083], ["L", 0.05049586668610573], ["s", 0.025767242535948753], ["c", 0.024885673075914383], ["f", 0.022956784814596176]]}, {"a": 0.4, "up": 0.1704237312078476, "top": [["l", 0.6790000200271606], ["L", 0.05631038174033165], ["c", 0.024287601932883263], ["C", 0.024080585688352585], ["s", 0.022443849593400955]]}, {"a": 0.5, "up": 0.24741770327091217, "top": [["l", 0.5908251404762268], ["L", 0.0704694464802742], ["C", 0.0337291955947876], ["P", 0.03134772926568985], ["c", 0.023981710895895958]]}, {"a": 0.6, "up": 0.4252897799015045, "top": [["l", 0.4006384611129761], ["L", 0.09077639877796173], ["C", 0.05513641983270645], ["P", 0.054807230830192566], ["G", 0.045033425092697144]]}, {"a": 0.7, "up": 0.6340234875679016, "top": [["l", 0.2148369997739792], ["L", 0.09903111308813095], ["P", 0.07811769098043442], ["G", 0.07371480017900467], ["C", 0.07080040127038956]]}, {"a": 0.8, "up": 0.7655031681060791, "top": [["l", 0.12119930237531662], ["L", 0.0990462452173233], ["G", 0.0910431444644928], ["P", 0.08691757172346115], ["M", 0.0751076266169548]]}, {"a": 0.9, "up": 0.8450966477394104, "top": [["L", 0.09877307713031769], ["G", 0.09861532598733902], ["I", 0.08969879150390625], ["P", 0.08540181070566177], ["M", 0.07804686576128006]]}, {"a": 1.0, "up": 0.9024909138679504, "top": [["I", 0.153769850730896], ["G", 0.09881412982940674], ["L", 0.09680101275444031], ["P", 0.07659124583005905], ["E", 0.07650885730981827]]}, {"a": 1.1, "up": 0.9445104598999023, "top": [["I", 0.23703907430171967], ["O", 0.10182831436395645], ["G", 0.09174211323261261], ["L", 0.09164779633283615], ["E", 0.07908166199922562]]}, {"a": 1.2, "up": 0.9713578820228577, "top": [["I", 0.32729363441467285], ["O", 0.12669673562049866], ["L", 0.08370330929756165], ["G", 0.07904908061027527], ["E", 0.07616125047206879]]}, {"a": 1.3, "up": 0.9858984351158142, "top": [["I", 0.4107845723628998], ["O", 0.14831852912902832], ["L", 0.0744331106543541], ["E", 0.07007674872875214], ["G", 0.06414216756820679]]}, {"a": 1.4, "up": 0.992971658706665, "top": [["I", 0.48019522428512573], ["O", 0.16620245575904846], ["L", 0.06530270725488663], ["E", 0.06300157308578491], ["G", 0.04989293962717056]]}, {"a": 1.5, "up": 0.9962875843048096, "top": [["I", 0.5336922407150269], ["O", 0.18079480528831482], ["L", 0.05737698823213577], ["E", 0.05618911609053612], ["G", 0.037704721093177795]]}, {"a": 1.6, "up": 0.9978610277175903, "top": [["I", 0.5721639394760132], ["O", 0.19246891140937805], ["L", 0.051225434988737106], ["E", 0.050400152802467346], ["G", 0.027990244328975677]]}, {"a": 1.7, "up": 0.9986346960067749, "top": [["I", 0.5979756116867065], ["O", 0.20126046240329742], ["L", 0.04703877493739128], ["E", 0.04613078758120537], ["G", 0.020663997158408165]]}, {"a": 1.8, "up": 0.9990249276161194, "top": [["I", 0.6143465042114258], ["O", 0.20689761638641357], ["L", 0.044748399406671524], ["E", 0.043607521802186966], ["A", 0.018430156633257866]]}, {"a": 1.9, "up": 0.9992138147354126, "top": [["I", 0.6244142055511475], ["O", 0.20922696590423584], ["L", 0.04409516975283623], ["E", 0.04281693696975708], ["A", 0.017191527411341667]]}, {"a": 2.0, "up": 0.9992827773094177, "top": [["I", 0.6303869485855103], ["O", 0.20857597887516022], ["L", 0.04473240673542023], ["E", 0.04361788555979729], ["A", 0.016256636008620262]]}], "vNorm": "8.1", "hNorm": "16.4", "steerTail": "t you mean, my good ", "steerRestore": "0.15", "steerGen": [[0, "contract.\n\nARCHBISHOP OF GAUNT:\nAy, in the strenges of Buckingham,\nThat the othe"], [1, "LunIZENENIA:\nWhy:\nLeTHURD:\nTen:\nAy, I wINIUS:\nBe you are.\n\nKING EDWARD IV:\nSomY "], [2, "I:\nNARUTUS:\nROLIXI:\nWeLHELLIURE:\nULINIUS:\nVIRLIUMERLARIO:\nOLINUS:\nGrURIO:\nKIRIOL"]], "steerGenN": 80};
+
+function escapeHtml(s) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+const PY_KEYWORDS = new Set([
+  "import", "from", "as", "class", "def", "return", "if", "else", "elif",
+  "for", "in", "not", "and", "or", "assert", "True", "False", "None",
+  "try", "except", "pass", "with", "lambda", "is"
+]);
+
+const PY_TOKEN_RE = /("""[\s\S]*?"""|"""[\s\S]*$|^[^"]*"""|f?"(?:\\.|[^"\\])*"|f?'(?:\\.|[^'\\])*'|#.*$|@[A-Za-z_][\w.]*|\b\d+(?:\.\d+)?(?:e[+-]?\d+)?\b|\b[A-Za-z_]\w*\b)/gm;
+
+function highlightPython(line, inDocstring) {
+  if (!line) return { html: "&nbsp;", inDocstring };
+  const tripleCount = (line.match(/"""/g) || []).length;
+  if (inDocstring) {
+    const nextState = tripleCount % 2 === 1 ? false : true;
+    return { html: `<span class="tok-str">${escapeHtml(line)}</span>`, inDocstring: nextState };
+  }
+  if (line.trimStart().startsWith('"""')) {
+    const nextState = tripleCount === 1 ? true : false;
+    return { html: `<span class="tok-str">${escapeHtml(line)}</span>`, inDocstring: nextState };
+  }
+
+  let out = "";
+  let last = 0;
+  let prevWord = "";
+  PY_TOKEN_RE.lastIndex = 0;
+  let m;
+  while ((m = PY_TOKEN_RE.exec(line)) !== null) {
+    if (m.index > last) out += escapeHtml(line.slice(last, m.index));
+    const tok = m[0];
+    const esc = escapeHtml(tok);
+    if (tok.startsWith("#")) {
+      out += `<span class="tok-cmt">${esc}</span>`;
+    } else if (tok.startsWith('"') || tok.startsWith("'") || tok.startsWith('f"') || tok.startsWith("f'")) {
+      out += `<span class="tok-str">${esc}</span>`;
+    } else if (tok.startsWith("@")) {
+      out += `<span class="tok-dec">${esc}</span>`;
+    } else if (/^\d/.test(tok)) {
+      out += `<span class="tok-num">${esc}</span>`;
+    } else if (PY_KEYWORDS.has(tok)) {
+      out += `<span class="tok-kw">${esc}</span>`;
+      prevWord = tok;
+    } else if (prevWord === "class") {
+      out += `<span class="tok-cls">${esc}</span>`;
+      prevWord = "";
+    } else if (prevWord === "def") {
+      out += `<span class="tok-fn">${esc}</span>`;
+      prevWord = "";
+    } else {
+      out += esc;
+      prevWord = "";
+    }
+    last = m.index + tok.length;
+  }
+  if (last < line.length) out += escapeHtml(line.slice(last));
+  return { html: out, inDocstring: false };
+}
+
+function renderSections(containerId, sections) {
+  const root = document.getElementById(containerId);
+  let inDoc = false;
+  root.innerHTML = sections.map(sec => {
+    const rows = sec.lines.map(([ln, code, note, example]) => {
+      const res = highlightPython(code, inDoc);
+      inDoc = res.inDocstring;
+      const isBlank = code.trim() === "";
+      const exBlock = example
+        ? `<div class="ex"><span class="ex-tag">举例</span>${example}</div>`
+        : "";
+      return `
+        <tr class="line-row ${isBlank ? "blank-row" : ""}" data-ln="${ln}">
+          <td class="code-cell"><div class="code-inner"><span class="ln">${ln}</span><span class="src">${res.html}</span></div></td>
+          <td class="note-cell">${isBlank ? "（空行）" : note + exBlock}</td>
+        </tr>
+      `;
+    }).join("");
+
+    const callout = [].concat(sec.callout || [])
+      .map(c => `<div class="callout ${c.type}">${c.html}</div>`)
+      .join("");
+
+    return `
+      <section class="section-card">
+        <div class="section-head">
+          <h2>${sec.title}</h2>
+          <span class="range">${sec.range}</span>
+        </div>
+        <div class="section-summary">${sec.summary}</div>
+        <table class="line-table"><tbody>${rows}</tbody></table>
+        ${callout}
+      </section>
+    `;
+  }).join("");
+
+  root.addEventListener("click", (e) => {
+    const row = e.target.closest(".line-row");
+    if (!row || row.classList.contains("blank-row")) return;
+    const wasSelected = row.classList.contains("selected");
+    root.querySelectorAll(".line-row.selected").forEach(r => r.classList.remove("selected"));
+    if (!wasSelected) row.classList.add("selected");
+  });
+}
+
+renderSections("tab-sol", SOL_SECTIONS);
+renderSections("tab-todo", TODO_SECTIONS);
+renderSections("tab-pit", PIT_SECTIONS);
+renderSections("tab-shape", SHAPE_SECTIONS);
+
+// Tabs
+document.querySelectorAll(".tab-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+  });
+});
+
+// Toggle Examples
+const toggleExBtn = document.getElementById("toggle-ex");
+toggleExBtn.addEventListener("click", () => {
+  const hidden = document.body.classList.toggle("hide-ex");
+  toggleExBtn.textContent = hidden ? "显示举例" : "隐藏举例";
+});
+// ---------- Day 7 互动实验 ----------
+// D7（实验数据）由 build.py 从 tools/day7_run_output.txt 等文件生成，放在这段代码前面。
+function fmtInt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
+function dispCh(c) { return c === " " ? "␣" : c === "\n" ? "\\n" : c; }
+function escCh(c) { return c.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+const shapeS = a => "[" + a.join(", ") + "]";
+
+// ===== 实验 A：带偏移的因果 mask =====
+// 和 causal_mask 一样：torch.ones(t_q, t_k).tril(diagonal=d)，留下 j ≤ i + d 的格子
+function maskDiag(tq, tk, mode) { return mode === "ref" ? tk - tq : mode === "nodiag" ? 0 : tq - tk; }
+function maskMat(tq, tk, mode) {
+  const d = maskDiag(tq, tk, mode);
+  return Array.from({ length: tq }, (_, i) => Array.from({ length: tk }, (_, j) => j <= i + d));
+}
+const mkState = { q: 2, k: 5, mode: "ref" };
+const mkQ = document.getElementById("mk-q"), mkK = document.getElementById("mk-k");
+function updateMk() {
+  const { q, k, mode } = mkState;
+  mkQ.value = q; mkK.value = k;
+  document.getElementById("mk-q-val").textContent = `t_q = ${q}`;
+  document.getElementById("mk-k-val").textContent = `t_k = ${k}`;
+  document.querySelectorAll(".mk-mode").forEach(b => b.classList.toggle("on", b.dataset.mode === mode));
+  document.querySelectorAll(".mk-preset").forEach(b => b.classList.toggle("on", +b.dataset.q === q && +b.dataset.k === k));
+  const c = k - q, M = maskMat(q, k, mode), R = maskMat(q, k, "ref");
+  let ndiff = 0;
+  let h = "<table class=\"mask-table\"><tr><th></th>";
+  if (c > 0) h += `<th colspan="${c}" class="cached-h">缓存里的 ${c} 个</th>`;
+  h += `<th colspan="${q}" class="new-h">新来的 ${q} 个</th></tr><tr><th></th>`;
+  for (let j = 0; j < k; j++) h += `<th class="${j < c ? "cached-h" : "new-h"}">${j}</th>`;
+  h += "</tr>";
+  M.forEach((row, i) => {
+    h += `<tr><th class="row-head">位置 ${c + i}</th>`;
+    row.forEach((v, j) => {
+      const diff = v !== R[i][j];
+      if (diff) ndiff++;
+      h += `<td class="mcell ${v ? "on" : "off"}${j < c ? " cached" : ""}${diff ? " picked" : ""}">${v ? 1 : 0}</td>`;
+    });
+    h += "</tr>";
+  });
+  document.getElementById("mk-grid").innerHTML = h + "</table>";
+  const d = maskDiag(q, k, mode), counts = M.map(r => r.filter(Boolean).length);
+  const dS = d < 0 ? "−" + (-d) : String(d);
+  document.getElementById("mk-calc").innerHTML = `
+    <span class="k">缓存里</span><span class="v">${c} 个字${c === 1 ? "（位置 0）" : c ? `（位置 0–${c - 1}）` : ""}</span>
+    <span class="k">新来的</span><span class="v">${q} 个字（位置 ${q === 1 ? c : `${c}–${k - 1}`}）</span>
+    <span class="k">这样写</span><span class="v"><code>torch.ones(${q}, ${k}, dtype=torch.bool).tril(diagonal=${dS})</code></span>
+    <span class="k">每一行能看几个</span><span class="v">[${counts.join(", ")}]</span>
+    <span class="k">一共几个 1</span><span class="v">${counts.reduce((a, b) => a + b, 0)} / ${q * k}</span>` +
+    (mode === "ref" ? "" : `<span class="k">和参考答案不一样的格子</span><span class="v"><strong>${ndiff}</strong> 个（蓝框）</span>`);
+  const note = document.getElementById("mk-note");
+  if (mode === "ref") {
+    note.className = "lab-note good";
+    if (q === k) note.innerHTML = `t_q = t_k：缓存是空的，对角线不用挪，就是 Day 3 的 ${k} × ${k} 下三角（预填充、训练、<code>model.generate</code> 都是这种）。`;
+    else if (q === 1) note.innerHTML = `只来 1 个字（解码）：一行，${k} 个全是 1。新来的字排在最后，缓存里的 ${c} 个字和它自己都能看，mask 什么都不挡。`;
+    else note.innerHTML = `对角线往右挪了 t_k − t_q = ${c} 格：第 i 行是位置 ${c} + i，能看第 0 到 ${c} + i 个字。第 0 行有 ${c + 1} 个 1，最后一行全是 1。只有一次来好几个字时，mask 才真的挡住东西：挡住的是“比自己还新的”那几个字。`;
+  } else if (ndiff === 0) {
+    note.className = "lab-note good";
+    note.innerHTML = q === k
+      ? "t_q = t_k，挪 0 格：这种写法这时碰巧也对。所以预填充、<code>model.generate</code> 看不出错，只有用缓存时才露馅。"
+      : "这一次碰巧和参考答案一样。";
+  } else if (mode === "nodiag") {
+    note.className = "lab-note warn";
+    note.innerHTML = `对角线没挪：第 0 行（位置 ${c}）只看得到位置 0，${ndiff} 个本该能看的格子被挡住了，缓存里的字大半看不到。` +
+      (q === 1 ? "只来 1 个字时更糟：新来的字只看得到第一个字，连自己都看不到。第 6 层的模型这样写，logits 实测差 17.9。" : "");
+  } else {
+    const zero = counts.filter(n => n === 0).length;
+    note.className = "lab-note warn";
+    note.innerHTML = `对角线往左挪了 ${c} 格：${ndiff} 个格子不对。` +
+      (zero ? `有 ${zero} 行一个 1 都没有：这一行打分全是 −inf，softmax 以后全是 nan，后面全错，抽字时报错。` : "");
+  }
+}
+function mkSet(which, v) {
+  if (which === "q") { mkState.q = v; if (mkState.k < v) mkState.k = v; }
+  else { mkState.k = v; if (mkState.q > v) mkState.q = v; }
+  updateMk();
+}
+mkQ.addEventListener("input", () => mkSet("q", parseInt(mkQ.value, 10) || 1));
+mkK.addEventListener("input", () => mkSet("k", parseInt(mkK.value, 10) || 1));
+document.querySelectorAll(".mk-mode").forEach(b => b.addEventListener("click", () => { mkState.mode = b.dataset.mode; updateMk(); }));
+document.querySelectorAll(".mk-preset").forEach(b => b.addEventListener("click", () => { mkState.q = +b.dataset.q; mkState.k = +b.dataset.k; updateMk(); }));
+updateMk();
+
+// ===== 实验 B：缓存一步一步长 =====
+// 第 s 步算第 s 个新字的概率。P = 前文字数（7）。这一步结束时一共 t = P − 1 + s 个字
+const KV_P = D7.prompt.length, KV_BYTES = D7.kvBytes;
+function kvStep(s) {
+  const P = KV_P, t = P - 1 + s;
+  return {
+    t,
+    feedNo: t, cumNo: P * s + s * (s - 1) / 2,           // 不用缓存：第 j 步喂 P − 1 + j 个
+    feedYes: s === 1 ? P : 1, cumYes: P + s - 1,          // 用缓存：第 1 步 P 个，之后每步 1 个
+    scoresNo: [1, 8, t, t], scoresYes: s === 1 ? [1, 8, P, P] : [1, 8, 1, t],
+    cellsNo: t * t, cellsYes: s === 1 ? P * P : t,
+    cache: [1, 2, t, 16], bytes: KV_BYTES * t,
+  };
+}
+const kvState = { s: 1 };
+const kvS = document.getElementById("kv-s");
+function kvTextHtml(s) {
+  const gen = D7.exp1Text, P = D7.prompt;
+  const span = (c, cls) => c === "\n" ? `<span class="${cls}">↵</span><br>` : `<span class="${cls}">${escCh(c)}</span>`;
+  let h = [...P].map(c => span(c, "gp")).join("");
+  const upto = Math.min(s - 1, gen.length);
+  h += [...gen.slice(0, upto)].map(c => span(c, "gf")).join("");
+  if (s <= gen.length) h += span(gen[s - 1], "gn");
+  return h;
+}
+function kvChart(s) {
+  const W = 760, L0 = 70, R0 = 730, T0 = 22, B0 = 190, N = 1000, ymax = kvStep(N).cumNo;
+  const X = v => L0 + (R0 - L0) * (v - 1) / (N - 1), Y = v => B0 - (B0 - T0) * v / ymax;
+  let g = `<line x1="${L0}" y1="${B0}" x2="${R0}" y2="${B0}" stroke="#cbd5e1"></line>`;
+  for (const v of [0, 100000, 200000, 300000, 400000, 500000]) g += `<line x1="${L0}" y1="${Y(v).toFixed(1)}" x2="${R0}" y2="${Y(v).toFixed(1)}" stroke="#eef2f7"></line><text class="svg-lab tick" x="${L0 - 8}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end">${fmtInt(v)}</text>`;
+  for (const v of [1, 250, 500, 750, 1000]) g += `<text class="svg-lab tick" x="${X(v).toFixed(1)}" y="${B0 + 16}" text-anchor="middle">${v}</text>`;
+  const pts = f => Array.from({ length: 201 }, (_, i) => Math.max(1, i * 5)).map(v => `${X(v).toFixed(1)},${Y(f(kvStep(v))).toFixed(1)}`).join(" ");
+  g += `<polyline points="${pts(r => r.cumNo)}" fill="none" stroke="#d97706" stroke-width="2.5"></polyline>`;
+  g += `<polyline points="${pts(r => r.cumYes)}" fill="none" stroke="#2563eb" stroke-width="2.5"></polyline>`;
+  const r = kvStep(s), x = X(s);
+  g += `<line x1="${x.toFixed(1)}" y1="${T0}" x2="${x.toFixed(1)}" y2="${B0}" stroke="#94a3b8" stroke-dasharray="4 3"></line>`;
+  g += `<circle cx="${x.toFixed(1)}" cy="${Y(r.cumNo).toFixed(1)}" r="5" fill="#d97706"></circle><circle cx="${x.toFixed(1)}" cy="${Y(r.cumYes).toFixed(1)}" r="5" fill="#2563eb"></circle>`;
+  const right = x > 520, ax = right ? x - 10 : x + 10, anc = right ? "end" : "start";
+  const yYes = Y(r.cumYes) - 8, yNo = Math.min(Math.max(T0 + 12, Y(r.cumNo) - 8), yYes - 15);   // 两个数挨得太近时上下错开
+  g += `<text class="svg-lab" x="${ax.toFixed(1)}" y="${yNo.toFixed(1)}" text-anchor="${anc}" fill="#b45309">不用缓存 ${fmtInt(r.cumNo)}</text>`;
+  g += `<text class="svg-lab" x="${ax.toFixed(1)}" y="${yYes.toFixed(1)}" text-anchor="${anc}" fill="#1d4ed8">用缓存 ${fmtInt(r.cumYes)}</text>`;
+  g += `<text class="svg-lab muted" x="${L0}" y="14">累计喂进模型的字数</text><text class="svg-lab muted" x="${R0}" y="${B0 + 32}" text-anchor="end">第 s 步</text>`;
+  return g;
+}
+function updateKv() {
+  const s = kvState.s, r = kvStep(s);
+  kvS.value = s;
+  document.getElementById("kv-s-val").textContent = `s = ${s}`;
+  document.getElementById("kv-text").innerHTML = kvTextHtml(s) +
+    (s > D7.exp1Text.length ? `<div class="gen-more">……（实验 1 只打印了前 ${D7.exp1Text.length} 个字，后面这里只数数）</div>` : "");
+  const row = (k, a, b) => `<tr><td>${k}</td><td class="mono">${a}</td><td class="mono">${b}</td></tr>`;
+  document.getElementById("kv-table").innerHTML = "<tr><th>第 " + s + " 步</th><th>不用缓存</th><th>用缓存</th></tr>" +
+    row("这一步喂进去", `${fmtInt(r.feedNo)} 个字（整段）`, s === 1 ? `${r.feedYes} 个字（预填充）` : `1 个字（第 ${s - 1} 个新字）`) +
+    row("这一步每层的 scores", shapeS(r.scoresNo), shapeS(r.scoresYes)) +
+    row("每层每个头打几个分", fmtInt(r.cellsNo), fmtInt(r.cellsYes)) +
+    `<tr class="hit"><td>到这一步累计喂进去</td><td class="mono">${fmtInt(r.cumNo)}</td><td class="mono">${fmtInt(r.cumYes)}</td></tr>` +
+    row("调用了几次模型", s, s) +
+    row("缓存：每层的 k、v 各是", "（没有）", shapeS(r.cache)) +
+    row("缓存一共", "0", `${fmtInt(r.bytes)} 字节 = ${fmtInt(KV_BYTES)} × ${r.t}`);
+  document.getElementById("kv-svg").innerHTML = kvChart(s);
+  const note = document.getElementById("kv-note");
+  note.className = "lab-note good";
+  let msg;
+  if (s === 1) msg = `第 1 步两种一样：整段 ${KV_P} 个字过一遍，用最后一个位置的 logits 抽出第 1 个字（${dispCh(D7.exp1Text[0])}）。用缓存的话，顺手把这 ${KV_P} 个字每一层的 k、v 存下来：每层 ${shapeS(kvStep(1).cache)}。`;
+  else if (s === 2) msg = `第 2 步：不用缓存，要把 ${r.t} 个字整段再算一遍，前 ${KV_P} 个字每一层的 k、v 和上一步算的一模一样；用缓存，只喂 ${dispCh(D7.exp1Text[0])} 一个字，缓存从 ${shapeS(kvStep(1).cache)} 长到 ${shapeS(r.cache)}，scores 是 ${shapeS(r.scoresYes)}：1 个字和 ${r.t} 个字打分。`;
+  else msg = `到第 ${s} 步，不用缓存一共喂了 ${fmtInt(r.cumNo)} 个字，是用缓存（${fmtInt(r.cumYes)} 个）的 ${(r.cumNo / r.cumYes).toFixed(1)} 倍。不用缓存的总数大约和 s² 成正比，用缓存的和 s 成正比。`;
+  if (s === 1000) {
+    const cpu = D7.speed.find(x => x[0] === "cpu" && x[1] === 1000);
+    msg += ` 喂进去的字少了 500 多倍，可实验 2 实测 CPU 上只快了 ${cpu ? cpu[4] : "?"} 倍：每一步还有和字数无关的开销（Python 循环、每层十几次小矩阵乘法），新来的字也还要和前面所有的字打分。参考答案的循环最后还会把第 1000 个字也喂进去（算出的 logits 没人用），所以实际喂了 ${fmtInt(r.cumYes + 1)} 个，见标签页 4 第 4 节。`;
+  }
+  if (r.t > 128) {
+    note.className = "lab-note warn";
+    msg += ` 现在一共 ${r.t} 个字，超过了训练时的 128 个：模型没见过这么远的距离，写的字会开始乱。实验 1 只写 ${D7.exp1Text.length} 个字（${KV_P} + ${D7.exp1Text.length} = ${KV_P + D7.exp1Text.length}）就是这个原因。`;
+  }
+  note.innerHTML = msg;
+  document.getElementById("kv-speed").innerHTML = "<tr><th>设备</th><th>N</th><th>不用缓存</th><th>用缓存</th><th>快了</th><th>一样</th></tr>" +
+    D7.speed.map(x => `<tr${x[1] === s ? " class=\"hit\"" : ""}><td>${x[0]}</td><td class="mono">${x[1]}</td><td class="mono">${x[2]} 秒</td><td class="mono">${x[3]} 秒</td><td class="mono">${x[4]} 倍</td><td class="mono">${x[5] ? "True" : "False"}</td></tr>`).join("");
+}
+function kvSet(s) { kvState.s = Math.max(1, Math.min(1000, s)); updateKv(); }
+kvS.addEventListener("input", () => kvSet(parseInt(kvS.value, 10) || 1));
+document.getElementById("kv-reset").addEventListener("click", () => kvSet(1));
+document.getElementById("kv-next").addEventListener("click", () => kvSet(kvState.s + 1));
+document.getElementById("kv-p10").addEventListener("click", () => kvSet(kvState.s + 10));
+document.getElementById("kv-p100").addEventListener("click", () => kvSet(kvState.s + 100));
+document.getElementById("kv-end").addEventListener("click", () => kvSet(1000));
+updateKv();
+
+// ===== 实验 C：逐层读残差流 =====
+const llState = { i: 0, l: 0 };
+const llL = document.getElementById("ll-l");
+const LL_NOTES = [
+  [l => l === 0, (r, t) => `Embedding 出来的残差流里只有当前这个字（a）自己。共享权重：Norm(E[a]) 和 E[a] 自己的点积最大，所以猜的就是 a（${r[2][0][1]}）。`],
+  [l => l >= 1 && l <= 3, (r, t, l) => `第 ${l} 层猜 r（${r[2][0][1]}）：“ea” 后面常接 r（hear、near、year），只看了最后几个字。` + (l === 3 ? `k 已经排到第 2（${r[1]}）。` : "")],
+  [l => l === 4, r => `第 4 层换成 k（${r[1]}）：要看出是 “spea”，再加上前面的 “hear me”，才想到 speak。`],
+  [l => l >= 5, (r, t, l) => `k ${r[1]}：后面只是越来越确定。` + (l === 6 ? "第 6 层出口接上 norm_f 和 LM Head，就是模型真正的输出。" : "")],
+];
+const LL_NOTES1 = [
+  [l => l === 0, r => `当前的字是 I，Embedding 那一行就猜 I（${r[2][0][1]}）。`],
+  [l => l === 1 || l === 2, (r, t, l) => `第 ${l} 层还猜 I（${r[2][0][1]}）：和 Embedding 那一行一样，读出来的主要还是当前这个字 I 自己。E 是 ${r[1]}。`],
+  [l => l === 3, r => `第 3 层 E 追上来（${r[1]}），排到第 1。`],
+  [l => l === 4, r => `第 4 层 E ${r[1]}、a ${r[2][1][1]}，还在犹豫。`],
+  [l => l === 5, r => `第 5 层 E 已经 ${r[1]}：前文里有 “ROMEO”，“JULI” 后面多半是 “JULIET”。`],
+  [l => l === 6, r => `最后一层 E ${r[1]}。`],
+];
+const LL_NOTES2 = [
+  [l => l === 0, r => `当前的字是 u，Embedding 那一行就猜 u（${r[2][0][1]}）。`],
+  [l => l >= 1 && l <= 3, (r, t, l) => `第 ${l} 层一直猜 g（${r[2][0][1]}，thought？），空格是 ${r[1]}。`],
+  [l => l === 4 || l === 5, (r, t, l) => `第 ${l} 层空格排到第 2（${r[1]}），g 还是第 1（${r[2][0][1]}）。`],
+  [l => l === 6, r => `最后一层才改成空格（${r[1]}）：前面每一层都没想好，最后一层翻了过来。`],
+];
+function llNote(i, l) {
+  const r = D7.lens[i].rows[l], tbl = [LL_NOTES, LL_NOTES1, LL_NOTES2][i];
+  const hit = tbl.find(([f]) => f(l));
+  return hit ? hit[1](r, D7.lens[i].target, l) : "";
+}
+function llChart(i, l) {
+  const d = D7.lens[i], L0 = 70, R0 = 730, T0 = 30, B0 = 175;
+  const X = k => L0 + (R0 - L0) * k / 6, Y = v => B0 - (B0 - T0) * v;
+  let g = `<line x1="${L0}" y1="${B0}" x2="${R0}" y2="${B0}" stroke="#cbd5e1"></line>`;
+  for (const v of [0, 0.5, 1]) g += `<line x1="${L0}" y1="${Y(v).toFixed(1)}" x2="${R0}" y2="${Y(v).toFixed(1)}" stroke="#eef2f7"></line><text class="svg-lab tick" x="${L0 - 8}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end">${v}</text>`;
+  g += `<polyline points="${d.rows.map((r, k) => `${X(k).toFixed(1)},${Y(+r[1]).toFixed(1)}`).join(" ")}" fill="none" stroke="#059669" stroke-width="2.5"></polyline>`;
+  d.rows.forEach((r, k) => {
+    const on = k === l;
+    g += `<circle cx="${X(k).toFixed(1)}" cy="${Y(+r[1]).toFixed(1)}" r="${on ? 7 : 4.5}" fill="${on ? "#059669" : "#fff"}" stroke="#059669" stroke-width="2"></circle>`;
+    g += `<text class="svg-lab ${on ? "" : "muted"}" x="${X(k).toFixed(1)}" y="${B0 + 18}" text-anchor="middle">${k === 0 ? "Emb" : "第 " + k + " 层"}</text>`;
+    g += `<text class="svg-lab tick" x="${X(k).toFixed(1)}" y="${(Math.min(Y(+r[1]), B0 - 10) - 12).toFixed(1)}" text-anchor="middle">${escCh(dispCh(r[2][0][0]))} ${r[2][0][1]}</text>`;
+  });
+  g += `<text class="svg-lab muted" x="${L0}" y="14">绿线：P(${escCh(dispCh(d.target))})，正确答案的概率；点上的字：这一层最可能的字</text>`;
+  return g;
+}
+function updateLl() {
+  const { i, l } = llState, d = D7.lens[i], r = d.rows[l];
+  llL.value = l;
+  document.getElementById("ll-l-val").textContent = r[0];
+  document.querySelectorAll(".ll-ex").forEach(b => b.classList.toggle("on", +b.dataset.i === i));
+  const p = d.prompt;
+  document.getElementById("ll-prompt").innerHTML = [...p].map(c => c === "\n" ? "<span class=\"gp\">↵</span><br>" : `<span class="gp">${escCh(c)}</span>`).join("") +
+    `<span class="gn">${escCh(dispCh(d.target))}</span><span class="gen-tag">← 正确答案</span>`;
+  document.getElementById("ll-svg").innerHTML = llChart(i, l);
+  document.getElementById("ll-bars").innerHTML = r[2].map(([c, v]) =>
+    `<div class="bar-item"><span class="char-box">${escCh(dispCh(c))}</span><div class="bar-track"><div class="bar-fill${c === d.target ? " tgt" : ""}" style="width:${(Math.max(0, Math.min(1, +v)) * 100).toFixed(1)}%"></div></div><span class="bar-pct">${v}</span></div>`).join("");
+  document.getElementById("ll-note").innerHTML = llNote(i, l) + "<br>中间层没被训练成“拿去接 LM Head”，所以这只是个近似；可所有层共用一条残差流，读出来的东西往往说得通。";
+  document.getElementById("ll-table").innerHTML = `<tr><th>读哪儿</th><th>P(${escCh(dispCh(d.target))})</th><th>最可能的 3 个</th></tr>` +
+    d.rows.map((x, k) => `<tr${k === l ? " class=\"hit\"" : ""}><td>${x[0]}</td><td class="mono">${x[1]}</td><td class="mono">${x[2].map(([c, v]) => `${escCh(dispCh(c))} ${v}`).join("　")}</td></tr>`).join("");
+}
+llL.addEventListener("input", () => { llState.l = Math.max(0, Math.min(6, parseInt(llL.value, 10) || 0)); updateLl(); });
+document.querySelectorAll(".ll-ex").forEach(b => b.addEventListener("click", () => { llState.i = +b.dataset.i; updateLl(); }));
+updateLl();
+
+// ===== 实验 D：往第 2 层加人名方向 =====
+const stState = { a: 0 };   // α × 10
+const stA = document.getElementById("st-a");
+const isUp = c => c.length === 1 && c !== c.toLowerCase();
+function stChart(a) {
+  const G = D7.grid, L0 = 70, R0 = 730, T0 = 26, B0 = 185;
+  const X = v => L0 + (R0 - L0) * v / 2, Y = v => B0 - (B0 - T0) * v;
+  let g = `<line x1="${L0}" y1="${B0}" x2="${R0}" y2="${B0}" stroke="#cbd5e1"></line>`;
+  for (const v of [0, 0.5, 1]) g += `<line x1="${L0}" y1="${Y(v).toFixed(1)}" x2="${R0}" y2="${Y(v).toFixed(1)}" stroke="#eef2f7"></line><text class="svg-lab tick" x="${L0 - 8}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end">${v}</text>`;
+  for (const v of [0, 0.5, 1, 1.5, 2]) g += `<text class="svg-lab tick" x="${X(v).toFixed(1)}" y="${B0 + 18}" text-anchor="middle">α = ${v}</text>`;
+  g += `<polyline points="${G.map(p => `${X(p.a).toFixed(1)},${Y(p.up).toFixed(1)}`).join(" ")}" fill="none" stroke="#d97706" stroke-width="2"></polyline>`;
+  G.forEach((p, k) => {
+    const meas = k % 5 === 0, on = k === a;
+    g += `<circle cx="${X(p.a).toFixed(1)}" cy="${Y(p.up).toFixed(1)}" r="${on ? 7 : meas ? 5.5 : 3.5}" fill="${meas || on ? "#d97706" : "#fff"}" stroke="#d97706" stroke-width="2"></circle>`;
+  });
+  const p = G[a];
+  g += `<text class="svg-lab" x="${(X(p.a) + (p.a > 1.6 ? -10 : 10)).toFixed(1)}" y="${(Y(p.up) + (p.up > 0.8 ? 22 : -10)).toFixed(1)}" text-anchor="${p.a > 1.6 ? "end" : "start"}">${p.up.toFixed(2)}</text>`;
+  g += `<text class="svg-lab muted" x="${L0}" y="14">P(大写字母)：下一个字是大写字母的概率加起来。实心点：实验 4 打印的；空心点：同样写法补算的</text>`;
+  return g;
+}
+function updateSt() {
+  const a = stState.a, p = D7.grid[a], alpha = a / 10, meas = a % 5 === 0;
+  stA.value = a;
+  document.getElementById("st-a-val").textContent = `α = ${alpha}`;
+  document.querySelectorAll(".st-pt").forEach(b => b.classList.toggle("on", +b.dataset.a === a));
+  document.getElementById("st-svg").innerHTML = stChart(a);
+  document.getElementById("st-bars").innerHTML = p.top.map(([c, v]) =>
+    `<div class="bar-item"><span class="char-box">${escCh(dispCh(c))}</span><div class="bar-track"><div class="bar-fill${isUp(c) ? " up" : ""}" style="width:${(Math.max(0, Math.min(1, v)) * 100).toFixed(1)}%"></div></div><span class="bar-pct">${v.toFixed(2)}</span></div>`).join("");
+  const nUp = p.top.filter(([c]) => isUp(c)).length;
+  document.getElementById("st-calc").innerHTML = `
+    <span class="k">前文</span><span class="v"><code>…${escCh(D7.steerTail)}</code>，下一个字？</span>
+    <span class="k">加进第 2 层出口的</span><span class="v">α × v，长度 ${alpha} × ${D7.vNorm} = ${(alpha * +D7.vNorm).toFixed(1)}（一个位置的残差流平均长度 ${D7.hNorm}）</span>
+    <span class="k">P(大写字母)</span><span class="v"><strong>${p.up.toFixed(2)}</strong></span>
+    <span class="k">最可能的 5 个</span><span class="v">${nUp} 个是大写（橙色）</span>
+    <span class="k">这一组数</span><span class="v">${meas ? "<code>run_day7.py</code> 实验 4 实测" : "同样的写法补算（不在实验 4 的 α 列表里）"}</span>`;
+  const note = document.getElementById("st-note");
+  note.className = "lab-note " + (p.up >= 0.5 ? "warn" : "good");
+  let msg;
+  if (a === 0) msg = `不加：最可能的是 l（${p.top[0][1].toFixed(2)}，lord）。台词里，“my good ” 后面多半是小写的词。`;
+  else if (p.up < 0.3) msg = `α = ${alpha}：P(大写字母) 还只有 ${p.up.toFixed(2)}，l 还是第 1（${p.top[0][1].toFixed(2)}）。加得还不够多，下一个字几乎没变。`;
+  else if (nUp < 5) msg = `α = ${alpha}：P(大写字母) 涨到 ${p.up.toFixed(2)}，变化最快就在 0.5 到 1 之间。`;
+  else msg = `α = ${alpha}：最可能的 5 个全是大写，P(大写字母) = ${p.up.toFixed(2)}。模型以为自己在人名行里：台词写到一半，接着写人名。`;
+  msg += ` 摘掉 hook，又回到 ${D7.steerRestore}。模型的参数一个没动。`;
+  note.innerHTML = msg;
+  document.getElementById("st-gen").innerHTML = "<tr><th>α</th><th>接着写的 " + D7.steerGenN + " 个字</th></tr>" +
+    D7.steerGen.map(([al, txt]) => `<tr${al * 10 === a ? " class=\"hit\"" : ""}><td class="mono">${al}</td><td class="mono gen-cell">${escCh(txt).replace(/\n/g, "↵")}</td></tr>`).join("");
+}
+stA.addEventListener("input", () => { stState.a = Math.max(0, Math.min(20, parseInt(stA.value, 10) || 0)); updateSt(); });
+document.querySelectorAll(".st-pt").forEach(b => b.addEventListener("click", () => { stState.a = +b.dataset.a; updateSt(); }));
+updateSt();
+
+// 给验证脚本用：纯计算的函数
+window.D7LAB = { maskMat, kvStep, llNote };
+</script>
+</body>
+</html>
