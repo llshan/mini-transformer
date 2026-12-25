@@ -506,6 +506,18 @@ def mx_qkt():
                  mx(mm(Q4, KT), lab="Q K<sup>T</sup>：6 × 6，第 m 行第 n 列 = 位置 m 的 q · 位置 n 的 k", hl={(5, 1), (5, 4)}))
 
 
+def mx_posqk():
+    XP = [r + [1 if j == n else 0 for j in range(6)] for n, r in enumerate(X3)]
+    WQP = WQ + [[0, 0, 0, 0]] * 5 + [[0, 4, 0, 0]]
+    WKP = WK + [[0, 0, 0, 0]] * 4 + [[0, 2, 0, 0], [0, 0, 0, 0]]
+    Q, K = mm(XP, WQP), mm(XP, WKP)
+    assert Q[5] == [4, 4, 0, 0] and K[4] == [2, 2, 0, 0] and K[1] == [2, 0, 0, 0]
+    w = softmax_rows(scores(Q, K))[5]
+    assert [round(v, 3) for v in w] == [0.0, 0.018, 0.0, 0.0, 0.981, 0.0], w
+    return mxrow(mx(Q, lab="Q = (X + P) W<sub>q</sub>", rlab=POS, hl={(5, 0), (5, 1)}, ann=[""] * 5 + ["← 'u'，在位置 5"]),
+                 mx(K, lab="K = (X + P) W<sub>k</sub>", hl={(1, 0), (4, 0), (4, 1)}, ann=["", "← 'o'，在位置 1", "", "", "← 'o'，在位置 4", ""]))
+
+
 def mx_s():
     S = scores(Q4, K4)
     return mxrow(mx(S, lab="S = Q K<sup>T</sup> / 2：6 × 6，右上角挡住", rlab=POS, hl={(5, 1), (5, 4)}), "softmax →",
@@ -621,7 +633,7 @@ flow = flow[: flow.index("\n```")]
 body = open(body_path, encoding="utf-8").read()
 rep = {"{{ROT_SVG}}": ROT_SVG, "{{PREV_SVG}}": PREV_SVG, "{{DIALS_SVG}}": DIALS_SVG, "{{HAND_SVG}}": HAND_SVG,
        "{{POSHEAD_SVG}}": POSHEAD_SVG, "{{STRIP_SVG}}": STRIP_SVG, "{{PAIR_SVG}}": PAIR_SVG, "{{CLOCK_SVG}}": CLOCK_SVG, "{{DIST_SVG}}": DIST_SVG, "{{LEN_SVG}}": LEN_SVG,
-       "{{MX_XW}}": mx_xw(), "{{MX_QKT}}": mx_qkt(), "{{MX_S}}": mx_s(), "{{MX_RFORM}}": mx_rform(), "{{MX_REL}}": mx_rel(), "{{MX_QROT}}": mx_qrot(),
+       "{{MX_XW}}": mx_xw(), "{{MX_POSQK}}": mx_posqk(), "{{MX_QKT}}": mx_qkt(), "{{MX_S}}": mx_s(), "{{MX_RFORM}}": mx_rform(), "{{MX_REL}}": mx_rel(), "{{MX_QROT}}": mx_qrot(),
        "{{MX_TOYOU_ROPE}}": mx_toyou_rope(), "{{MX_POSHEAD}}": mx_poshead(), "{{MX_BLOCK}}": mx_block(),
        "{{TAB_M8}}": tab_m8(), "{{TAB_SEQ}}": tab_seq(),
        "{{FLOW}}": esc(flow),
