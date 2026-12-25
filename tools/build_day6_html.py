@@ -120,7 +120,7 @@ def mx_ce1():
     return mxrow(mx(Z, lab="logits Z：3 × 3，三列依次是 空格、o、y", hl=PICK,
                     rlab=['看到 "t"', '看到 "to"', '看到 "to "'],
                     ann=["答案 o（第 1 列）", "答案 空格（第 0 列）", "答案 y（第 2 列）"]),
-                 title="第 1 步：logits 和正确答案（标蓝的是答案那一格）")
+                 title="第 1 步：logits Z（N × V = 3 × 3）和正确答案（标蓝的是答案那一格）")
 
 
 def mx_ce2():

@@ -278,41 +278,66 @@ source .venv/bin/activate</code></pre>
 
 <h3 id="ce">1.1 交叉熵：从 logits 到一个数 <span class="time">4 分钟</span></h3>
 
-<p>模型在每个位置输出 65 个数（logits），一个字一个。loss 要把"猜得好不好"变成一个数，越小越好。</p>
+<p><strong>一句话：</strong>每个位置，看模型给<strong>正确答案</strong>的概率 p，算 −ln p；所有位置求平均，就是 loss。这就叫交叉熵。下面先算一个位置（①②），再讲两个让它算得稳的改写（③④），然后一个 batch 一起算（⑤），最后是梯度。</p>
 
-<p><strong>一个位置。</strong>为了好算，只看 3 个字：[空格, o, y]。模型看到 "to"，给出 logits = [2, 1, 0]：</p>
+<p><strong>① 一个位置：logits → 概率 → −ln p。</strong>模型在每个位置给 65 个字各打一个分，叫 logits。为了好算，假设只有 3 个字 [空格, o, y]。模型看到 "to"，打分 [2, 1, 0]。先用 softmax 变成概率：取 e 的次方（都变成正数），再除以它们的和（加起来是 1）：</p>
 
 <table>
   <tr><th></th><th>空格</th><th>o</th><th>y</th></tr>
   <tr><td>logits z</td><td class="num">2</td><td class="num">1</td><td class="num">0</td></tr>
   <tr><td>e^z</td><td class="num">7.389</td><td class="num">2.718</td><td class="num">1</td></tr>
-  <tr><td>softmax p = e^z / 11.107</td><td class="num"><strong>0.665</strong></td><td class="num">0.245</td><td class="num">0.090</td></tr>
+  <tr><td>p = e^z ÷ 11.107（三个 e^z 的和）</td><td class="num"><strong>0.665</strong></td><td class="num">0.245</td><td class="num">0.090</td></tr>
+</table>
+
+<p>然后只看正确答案那一格：</p>
+
+<ul>
+  <li><strong>下一个字其实是空格：</strong>loss = −ln 0.665 = <strong>0.408</strong>。模型最看好它，loss 小。</li>
+  <li><strong>其实是 y：</strong>loss = −ln 0.090 = <strong>2.408</strong>。模型最不看好它，loss 大。</li>
+  <li>别的格不用管：p 加起来是 1，答案那一格高了，别的格自然就低了。</li>
+</ul>
+
+<p><strong>② 为什么是 −ln p。</strong></p>
+
+<table>
+  <tr><th>什么时候</th><th class="num">给正确答案的概率 p</th><th class="num">loss = −ln p</th></tr>
+  <tr><td>完全猜中</td><td class="num">1</td><td class="num">0</td></tr>
+  <tr><td>① 的例子</td><td class="num">0.665</td><td class="num">0.408</td></tr>
+  <tr><td>今天训练完</td><td class="num">0.212</td><td class="num"><strong>1.55</strong></td></tr>
+  <tr><td>Day 5 训练完</td><td class="num">0.162</td><td class="num">1.82</td></tr>
+  <tr><td>65 个字一样可能：Day 1 刚初始化</td><td class="num">1/65 = 0.015</td><td class="num">4.174</td></tr>
+  <tr><td>几乎没想到</td><td class="num">0.001</td><td class="num">6.9</td></tr>
 </table>
 
 <ul>
-  <li><strong>正确答案是空格：</strong>loss = −ln 0.665 = <strong>0.408</strong>。猜对了，loss 小。</li>
-  <li><strong>正确答案是 y：</strong>loss = −ln 0.090 = <strong>2.408</strong>。模型觉得 y 最不可能，loss 大。</li>
-  <li><strong>完全猜中</strong>（p = 1）：loss = −ln 1 = 0。<strong>65 个字一样可能</strong>（p = 1/65）：loss = ln 65 = 4.174，就是 Day 1 刚初始化时的 loss。</li>
-  <li><strong>反过来读：</strong>loss = 1.5，平均给正确答案的概率是 e^(−1.5) = 0.22；1.82（Day 5）是 0.16。</li>
+  <li>p = 1 时 loss 是 0；p 越小 loss 越大，p 接近 0 时 loss 没有上限。越是自信地猜错，罚得越重。</li>
+  <li>一段话的概率是每个位置的概率相乘；取 ln，乘法变成加法。所以能每个位置分开算，再求平均。</li>
+  <li>反过来读：loss 是 L，就是平均每个位置给正确答案 e^(−L) 的概率。今天的 1.55 是 0.21，大约五选一。</li>
 </ul>
 
-<p><strong>化简一下，就不用真的算 softmax。</strong>p = e^(z_答案) / Σ e^z，所以</p>
+<p><strong>③ 改写一：不先算出 p。</strong>p = e^(z<sub>答案</sub>) ÷ Σ e^z，取 −ln，除法变成减法：</p>
 
 <div class="eq"><span class="math">−ln p = ln Σ<sub>j</sub> e<sup>z<sub>j</sub></sup> − z<sub>答案</sub></span></div>
--\ln p = \ln \textstyle\sum_j e^{z_j} - z_{\text{答案}}$$
 
-<p>前一项叫 <strong>logsumexp</strong>（简写 lse）。上面的例子：lse = ln 11.107 = 2.408。答案是空格：2.408 − 2 = 0.408；答案是 y：2.408 − 0 = 2.408。和上面一样。</p>
+<ul>
+  <li>前一项叫 <strong>logsumexp</strong>（简写 lse），每个位置一个数，和答案是哪个字无关。</li>
+  <li>例子：lse = ln 11.107 = 2.408。答案是空格：2.408 − 2 = 0.408；答案是 y：2.408 − 0 = 2.408。和 ① 一样。</li>
+  <li>为什么不先算 p 再取 ln：模型错得离谱时（答案那一格比最高分低 100 多），p 在 float32 里变成 0，−ln 0 = inf。这样写，答案那一格只是减掉一个数，不会出事。</li>
+</ul>
 
-<p><strong>为什么要先减最大值。</strong>float32 最大约 3.4 × 10³⁸，e^89 就超了。logits = [1000, 0, 0] 时，e^1000 直接变成 inf。把每个数先减掉最大值 m，再加回来：</p>
+<p><strong>④ 改写二：先减最大值，e^z 才不会溢出。</strong>lse 里还有 e^z。float32 最大约 3.4 × 10³⁸，e^89 就超了。logits = [1000, 0, 0] 时，e^1000 直接是 inf。办法是每个位置先减掉自己的最大值 m，算完再加回来：</p>
 
 <div class="eq"><span class="math">lse = m + ln Σ<sub>j</sub> e<sup>z<sub>j</sub> − m</sup></span></div>
-\text{lse} = m + \ln \textstyle\sum_j e^{z_j - m}$$
 
-<p>[1000, 0, 0] 减掉 1000 是 [0, −1000, −1000]，e 的这些次方是 [1, 0, 0]，加起来是 1，lse = 1000 + ln 1 = 1000。和 Day 1 的 <code>stable_softmax</code> 是同一个办法。</p>
+<ul>
+  <li>为什么相等：e<sup>z<sub>j</sub></sup> = e<sup>m</sup> × e<sup>z<sub>j</sub> − m</sup>，把 e<sup>m</sup> 提到求和外面，取 ln 就是加一个 m。</li>
+  <li>减完以后最大的一项是 e<sup>0</sup> = 1，不会溢出。[1000, 0, 0] 减掉 1000 是 [0, −1000, −1000]，e 的次方是 [1, 0, 0]，加起来是 1，lse = 1000 + ln 1 = 1000。</li>
+  <li>和 Day 1 的 <code>stable_softmax</code> 是同一个办法。</li>
+</ul>
 
-<p><strong>写成矩阵：一个 batch 一起算。</strong>训练时 logits 是 [B, T, 65]，先摊平成 N = B × T 行，每一行是一个位置。还是 3 个字，看 "to y" 这 3 个位置，3 行：</p>
+<p><strong>⑤ 写成矩阵：一个 batch 一起算。</strong>训练时 logits 是 [B, T, 65]：B 段文字，每段 T 个位置，每个位置 65 个分。先摊平成 N = B × T 行，一行一个位置；正确答案 targets 也摊平成 N 个数。例子还是只有 3 个字。一段文字 "to y" 有 3 个位置要猜下一个字：看到 "t" 猜 o，看到 "to" 猜空格，看到 "to " 猜 y。所以 N = 3，中间那一行就是 ① 的例子。</p>
 
-<div class="mxrow"><div class="mxt">第 1 步：logits 和正确答案（标蓝的是答案那一格）</div><div class="mxi"><div class="mxw"><table class="mx mxs l"><tr><td>看到 "t"</td></tr><tr><td>看到 "to"</td></tr><tr><td>看到 "to "</td></tr></table><span class="mxb"><table class="mx"><tr><td>0</td><td class="h">2</td><td>1</td></tr><tr><td class="h">2</td><td>1</td><td>0</td></tr><tr><td>1</td><td>0</td><td class="h">0</td></tr></table></span><table class="mx mxs r"><tr><td>答案 o（第 1 列）</td></tr><tr><td>答案 空格（第 0 列）</td></tr><tr><td>答案 y（第 2 列）</td></tr></table></div><div class="mxl">logits Z：3 × 3，三列依次是 空格、o、y</div></div></div>
+<div class="mxrow"><div class="mxt">第 1 步：logits Z（N × V = 3 × 3）和正确答案（标蓝的是答案那一格）</div><div class="mxi"><div class="mxw"><table class="mx mxs l"><tr><td>看到 "t"</td></tr><tr><td>看到 "to"</td></tr><tr><td>看到 "to "</td></tr></table><span class="mxb"><table class="mx"><tr><td>0</td><td class="h">2</td><td>1</td></tr><tr><td class="h">2</td><td>1</td><td>0</td></tr><tr><td>1</td><td>0</td><td class="h">0</td></tr></table></span><table class="mx mxs r"><tr><td>答案 o（第 1 列）</td></tr><tr><td>答案 空格（第 0 列）</td></tr><tr><td>答案 y（第 2 列）</td></tr></table></div><div class="mxl">logits Z：3 × 3，三列依次是 空格、o、y</div></div></div>
 
 <div class="mxrow"><div class="mxt">第 2 步：每行减掉最大值，再取 e 的次方、加起来</div><div class="mxi"><div class="mxw"><span class="mxb"><table class="mx"><tr><td>2</td></tr><tr><td>2</td></tr><tr><td>1</td></tr></table></span></div><div class="mxl">m：每行最大</div></div><div class="mxi"><div class="mxw"><span class="mxb"><table class="mx"><tr><td>−2</td><td>0</td><td>−1</td></tr><tr><td>0</td><td>−1</td><td>−2</td></tr><tr><td>0</td><td>−1</td><td>−1</td></tr></table></span></div><div class="mxl">Z − m：每行减掉自己的 m</div></div><div class="mxop">e 的次方 →</div><div class="mxi"><div class="mxw"><span class="mxb"><table class="mx"><tr><td>0.135</td><td>1.000</td><td>0.368</td></tr><tr><td>1.000</td><td>0.368</td><td>0.135</td></tr><tr><td>1.000</td><td>0.368</td><td>0.368</td></tr></table></span></div><div class="mxl">e^(Z − m)</div></div><div class="mxop">每行加起来 →</div><div class="mxi"><div class="mxw"><span class="mxb"><table class="mx"><tr><td>1.503</td></tr><tr><td>1.503</td></tr><tr><td>1.736</td></tr></table></span></div></div></div>
 
@@ -320,11 +345,18 @@ source .venv/bin/activate</code></pre>
 
 <ul>
   <li><strong>最后求平均：</strong>(0.408 + 0.408 + 1.551) / 3 = <strong>0.789</strong>。这就是这个 batch 的 loss。</li>
-  <li><strong>第 3 行 loss 大：</strong>看到 "to " 时，模型觉得空格最可能（0.576），正确答案 y 只给了 0.212，−ln 0.212 = 1.551。</li>
+  <li><strong>第 3 行 loss 大：</strong>看到 "to " 时，模型最看好空格（1 ÷ 1.736 = 0.576），给正确答案 y 只有 0.368 ÷ 1.736 = 0.212，−ln 0.212 = 1.551。</li>
   <li><strong>picked 一行挑一格：</strong>代码里写成 <code>Z[torch.arange(N), targets]</code>，第 i 行挑第 targets[i] 列。</li>
 </ul>
 
-<p><strong>梯度：softmax − one-hot。</strong>对一个位置，loss 对 logits 的梯度是 p 减去"答案那一格是 1、别的是 0"：</p>
+<p><strong>梯度：p − one-hot。</strong>从 ③ 的式子直接求导，loss = lse − z<sub>答案</sub>：</p>
+
+<ul>
+  <li>lse 对 z<sub>k</sub> 求导是 e<sup>z<sub>k</sub></sup> ÷ Σ e<sup>z</sup>，正好就是 p<sub>k</sub>；</li>
+  <li>−z<sub>答案</sub> 对答案那一格求导是 −1，对别的格是 0。</li>
+</ul>
+
+<p>所以梯度 = p 减去 one-hot（答案那一格是 1、别的是 0）：</p>
 
 <table>
   <tr><th></th><th>空格</th><th>o</th><th>y</th></tr>
@@ -336,7 +368,7 @@ source .venv/bin/activate</code></pre>
 <ul>
   <li>梯度下降是减去梯度：答案那一格的 logit 往上推，别的往下压，压多少和它的概率成正比。</li>
   <li>三个数加起来是 0。p 越接近 one-hot，梯度越小：猜对了就不怎么改了。</li>
-  <li>一个 batch 求平均，每一行的梯度再除以 N。<code>F.cross_entropy</code> 做的就是这些，今天自己写，autograd 会自动算出这个梯度。</li>
+  <li>一个 batch 求平均，每一行的梯度再除以 N。<code>F.cross_entropy</code> 做的就是这些。今天只自己写前向，梯度交给 autograd。</li>
 </ul>
 
 <h3 id="norm">1.2 叠多层：归一化放在哪儿 <span class="time">5 分钟</span></h3>
@@ -396,7 +428,6 @@ source .venv/bin/activate</code></pre>
   <span class="math" style="white-space:normal">warmup ≤ s &lt; total：　lr = min_lr + ½ (max_lr − min_lr)(1 + cos(π · progress))，progress = (s − warmup) / (total − warmup)</span>
   <span class="math" style="white-space:normal">s ≥ total：　lr = min_lr</span>
 </div>
-\text{lr}(s) = \begin{cases} \text{max\_lr} \cdot \dfrac{s + 1}{\text{warmup}} &amp; s &lt; \text{warmup} \\[2mm] \text{min\_lr} + \dfrac{\text{max\_lr} - \text{min\_lr}}{2}\left(1 + \cos\left(\pi \cdot \dfrac{s - \text{warmup}}{\text{total} - \text{warmup}}\right)\right) &amp; \text{warmup} \le s &lt; \text{total} \\[2mm] \text{min\_lr} &amp; s \ge \text{total} \end{cases}$$
 
 <p>例子：max_lr = 1e-3，warmup = 100，total = 1000，min_lr = 1e-4：</p>
 
@@ -504,7 +535,7 @@ source .venv/bin/activate</code></pre>
 <div class="todo">
   <h3>TODO 1：<code>cross_entropy</code> <span class="time">5 分钟</span></h3>
   
-  <p>就是 1.1 节"写成矩阵"的 3 步：</p>
+  <p>就是 1.1 节 ⑤"写成矩阵"的 3 步：</p>
   
   <pre><code>logits = logits.reshape(-1, logits.shape[-1])                       # [N, V]，N = B × T
   targets = targets.reshape(-1)                                       # [N]
