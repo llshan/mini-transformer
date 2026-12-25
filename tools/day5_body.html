@@ -27,8 +27,8 @@
 </header>
 
 <div class="timeline" role="list">
-  <a class="s1" href="#board" role="listitem"><b>0–16 分钟</b>白板</a>
-  <a class="s2" href="#code" role="listitem"><b>16–35 分钟</b>写代码：4 个 TODO</a>
+  <a class="s1" href="#board" role="listitem"><b>0–18 分钟</b>白板</a>
+  <a class="s2" href="#code" role="listitem"><b>18–35 分钟</b>写代码：4 个 TODO</a>
   <a class="s3" href="#test" role="listitem"><b>35–38</b>测试</a>
   <a class="s4" href="#train" role="listitem"><b>38–45</b>训练、收尾</a>
 </div>
@@ -73,9 +73,9 @@ source .venv/bin/activate</code></pre>
 <hr>
 
 <!-- ============================================================ -->
-<h2 id="board">一、白板 <span class="time">16 分钟</span></h2>
+<h2 id="board">一、白板 <span class="time">18 分钟</span></h2>
 
-<h3 id="bag">1.1 前文是一袋字 <span class="time">3 分钟</span></h3>
+<h3 id="bag">1.1 前文是一袋字 <span class="time">4 分钟</span></h3>
 
 <p>Day 3 的实验 3：把前面的字打乱，最后一位的预测一模一样。Day 4 的思考题：头 0 想找紧挨着的 'o'，却只能把注意力平分给前面三个 'o'。</p>
 
@@ -100,7 +100,16 @@ source .venv/bin/activate</code></pre>
   <li><strong>只能用到学过的长度。</strong>学了 64 个位置，就只有 64 个向量，第 65 个字没有向量可加。GPT-2 学了 1024 个，超过 1024 个 token 就跑不了。</li>
   <li><strong>它记的是"第几个"，可要紧的是"隔几个"。</strong>"前一个字是 q"这件事，在第 3 位和第 40 位是一回事，可位置向量是第 3 位一个、第 40 位一个，模型得在每个位置上分别学一遍。</li>
 </ol>
-<p><strong>RoPE 的想法</strong>（Su 等, 2021）：不往输入里加东西，在打分的时候把位置放进去，而且让打分只取决于两个字隔了多远。办法是旋转。</p>
+<p><strong>RoPE 的想法</strong>（Su 等, 2021）：不往输入里加东西，在打分的时候把位置放进去，而且让打分只取决于两个字隔了多远。办法是旋转。先看全貌，后面几节一步一步讲：</p>
+<ul>
+  <li><strong>把 q、k 想成钟面上的指针。</strong>一对数就是平面上的一根指针。两根指针的点积，看的是它们指得有多一致：同一个方向分最高，垂直是 0，反方向最低。</li>
+  <li><strong>字在第几个位置，就把它的指针逆时针拨几格。</strong>q、k 都这样拨。白板上一格是 30°，正好是钟面上的一个钟点。</li>
+  <li><strong>两个字之间的夹角，只差"隔了几格"。</strong>第 2 位和第 1 位差 1 格，第 40 位和第 39 位也差 1 格。打分只看夹角，所以只看隔了几个字（1.2 节）。</li>
+  <li><strong>q 一开始少拨一格，就正好对准上一个字</strong>（1.3 节）。</li>
+  <li><strong>一根指针转一圈会回到原处，所以要几根快慢不同的指针</strong>，像秒针、分针、时针（1.4 节）。</li>
+</ul>
+<figure class="fig">{{DIALS_SVG}}</figure>
+<div class="cap" style="text-align:center">每个位置多拨一格（30°，一个钟点）。挨着的两个字，不管在前面还是后面，夹角都是 30°。</div>
 
 <h3 id="rot">1.2 平面上的旋转 <span class="time">4 分钟</span></h3>
 
@@ -117,6 +126,7 @@ source .venv/bin/activate</code></pre>
   <li>(1, 0) 转 30°：x′ = 1 × 0.866 − 0 × 0.5 = 0.866，y′ = 1 × 0.5 + 0 × 0.866 = 0.5，得 (0.866, 0.5)。</li>
   <li>(3, 4) 转 90°：x′ = 3 × 0 − 4 × 1 = −4，y′ = 3 × 1 + 4 × 0 = 3，得 (−4, 3)。长度 √(16 + 9) = 5，和 (3, 4) 的长度一样。</li>
 </ul>
+<figure class="fig">{{HAND_SVG}}</figure>
 
 <p>旋转有两个性质，今天全靠它们：</p>
 <ul>
@@ -132,27 +142,29 @@ source .venv/bin/activate</code></pre>
   <tr><td class="num">2</td><td class="num">1</td><td class="num">1</td><td>转 60°：(0.5, 0.866)</td><td>转 30°：(0.866, 0.5)</td><td>0.5 × 0.866 + 0.866 × 0.5 = <strong>0.866</strong></td></tr>
   <tr class="hl"><td class="num">4</td><td class="num">3</td><td class="num">1</td><td>转 120°：(−0.5, 0.866)</td><td>转 90°：(0, 1)</td><td>−0.5 × 0 + 0.866 × 1 = <strong>0.866</strong></td></tr>
   <tr><td class="num">4</td><td class="num">0</td><td class="num">4</td><td>转 120°：(−0.5, 0.866)</td><td>不转：(1, 0)</td><td>−0.5 × 1 + 0.866 × 0 = −0.5</td></tr>
+  <tr class="hl"><td class="num">40</td><td class="num">39</td><td class="num">1</td><td>转 1200° = 3 圈 + 120°：(−0.5, 0.866)</td><td>转 1170° = 3 圈 + 90°：(0, 1)</td><td><strong>0.866</strong></td></tr>
 </table>
 <figure class="fig">{{ROT_SVG}}</figure>
 <div class="cap" style="text-align:center">就是表里的前两行：每个位置转 30°。两个都往后挪 2 位，坐标全变了，夹角还是 30°。</div>
 <ul>
   <li>前两行，q、k 的坐标全变了，点积却一样：都隔 1 个字，夹角都是 30°，点积 = cos 30° = 0.866。</li>
   <li>第三行隔 4 个字，夹角 120°，点积 = cos 120° = −0.5。</li>
+  <li>第四行在很靠后的位置：两个都转了 3 整圈还多。转整圈等于没转，多出来的 120° 和 90° 和第二行一模一样，点积还是 0.866。位置编号再大也没关系。</li>
 </ul>
 
 <p><strong>整张点积表。</strong>6 个位置两两算一遍（q = k = (1, 0)，右上角挡住）。第 m 行是 q 在位置 m，第 n 列是 k 在位置 n：</p>
 <table>
   <tr><th></th><th class="num">k 在 0</th><th class="num">k 在 1</th><th class="num">k 在 2</th><th class="num">k 在 3</th><th class="num">k 在 4</th><th class="num">k 在 5</th></tr>
-  <tr><td>q 在 0</td><td class="num"><strong>1</strong></td><td></td><td></td><td></td><td></td><td></td></tr>
-  <tr><td>q 在 1</td><td class="num">0.87</td><td class="num"><strong>1</strong></td><td></td><td></td><td></td><td></td></tr>
-  <tr><td>q 在 2</td><td class="num">0.5</td><td class="num">0.87</td><td class="num"><strong>1</strong></td><td></td><td></td><td></td></tr>
-  <tr><td>q 在 3</td><td class="num">0</td><td class="num">0.5</td><td class="num">0.87</td><td class="num"><strong>1</strong></td><td></td><td></td></tr>
-  <tr><td>q 在 4</td><td class="num">−0.5</td><td class="num">0</td><td class="num">0.5</td><td class="num">0.87</td><td class="num"><strong>1</strong></td><td></td></tr>
-  <tr><td>q 在 5</td><td class="num">−0.87</td><td class="num">−0.5</td><td class="num">0</td><td class="num">0.5</td><td class="num">0.87</td><td class="num"><strong>1</strong></td></tr>
+  <tr><td>q 在 0</td><td class="num dg0"><strong>1</strong></td><td></td><td></td><td></td><td></td><td></td></tr>
+  <tr><td>q 在 1</td><td class="num dg1">0.87</td><td class="num dg0"><strong>1</strong></td><td></td><td></td><td></td><td></td></tr>
+  <tr><td>q 在 2</td><td class="num dg2">0.5</td><td class="num dg1">0.87</td><td class="num dg0"><strong>1</strong></td><td></td><td></td><td></td></tr>
+  <tr><td>q 在 3</td><td class="num dg3">0</td><td class="num dg2">0.5</td><td class="num dg1">0.87</td><td class="num dg0"><strong>1</strong></td><td></td><td></td></tr>
+  <tr><td>q 在 4</td><td class="num dg4">−0.5</td><td class="num dg3">0</td><td class="num dg2">0.5</td><td class="num dg1">0.87</td><td class="num dg0"><strong>1</strong></td><td></td></tr>
+  <tr><td>q 在 5</td><td class="num dg5">−0.87</td><td class="num dg4">−0.5</td><td class="num dg3">0</td><td class="num dg2">0.5</td><td class="num dg1">0.87</td><td class="num dg0"><strong>1</strong></td></tr>
 </table>
-<p>每条斜线上的数都一样：对角线是"看自己"，都是 1；往下一条是"看前 1 个"，都是 0.87；再往下一条是"看前 2 个"，都是 0.5。打分只看隔了几个字。没有 RoPE 时，这张表全是 1：哪个位置都一样。</p>
+<p>每条斜线上的数都一样（表里同一种颜色）：对角线是"看自己"，都是 1；往下一条是"看前 1 个"，都是 0.87；再往下一条是"看前 2 个"，都是 0.5。打分只看隔了几个字。没有 RoPE 时，这张表全是 1：哪个位置都一样。</p>
 
-<h3 id="prev">1.3 用旋转找上一个字 <span class="time">3 分钟</span></h3>
+<h3 id="prev">1.3 用旋转找上一个字 <span class="time">4 分钟</span></h3>
 
 <p>回到 1.1 的 "to you"，加上 RoPE，每个位置转 30°。'o' 的 k 还是 (2, 0)，只改一处：'u' 的 q 换成 (3.46, −2)。它的长度还是 4，方向是 −30°，<strong>比 'o' 的 k 少转一格</strong>。下表里，打分 = q 的长度 × k 的长度 × cos(夹角) / 2 = 4 × 2 × cos(夹角) / 2 = 4 × cos(夹角)。</p>
 <table>
@@ -179,10 +191,26 @@ source .venv/bin/activate</code></pre>
   <li>Day 4 做不到这一点：没有位置时，q 只能说"我找 'o'"，说不出"我找紧挨着的 'o'"。</li>
 </ul>
 
+<p><strong>再看一个：只看位置、不看内容的头</strong>（时间紧可以留到课后）。有的头不管前面是什么字，只管"往回看几格"。让每个字的 k 都是 (2, 0)，'u' 还在位置 5，q 的长度还是 4。打分 = 4 × cos(夹角)，夹角 = 30° × |隔了几个字 − q 少拨的格数|。比如少拨一格、隔 3 个字：夹角 = 30° × 2 = 60°：</p>
+<table>
+  <tr><th>'u' 的 q 起点</th><th></th><th class="num">隔 0 个（自己）</th><th class="num">隔 1 个</th><th class="num">隔 2 个</th><th class="num">隔 3 个</th><th class="num">隔 4 个</th><th class="num">隔 5 个</th></tr>
+  <tr><td>−30°（少拨一格）</td><td>夹角</td><td class="num">30°</td><td class="num"><strong>0°</strong></td><td class="num">30°</td><td class="num">60°</td><td class="num">90°</td><td class="num">120°</td></tr>
+  <tr><td></td><td>打分</td><td class="num">3.46</td><td class="num"><strong>4</strong></td><td class="num">3.46</td><td class="num">2</td><td class="num">0</td><td class="num">−2</td></tr>
+  <tr class="hl"><td></td><td>权重</td><td class="num">0.25</td><td class="num"><strong>0.43</strong></td><td class="num">0.25</td><td class="num">0.06</td><td class="num">0.01</td><td class="num">0.00</td></tr>
+  <tr><td>−60°（少拨两格）</td><td>夹角</td><td class="num">60°</td><td class="num">30°</td><td class="num"><strong>0°</strong></td><td class="num">30°</td><td class="num">60°</td><td class="num">90°</td></tr>
+  <tr><td></td><td>打分</td><td class="num">2</td><td class="num">3.46</td><td class="num"><strong>4</strong></td><td class="num">3.46</td><td class="num">2</td><td class="num">0</td></tr>
+  <tr class="hl"><td></td><td>权重</td><td class="num">0.06</td><td class="num">0.24</td><td class="num"><strong>0.41</strong></td><td class="num">0.24</td><td class="num">0.06</td><td class="num">0.01</td></tr>
+</table>
+<figure class="fig">{{POSHEAD_SVG}}</figure>
+<ul>
+  <li><strong>少拨几格，最高的就落在往回第几个字上。</strong>两边离得近的字夹角也小，也分到一些。</li>
+  <li><strong>和训练出来的真模型对一下</strong>（第四部分实验 2）：头 6 给自己 0.25、前 1 个 0.58、前 2 个 0.11，像"少拨一格"；头 4 给前 1 个 0.22、前 2 个 0.39、前 3 个 0.15，像"少拨两格"。头 6 的峰比这里更尖：真模型有 4 根指针，加起来能把相邻几格拉得更开。</li>
+</ul>
+
 <h3 id="freq">1.4 4 对数，4 种速度 <span class="time">2 分钟</span></h3>
 
 <p>q、k 不是二维的，每个头有 head_dim = 8 维。RoPE 把它看成 4 对，每一对是平面上的一个向量，各转各的。打分 = 4 对各自的点积加起来，每一对都只取决于 m − n，加起来也是。</p>
-<p><strong>只有一种速度，会认错。</strong>每个位置转 30°，12 个位置就转满一圈（360°）。如果 13 个字以前还有一个 'o'，它比紧挨着的 'o' 少转 360°，指向一模一样，打分也是 4：这个头又分不清了。</p>
+<p><strong>只有一种速度，会认错。</strong>每个位置转 30°，也就是一个钟点，12 个位置就转满一圈（360°）回到原处，就像钟面上只有 12 个钟点。如果 13 个字以前还有一个 'o'，它比紧挨着的 'o' 少转 360°，指向一模一样，打分也是 4：这个头又分不清了。</p>
 <p><strong>再加一对慢的。</strong>第二对每个位置只转 3°；q 的第二对也一样，比 k 少转一格（−3°）。两对各算各的，打分加起来（每一对最多 4 分）：</p>
 <table>
   <tr><th class="num">'o' 隔了几个字</th><th class="num">快的一对（每个位置 30°）</th><th class="num">慢的一对（每个位置 3°）</th><th class="num">加起来</th></tr>
@@ -196,6 +224,8 @@ source .venv/bin/activate</code></pre>
   <li><strong>慢的一对：</strong>隔 1 个和隔 2 个几乎一样（4 和 3.99）；可隔 1 个和隔 13 个分得开（4 和 3.24）。</li>
   <li><strong>两对加起来，隔 1 个字的 'o' 最高。</strong>快的分清近处，慢的分清远处。</li>
 </ul>
+<figure class="fig">{{STRIP_SVG}}</figure>
+<div class="cap" style="text-align:center">每个小钟面：蓝色虚线是 'u' 的 q，绿色实线是隔 d 个字的那个 'o' 的 k，夹角越小分越高，下面的数是这一对的打分。框出来的两列，快的一对一模一样，慢的一对不一样。</div>
 
 <p>真模型里，第 i 对每个位置转</p>
 <div class="eq"><span class="math">θ<sub>i</sub> = <span class="up">base</span><sup>−2i / head_dim</sup>,&nbsp;&nbsp;&nbsp; <span class="up">base</span> = 10000</span></div>
@@ -233,6 +263,12 @@ sin  [0.841, 0.100, 0.010, 0.001, 0.841, 0.100, 0.010, 0.001]</code></pre>
 def apply_rope(x, cos, sin):     <span class="c"># cos、sin：[T, hd]，第 t 行是位置 t 上每一维要转的角度</span>
     return x * cos + rotate_half(x) * sin</code></pre>
 <p>拿一对 (x₀, x₄) 验算：前一半得到 x₀ cos − x₄ sin，后一半得到 x₄ cos + x₀ sin，正是 1.2 节的旋转公式。</p>
+<p>8 个数怎么配成 4 根指针，<code>rotate_half</code> 和 cos、sin 表又是怎么排的：</p>
+<figure class="fig">{{PAIR_SVG}}</figure>
+<ul>
+  <li>第 i 维和第 i + 4 维是同一根指针的两个坐标（同一种颜色），cos、sin 表左右两半一样，所以这两维转同一个角度。</li>
+  <li><code>rotate_half</code> 把每根指针的两个坐标对调、前一个取负号。乘上 sin 再加上 x × cos，每根指针就按旋转公式转好了，8 个数一次算完。</li>
+</ul>
 
 <p><strong>用数字算一遍（TODO 3）：</strong>x = [1, 2, 3, 4, 5, 6, 7, 8]，放在位置 1。</p>
 <table>
@@ -282,7 +318,7 @@ def apply_rope(x, cos, sin):     <span class="c"># cos、sin：[T, hd]，第 t �
 <hr>
 
 <!-- ============================================================ -->
-<h2 id="code">二、写代码 <span class="time">19 分钟</span></h2>
+<h2 id="code">二、写代码 <span class="time">17 分钟</span></h2>
 
 <p>打开 <code>day5_skeleton.py</code>，把 4 个 TODO 填完。</p>
 
@@ -296,7 +332,7 @@ def apply_rope(x, cos, sin):     <span class="c"># cos、sin：[T, hd]，第 t �
   </ul>
 </div>
 
-<p>建议节奏：TODO 1 用 3 分钟，TODO 2 用 6 分钟，TODO 3 用 5 分钟，TODO 4 用 5 分钟。白板上手算过的例子，写完可以拿来对答案。</p>
+<p>建议节奏：TODO 1 用 3 分钟，TODO 2 用 5 分钟，TODO 3 用 5 分钟，TODO 4 用 4 分钟。白板上手算过的例子，写完可以拿来对答案。</p>
 
 <div class="todo">
   <h3>TODO 1：<code>rotate_2d</code> <span class="time">3 分钟</span></h3>
@@ -309,7 +345,7 @@ return torch.stack([x * c - y * s, x * s + y * c], dim=-1)</code></pre>
 </div>
 
 <div class="todo">
-  <h3>TODO 2：<code>rope_cos_sin</code> <span class="time">6 分钟</span></h3>
+  <h3>TODO 2：<code>rope_cos_sin</code> <span class="time">5 分钟</span></h3>
 <pre><code>inv_freq = 1.0 / (base ** (torch.arange(0, head_dim, 2).float() / head_dim))   <span class="c"># [hd/2]：θ_0 … θ_3</span>
 angles = torch.arange(seq_len).float()[:, None] * inv_freq[None, :]           <span class="c"># [T, hd/2]：位置 × θ</span>
 angles = torch.cat([angles, angles], dim=-1)                                  <span class="c"># [T, hd]</span>
@@ -337,7 +373,7 @@ return angles.cos(), angles.sin()</code></pre>
 </div>
 
 <div class="todo">
-  <h3>TODO 4：带 RoPE 的 <code>MultiHeadAttention.forward</code> <span class="time">5 分钟</span></h3>
+  <h3>TODO 4：带 RoPE 的 <code>MultiHeadAttention.forward</code> <span class="time">4 分钟</span></h3>
   <p>在 Day 4 的 forward 里加两行：</p>
 <pre><code>q = split_heads(self.q_norm(self.q_proj(x)), self.n_heads)
 k = split_heads(self.k_norm(self.k_proj(x)), self.n_kv_heads)
@@ -404,7 +440,7 @@ return self.o_proj(merge_heads(out))</code></pre>
 <h3>0. 手算的例子</h3>
 <pre class="out"><code>{{OUT_HAND}}</code></pre>
 <ul>
-  <li>前面几段就是白板上的手算，用你写的 <code>rotate_2d</code>、<code>rope_cos_sin</code>、<code>rotate_half</code>、<code>apply_rope</code> 跑出来：1.2 节的手算表和整张点积表，1.3 节的 "to you"，1.4 节的快慢两对，1.5 节的 [1, …, 8]。对不上，就回去看是哪个 TODO 写错了。</li>
+  <li>前面几段就是白板上的手算，用你写的 <code>rotate_2d</code>、<code>rope_cos_sin</code>、<code>rotate_half</code>、<code>apply_rope</code> 跑出来：1.2 节的手算表和整张点积表，1.3 节的 "to you" 和只看位置的头，1.4 节的快慢两对，1.5 节的 [1, …, 8]。对不上，就回去看是哪个 TODO 写错了。</li>
   <li>最后那张表换成了真模型的转速，是每一对贡献的打分。第 0 对转得最快，隔 1 个字（0.54）和隔 3 个字（−0.99）差别很大；第 3 对在 64 个字以内几乎不动。</li>
 </ul>
 

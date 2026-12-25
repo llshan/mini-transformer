@@ -47,7 +47,19 @@ svg .hand{stroke:var(--accent);stroke-width:2.2;stroke-linecap:round}
 svg .heat{fill:var(--accent)}
 svg .sbar{fill:var(--accent)} svg .sbarhi{fill:var(--warn-bd)}
 svg .ref{stroke:var(--ok);stroke-width:1.5;stroke-dasharray:5 4}
-.timeline .s1{flex:16} .timeline .s2{flex:19} .timeline .s3{flex:3} .timeline .s4{flex:7}
+.timeline .s1{flex:18} .timeline .s2{flex:17}
+svg .ahd{fill:var(--accent)} svg .ao{fill:var(--muted)}
+svg .vo{stroke:var(--muted);stroke-width:2;stroke-dasharray:5 4;fill:none} svg .vr{stroke:var(--accent);stroke-width:2.5;fill:none}
+svg .to{fill:var(--muted);font:12px "SF Mono",Menlo,Consolas,monospace} svg .tr{fill:var(--accent);font:600 12px "SF Mono",Menlo,Consolas,monospace}
+svg .tick{stroke:var(--border);stroke-width:1.5}
+svg .qref{stroke:var(--c2);stroke-width:1.6;stroke-dasharray:3 3} svg .khand{stroke:var(--c3);stroke-width:2.4;stroke-linecap:round}
+svg .bar0{fill:var(--accent)} svg .bar1{fill:var(--c3)}
+svg .pick{fill:none;stroke:var(--ok);stroke-width:1.5;stroke-dasharray:5 4}
+svg .p0{fill:var(--c2);fill-opacity:.16;stroke:var(--c2);stroke-width:1.5} svg .p1{fill:var(--c3);fill-opacity:.18;stroke:var(--c3);stroke-width:1.5}
+svg .p2{fill:var(--c4);fill-opacity:.18;stroke:var(--c4);stroke-width:1.5} svg .p3{fill:var(--c1);fill-opacity:.2;stroke:var(--c1);stroke-width:1.5}
+svg .ts{fill:var(--fg);font:12px "SF Mono",Menlo,Consolas,monospace}
+td.dg0{background:rgba(47,111,235,.18)} td.dg1{background:rgba(86,163,122,.22)} td.dg2{background:rgba(208,139,60,.22)}
+td.dg3{background:rgba(108,142,191,.24)} td.dg4{background:rgba(185,104,74,.2)} td.dg5{background:rgba(138,146,156,.24)} .timeline .s3{flex:3} .timeline .s4{flex:7}
 details.more>summary{color:var(--accent);font-weight:600}
 """
 
@@ -133,6 +145,158 @@ def prev_svg():
             f'<defs>{marker("aq2", "aq")}{marker("ak2", "ak")}</defs>'
             + s.replace("url(#aq)", "url(#aq2)").replace("url(#ak)", "url(#ak2)")
             + '<line class="axis" x1="360" y1="10" x2="360" y2="280"/></svg>')
+
+
+# ---------- 一排钟面：位置 n 的指针拨 n 格 ----------
+def clock_name(i):
+    h = (3 - i) % 12
+    return f"{12 if h == 0 else h} 点钟"
+
+
+def dials_svg():
+    s = f'<defs>{marker("ahd", "ahd")}</defs>'
+    xs = [60 + i * 100 for i in range(7)]
+    cy, r = 100, 34
+    for i, cx in enumerate(xs):
+        s += f'<text class="tc" x="{cx}" y="40" text-anchor="middle">位置 {i}</text>'
+        s += f'<circle class="dial" cx="{cx}" cy="{cy}" r="{r}"/>'
+        for h in range(12):
+            x1, y1 = pt(cx, cy, r - 4, h * 30)
+            x2, y2 = pt(cx, cy, r, h * 30)
+            s += f'<line class="tick" x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" y2="{y2:.1f}"/>'
+        x, y = pt(cx, cy, r - 7, i * TH)
+        s += f'<line class="hand" x1="{cx}" y1="{cy}" x2="{x:.1f}" y2="{y:.1f}" marker-end="url(#ahd)"/>'
+        s += f'<text class="tm" x="{cx}" y="{cy + r + 20}" text-anchor="middle">拨 {i} 格：{i * TH}°</text>'
+        s += f'<text class="tcm" x="{cx}" y="{cy + r + 38}" text-anchor="middle">指向 {clock_name(i)}</text>'
+    for a_, b_ in [(1, 2), (5, 6)]:
+        y = cy + r + 58
+        s += (f'<path class="arc" d="M{xs[a_]},{y - 6} L{xs[a_]},{y} L{xs[b_]},{y} L{xs[b_]},{y - 6}"/>'
+              f'<text class="tarc" x="{(xs[a_] + xs[b_]) / 2}" y="{y + 18}" text-anchor="middle">差 1 格：夹角 30°</text>')
+    return (f'<svg viewBox="0 0 720 250" role="img" aria-label="位置 0 到 6 的指针：每个位置多拨一格，30°。'
+            f'位置 1 和 2、位置 5 和 6，夹角都是 30°">{s}</svg>')
+
+
+# ---------- 手算两次旋转 ----------
+def hand_svg():
+    s = f'<defs>{marker("ao", "ao")}{marker("ahd2", "ahd")}</defs>'
+
+    def panel(ox, oy, scale, v, deg, title, lab0, lab1, arc_r, left):
+        out = f'<text class="tcb" x="{ox + 40}" y="22" text-anchor="middle">{title}</text>'
+        out += (f'<line class="axis" x1="{ox - left}" y1="{oy}" x2="{ox + 160}" y2="{oy}"/>'
+                f'<line class="axis" x1="{ox}" y1="{oy + 30}" x2="{ox}" y2="{oy - 165}"/>')
+        a = math.radians(deg)
+        w = (v[0] * math.cos(a) - v[1] * math.sin(a), v[0] * math.sin(a) + v[1] * math.cos(a))
+        for vec, cls, mk, tcls, lab in [(v, "vo", "ao", "to", lab0), (w, "vr", "ahd2", "tr", lab1)]:
+            x, y = ox + vec[0] * scale, oy - vec[1] * scale
+            out += f'<line class="{cls}" x1="{ox}" y1="{oy}" x2="{x:.1f}" y2="{y:.1f}" marker-end="url(#{mk})"/>'
+            anc = "start" if vec[0] > 0.3 else "end"
+            out += f'<text class="{tcls}" x="{x + (8 if anc == "start" else -8):.1f}" y="{y - 6:.1f}" text-anchor="{anc}">{lab}</text>'
+        d0 = math.degrees(math.atan2(v[1], v[0]))
+        x1, y1 = pt(ox, oy, arc_r, d0)
+        x2, y2 = pt(ox, oy, arc_r, d0 + deg)
+        lx, ly = pt(ox, oy, arc_r + 18, d0 + deg / 2)
+        out += (f'<path class="arc" d="M{x1:.1f},{y1:.1f} A{arc_r},{arc_r} 0 0 0 {x2:.1f},{y2:.1f}"/>'
+                f'<text class="tarc" x="{lx:.1f}" y="{ly + 4:.1f}" text-anchor="middle">{deg}°</text>')
+        return out
+
+    s += panel(70, 215, 150, (1, 0), 30, "(1, 0) 转 30°", "(1, 0)", "(0.866, 0.5)", 50, 40)
+    s += panel(610, 215, 28, (3, 4), 90, "(3, 4) 转 90°", "(3, 4)，长 5", "(−4, 3)，长 5", 40, 150)
+    return (f'<svg viewBox="0 0 820 260" role="img" aria-label="左：(1, 0) 逆时针转 30° 得到 (0.866, 0.5)。'
+            f'右：(3, 4) 逆时针转 90° 得到 (−4, 3)，长度都是 5">{s}'
+            f'<line class="axis" x1="340" y1="10" x2="340" y2="250"/></svg>')
+
+
+# ---------- 只看位置的头：玩具头和训练出来的头 ----------
+def poshead_svg():
+    def toy(start):                      # 'u' 在位置 5，每个字的 k = (2, 0)，q 长 4；返回隔 0..3 个字的权重
+        sc = [4 * math.cos(math.radians(start + TH * 5 - TH * n)) for n in range(6)]
+        e = [math.exp(v) for v in sc]
+        return [e[5 - d] / sum(e) for d in range(4)]
+    s = ""
+    cols = ["自己", "前 1 个", "前 2 个", "前 3 个"]
+    y0, H = 210, 150                     # 纵轴 0 到 0.6
+    for k, (ox, title, toy_w, real_name, real_w) in enumerate([
+            (40, "少拨一格（起点 −30°），对照头 6", toy(-30), "头 6", prof[6][1][:4]),
+            (400, "少拨两格（起点 −60°），对照头 4", toy(-60), "头 4", prof[4][1][:4])]):
+        s += f'<text class="tcb" x="{ox + 140}" y="22" text-anchor="middle">{title}</text>'
+        s += f'<line class="axis" x1="{ox}" y1="{y0}" x2="{ox + 290}" y2="{y0}"/>'
+        for j, c in enumerate(cols):
+            gx = ox + 20 + j * 70
+            for b, (v, cls) in enumerate([(toy_w[j], "bar0"), (real_w[j], "bar1")]):
+                h = v / 0.6 * H
+                s += f'<rect class="{cls}" x="{gx + b * 31}" y="{y0 - h:.1f}" width="28" height="{h:.1f}" rx="2"/>'
+                s += f'<text class="tm" x="{gx + b * 31 + 14}" y="{y0 - h - 5:.1f}" text-anchor="middle">{v:.2f}</text>'
+            s += f'<text class="tc" x="{gx + 29}" y="{y0 + 20}" text-anchor="middle">{c}</text>'
+    s += ('<rect class="bar0" x="150" y="247" width="14" height="11" rx="2"/>'
+          '<text class="tcm" x="170" y="257">白板上的玩具头（每个字的 k 都是 (2, 0)）</text>'
+          '<rect class="bar1" x="440" y="247" width="14" height="11" rx="2"/>'
+          '<text class="tcm" x="460" y="257">训练出来的头（第四部分实验 2）</text>')
+    return (f'<svg viewBox="0 0 720 272" role="img" aria-label="只看位置的头分给自己、前 1 到 3 个字的权重。'
+            f'少拨一格：玩具头 {toy(-30)[1]:.2f}，头 6 {prof[6][1][1]:.2f}，峰都在前 1 个；'
+            f'少拨两格：玩具头 {toy(-60)[2]:.2f}，头 4 {prof[4][1][2]:.2f}，峰都在前 2 个">{s}</svg>')
+
+
+# ---------- 快慢两根指针：隔 d 个字时 k 和 q 的夹角 ----------
+def strip_svg():
+    x0, cw, r = 170, 44, 16
+    rows = [("快的一对", "每个位置 30°", 30, 78), ("慢的一对", "每个位置 3°", 3, 150)]
+    s = ""
+    for d in range(14):
+        cx = x0 + d * cw
+        s += f'<text class="tc" x="{cx}" y="36" text-anchor="middle">{d}</text>'
+    s += f'<text class="tc" x="{x0 - 30}" y="36" text-anchor="end">隔几个字 d</text>'
+    tot = [0.0] * 14
+    for name, sub, step, cy in rows:
+        s += f'<text class="tc" x="{x0 - 30}" y="{cy - 2}" text-anchor="end">{name}</text>'
+        s += f'<text class="tm" x="{x0 - 30}" y="{cy + 13}" text-anchor="end">{sub}</text>'
+        for d in range(14):
+            cx = x0 + d * cw
+            rel = -step * (d - 1)                     # k 比 q 少转的角度
+            sc = 4 * math.cos(math.radians(rel))
+            tot[d] += sc
+            qx, qy = pt(cx, cy, r - 2, 90)
+            kx, ky = pt(cx, cy, r - 2, 90 + rel)
+            s += (f'<circle class="dial" cx="{cx}" cy="{cy}" r="{r}"/>'
+                  f'<line class="qref" x1="{cx}" y1="{cy}" x2="{qx:.1f}" y2="{qy:.1f}"/>'
+                  f'<line class="khand" x1="{cx}" y1="{cy}" x2="{kx:.1f}" y2="{ky:.1f}"/>'
+                  f'<text class="tm" x="{cx}" y="{cy + r + 14}" text-anchor="middle">{sc:.1f}</text>'.replace("-0.0", "0.0"))
+    s += f'<text class="tc" x="{x0 - 30}" y="216" text-anchor="end">加起来</text>'
+    for d in range(14):
+        s += f'<text class="tx" x="{x0 + d * cw}" y="216" text-anchor="middle">{tot[d]:.1f}</text>'.replace("-0.0", "0.0")
+    for d in (1, 13):
+        s += f'<rect class="pick" x="{x0 + d * cw - 21}" y="20" width="42" height="206" rx="6"/>'
+    return (f'<svg viewBox="0 0 800 236" role="img" aria-label="隔 0 到 13 个字时，快的一对和慢的一对各自的打分。'
+            f'隔 1 个和隔 13 个：快的一对都是 4，慢的一对是 4 和 3.2，加起来 8 和 7.2">{s}</svg>')
+
+
+# ---------- 8 个数 = 4 根指针；rotate_half 怎么搬 ----------
+def pair_svg():
+    cw, ch, gap = 84, 30, 6
+    xs = [180 + j * (cw + gap) + (22 if j >= 4 else 0) for j in range(8)]
+    sub = "₀₁₂₃₄₅₆₇"
+    rows = [("x", 50, [f"x{sub[j]}" for j in range(8)]),
+            ("rotate_half(x)", 140, [f"−x{sub[j + 4]}" for j in range(4)] + [f"x{sub[j]}" for j in range(4)]),
+            ("cos 表这一行", 190, [f"c{sub[j % 4]}" for j in range(8)]),
+            ("sin 表这一行", 230, [f"s{sub[j % 4]}" for j in range(8)]),
+            ("结果", 290, ["x₀c₀ − x₄s₀", "…", "…", "…", "x₄c₀ + x₀s₀", "…", "…", "…"])]
+    s = f'<defs>{marker("ah5", "ah")}</defs>'
+    s += (f'<text class="tcm" x="{(xs[0] + xs[3] + cw) / 2}" y="24" text-anchor="middle">前一半：第 0–3 维</text>'
+          f'<text class="tcm" x="{(xs[4] + xs[7] + cw) / 2}" y="24" text-anchor="middle">后一半：第 4–7 维</text>')
+    for lab, y, cells in rows:
+        s += f'<text class="tc" x="{xs[0] - 14}" y="{y + ch / 2 + 5}" text-anchor="end">{lab}</text>'
+        for j, t in enumerate(cells):
+            cls = f"p{j % 4}" if t != "…" else "bx"
+            s += f'<rect class="{cls}" x="{xs[j]}" y="{y}" width="{cw}" height="{ch}" rx="4"/>'
+            s += f'<text class="{"ts" if len(t) > 4 else "tx"}" x="{xs[j] + cw / 2}" y="{y + ch / 2 + 5}" text-anchor="middle">{t}</text>'
+    # rotate_half：第 0 对怎么搬
+    for a_, b_, lab in [(4, 0, "取负号，搬到前面"), (0, 4, "搬到后面")]:
+        x1, x2 = xs[a_] + cw / 2, xs[b_] + cw / 2
+        s += f'<line class="ln" x1="{x1}" y1="{50 + ch + 2}" x2="{x2}" y2="{140 - 4}" marker-end="url(#ah5)"/>'
+    s += f'<text class="tcm" x="{xs[5]}" y="{50 + ch + 34}">rotate_half：前后两半对调，前一半取负号</text>'
+    s += (f'<text class="tcm" x="{xs[0]}" y="345">同一种颜色是同一根指针（同一对）。c₀ = cos(位置 × θ₀)，s₀ = sin(位置 × θ₀)。'
+          f'第 0 对的两个坐标：x₀c₀ − x₄s₀ 和 x₄c₀ + x₀s₀，正是旋转公式</text>')
+    return (f'<svg viewBox="0 0 950 360" role="img" aria-label="8 个数分成前后两半，第 i 维和第 i + 4 维是一对。'
+            f'rotate_half 把前后两半对调、前一半取负号；cos、sin 表左右两半一样；结果的第 0 维是 x0 cos − x4 sin，第 4 维是 x4 cos + x0 sin">{s}</svg>')
 
 
 # ---------- 4 对数，4 种速度：每个格子是一个钟面，指针指向这一对在这个位置上转到的角度 ----------
@@ -244,13 +408,15 @@ def sized(svg):
     return svg.replace("<svg ", f'<svg width="{vbw}" ', 1)
 
 
-ROT_SVG, PREV_SVG, CLOCK_SVG, DIST_SVG, LEN_SVG = map(sized, [ROT_SVG, prev_svg(), clock_svg(), dist_svg(), len_svg()])
+(ROT_SVG, PREV_SVG, CLOCK_SVG, DIST_SVG, LEN_SVG, DIALS_SVG, HAND_SVG, POSHEAD_SVG, STRIP_SVG, PAIR_SVG) = map(
+    sized, [ROT_SVG, prev_svg(), clock_svg(), dist_svg(), len_svg(), dials_svg(), hand_svg(), poshead_svg(), strip_svg(), pair_svg()])
 flow = open(f"{repo}/docs/day5.md", encoding="utf-8").read()
 flow = flow[flow.index("x ─┬─ q_proj ─► q_norm ─► split_heads ─► apply_rope"):]
 flow = flow[: flow.index("\n```")]
 
 body = open(body_path, encoding="utf-8").read()
-rep = {"{{ROT_SVG}}": ROT_SVG, "{{PREV_SVG}}": PREV_SVG, "{{CLOCK_SVG}}": CLOCK_SVG, "{{DIST_SVG}}": DIST_SVG, "{{LEN_SVG}}": LEN_SVG,
+rep = {"{{ROT_SVG}}": ROT_SVG, "{{PREV_SVG}}": PREV_SVG, "{{DIALS_SVG}}": DIALS_SVG, "{{HAND_SVG}}": HAND_SVG,
+       "{{POSHEAD_SVG}}": POSHEAD_SVG, "{{STRIP_SVG}}": STRIP_SVG, "{{PAIR_SVG}}": PAIR_SVG, "{{CLOCK_SVG}}": CLOCK_SVG, "{{DIST_SVG}}": DIST_SVG, "{{LEN_SVG}}": LEN_SVG,
        "{{FLOW}}": esc(flow),
        "{{OUT_HAND}}": esc(hand), "{{OUT_MAIN}}": esc(main), "{{OUT_HEADS}}": esc(heads), "{{OUT_ORDER}}": esc(order),
        "{{W_D4}}": w(V4), "{{W_POS}}": w(VPOS), "{{W_1H}}": w(V1), "{{W_8H}}": w(V8), "{{W_FLOOR}}": w(FLOOR),

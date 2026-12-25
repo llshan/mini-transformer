@@ -562,7 +562,7 @@ def build(filled: bool):
         md('''
 # Codelab · Day 5：位置信息 RoPE
 
-这是 Day 5 教程（`docs/day5.html`）的动手部分。白板讲解（16 分钟）先按教程讲完，再从这里开始。
+这是 Day 5 教程（`docs/day5.html`）的动手部分。白板讲解（18 分钟）先按教程讲完，再从这里开始。
 
 **做法：** 和前几天一样，每一步先读说明，把 TODO 填完，再运行下面的检查单元。全部 ✅ 再进入下一步。
 
@@ -578,9 +578,9 @@ def build(filled: bool):
 | 0 | 准备环境 | 1 分钟 |
 | 1 | 热身：把白板上的手算跑一遍 | 2 分钟 |
 | 2 | TODO 1：rotate_2d | 3 分钟 |
-| 3 | TODO 2：rope_cos_sin | 6 分钟 |
+| 3 | TODO 2：rope_cos_sin | 5 分钟 |
 | 4 | TODO 3：rotate_half、apply_rope | 5 分钟 |
-| 5 | TODO 4：带 RoPE 的 MultiHeadAttention | 5 分钟 |
+| 5 | TODO 4：带 RoPE 的 MultiHeadAttention | 4 分钟 |
 | 6 | 训练：位置信息从哪儿来 | 2 分钟 |
 | 7 | 每个头看多远；顺序和长度 | 2 分钟 |
 | 8 | 收尾和思考题 | 2 分钟 |
@@ -644,7 +644,7 @@ return torch.stack([x * c - y * s, x * s + y * c], dim=-1)
         code(t("todo1"), codelab="todo1"),
         code("check_rotate_2d(rotate_2d)"),
         md('''
-## 第 3 步：rope_cos_sin ⏱ 6 分钟
+## 第 3 步：rope_cos_sin ⏱ 5 分钟
 
 **TODO 2：** 三步。
 
@@ -705,7 +705,7 @@ print("rotate_half(x)：     ", fmt(rotate_half(x8)))
 print("apply_rope 的结果：  ", fmt(apply_rope(x8, cos[1], sin[1])))
 print("rotate_2d((1, 5), 1 弧度)：", fmt(rotate_2d(torch.tensor([1.0, 5.0]), 1.0)))'''),
         md('''
-## 第 5 步：带 RoPE 的 MultiHeadAttention ⏱ 5 分钟
+## 第 5 步：带 RoPE 的 MultiHeadAttention ⏱ 4 分钟
 
 **TODO 4：** `__init__` 是现成的。在 Day 4 的 forward 里加两行：
 

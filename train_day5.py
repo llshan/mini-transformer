@@ -145,6 +145,15 @@ for name, q, rope in [(f"没有位置，q = {vec(q_day4)}", q_day4, False), (f"R
     print("     " + pad(name, 30) + "".join(f2(v) for v in s_.tolist()) + "   打分")
     print("     " + pad("", 30) + "".join(f"{v:>7.3f}" for v in w_.tolist()) + "   权重")
 
+print("\n   只看位置的头：每个字的 k 都是 (2, 0)，'u' 在位置 5。隔 d 个字分到的权重：")
+print("     " + pad("d =", 24) + "".join(f"{d:>7}" for d in range(6)))
+for name, start in [("q 起点 -30°（少拨一格）", -30), ("q 起点 -60°（少拨两格）", -60)]:
+    qq = turn(m.rotate_2d(q_day4, deg(start)), last)
+    s_ = torch.tensor([(qq * turn(k_o, n)).sum().item() / 2 for n in range(len(chars))])
+    w_ = torch.softmax(s_, dim=0).flip(0)              # 反过来排：第 d 个是隔 d 个字
+    print("     " + pad(name, 24) + "".join(f"{v:>7.3f}" for v in w_.tolist()))
+print("   少拨几格，最高的就落在往回第几个字上；对照实验 2 的头 6、头 4")
+
 print("\n   只有一种速度会认错。'o' 隔 d 个字时，每一对的打分（q 比 k 少转一格；q 长 4，k 长 2，除以 2）：")
 ds = [1, 2, 7, 13]
 print("     " + pad("d =", 22) + "".join(f"{d:>7}" for d in ds))
