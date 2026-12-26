@@ -762,7 +762,7 @@ for s in [0, 49, 99, 100, 325, 550, 775, 999, 1000]:
 
 模型完整了，也训练好了。明天 Day 7：KV 缓存，再打开模型看看里面。
 
-同样的内容也有 `.py` 版本：`day6_skeleton.py`、`test_day6.py`、`train_day6.py`。课后可以打开 `day6_guide.html`，看参考答案的逐行精讲。
+同样的内容也有 `.py` 版本：`day6_skeleton.py`、`test_day6.py`、`train_day6.py`。课后可以打开 `docs/day6_guide.html`，看参考答案的逐行精讲。
 '''),
         code(SOLUTION_CELL, cellView="form"),
     ]

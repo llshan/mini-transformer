@@ -800,7 +800,7 @@ Hugging Face 的 OLMo 2 把第 i 维和第 i + 4 维配成一对；RoPE 原论�
 
 模型现在知道顺序了：多头、GQA、QK-Norm、RoPE，注意力部分和 OLMo 2 一样了。明天 Day 6 把 Block 叠成多层。
 
-同样的内容也有 `.py` 版本：`day5_skeleton.py`、`test_day5.py`、`train_day5.py`。课后可以打开 `day5_guide.html`，看参考答案的逐行精讲，还能拖滑块看向量怎么转。
+同样的内容也有 `.py` 版本：`day5_skeleton.py`、`test_day5.py`、`train_day5.py`。课后可以打开 `docs/day5_guide.html`，看参考答案的逐行精讲，还能拖滑块看向量怎么转。
 '''),
         code(SOLUTION_CELL, cellView="form"),
     ]

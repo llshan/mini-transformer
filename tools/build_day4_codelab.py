@@ -677,7 +677,7 @@ Llama 3.1 8B 的权重本身约 15 GiB。上下文拉满时，光一条序列的
 
 注意力已经是现代模型的样子了：多头、GQA、QK-Norm，和 OLMo 2 一样。明天 Day 5 用 RoPE 把位置告诉模型。
 
-同样的内容也有 `.py` 版本：`day4_skeleton.py`、`test_day4.py`、`train_day4.py`。课后可以打开 `day4_guide.html`，看参考答案的逐行精讲。
+同样的内容也有 `.py` 版本：`day4_skeleton.py`、`test_day4.py`、`train_day4.py`。课后可以打开 `docs/day4_guide.html`，看参考答案的逐行精讲。
 '''),
         code(SOLUTION_CELL, cellView="form"),
     ]

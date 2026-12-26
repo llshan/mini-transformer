@@ -79,7 +79,7 @@ python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt
 | `test_dayN.py` | 验收测试。默认测骨架；加上 `IMPL=solutions.dayN_solution` 测参考答案 |
 | `train_dayN.py` | 当天的训练脚本（Day 7 不训练，是 `run_day7.py`：实验脚本） |
 | `solutions/` | 参考答案 |
-| `dayN_guide.html` | 逐行代码精讲：参考答案一行一行讲，每处带一个具体的数字例子 |
+| `docs/dayN_guide.html` | 逐行代码精讲：参考答案一行一行讲，每处带一个具体的数字例子 |
 | `tools/` | 生成 `docs/day2.html` 到 `docs/day7.html` 和各天 codelab 的脚本。改教程内容时用，见 `tools/README.md` |
 | `data/` | 语料；`day6_model.pt` 是 Day 6 的参考答案训练出来的模型（验证集 1.55），Day 7 用它做实验，大家拿到的是同一个 |
 | `checkpoints/` | `train_day6.py` 存下的模型 `day6.pt`。不进 git，自己跑一遍就有；Day 7 想用自己训练的：`python run_day7.py --ckpt checkpoints/day6.pt` |

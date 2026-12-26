@@ -36,7 +36,7 @@ source .venv/bin/activate
 | `data/day6_model.pt` | Day 6 训练好的模型（参考答案训练的，验证集 1.55） |
 | `solutions/day7_solution.py` | 参考答案，写完或卡住再看 |
 | `day7_codelab.ipynb` | 同样的内容做成 codelab，二选一 |
-| `day7_guide.html` | 课后看：参考答案逐行精讲 |
+| `docs/day7_guide.html` | 课后看：参考答案逐行精讲 |
 
 Day 1–6 的部件直接从参考答案导入。模型用仓库里的 `data/day6_model.pt`，大家拿到的是同一个，下面的数才对得上。想用自己 Day 6 训练的：`python run_day7.py --ckpt checkpoints/day6.pt`，数会差一点。
 
@@ -596,7 +596,7 @@ python run_day7.py
 - 《interpreting GPT: the logit lens》（nostalgebraist, 2020）：一篇博客，logit lens 就出自这里。
 - 《Steering Language Models With Activation Engineering》（Turner 等, 2023）：往残差流里加一个方向来改变模型的行为。
 - 《Refusal in Language Models Is Mediated by a Single Direction》（Arditi 等, 2024）：聊天模型的"拒绝"是一个方向，删掉、加上都试了。
-- `day7_guide.html`：参考答案逐行精讲。
+- `docs/day7_guide.html`：参考答案逐行精讲。
 
 **动手试试：**
 

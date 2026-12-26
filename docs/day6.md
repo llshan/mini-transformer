@@ -34,7 +34,7 @@ source .venv/bin/activate
 | `train_day6.py` | 训练和实验，现成的，不用写 |
 | `solutions/day6_solution.py` | 参考答案，写完或卡住再看 |
 | `day6_codelab.ipynb` | 同样的内容做成 codelab，二选一 |
-| `day6_guide.html` | 课后看：参考答案逐行精讲 |
+| `docs/day6_guide.html` | 课后看：参考答案逐行精讲 |
 
 Day 1–5 的部件（分词器、Embedding、softmax、线性层、RMSNorm、SwiGLU、`attention`、拆头合头、`repeat_kv`、RoPE、Day 5 的多头注意力）直接从参考答案导入。今天的多头注意力只多一行：把 cos、sin 表搬到 x 所在的设备上，模型才能放到 GPU 或 Apple 芯片（MPS）上训练。
 
@@ -559,7 +559,7 @@ python train_day6.py
 - 《2 OLMo 2 Furious》（Team OLMo, 2024）：OLMo 2 的技术报告，讲了把 Norm 挪到 F 后面、加 QK-Norm 以后，训练怎么稳下来的。
 - 《A Recipe for Training Neural Networks》（Karpathy, 2019）：一篇博客，"先背下一个 batch"就出自这里，还有很多查错的办法。
 - 《SGDR: Stochastic Gradient Descent with Warm Restarts》（Loshchilov、Hutter, 2017）：余弦衰减的出处。
-- `day6_guide.html`：参考答案逐行精讲。
+- `docs/day6_guide.html`：参考答案逐行精讲。
 
 **动手试试：**
 

@@ -34,7 +34,7 @@ source .venv/bin/activate
 | `train_day4.py` | 训练和实验，现成的，不用写 |
 | `solutions/day4_solution.py` | 参考答案，写完或卡住再看 |
 | `day4_codelab.ipynb` | 同样的内容做成 codelab，二选一 |
-| `day4_guide.html` | 课后看：参考答案逐行精讲，带互动图解 |
+| `docs/day4_guide.html` | 课后看：参考答案逐行精讲，带互动图解 |
 
 Day 1–3 的部件（分词器、Embedding、softmax、线性层、RMSNorm、SwiGLU、Day 3 的 `attention`）直接从参考答案导入，今天的结果不受前几天代码的影响。
 
@@ -443,7 +443,7 @@ CPU 上约 70 秒，可以边跑边讲。下面是参考答案在一台 Mac 上�
 - 《GQA》（Ainslie 等, 2023）：GQA 的出处。
 - 《Small-scale proxies for large-scale Transformer training instabilities》（Wortsman 等, 2023）：小模型调大学习率，复现大模型"注意力打分越涨越大"的崩溃，再用 QK-Norm 修好。实验 3 就是它的迷你版。
 - 《2 OLMo 2 Furious》（OLMo 团队, 2024）：OLMo 2 为了训练稳定做的几处改动，QK-Norm 是其中之一。
-- `day4_guide.html`：参考答案逐行精讲，可以点着看拆头、`repeat_kv` 怎么搬数据。
+- `docs/day4_guide.html`：参考答案逐行精讲，可以点着看拆头、`repeat_kv` 怎么搬数据。
 - **思考题：** 实验 2 里，8 个头分了工；可实验 1 里，loss 只比 1 个头好 0.02。分了工，为什么没好多少？
 
   提示：头 0 找 'o'。当前字是 "you" 里的 'u'，前面有好几个 'o'，头 0 知道哪个 'o' 是紧挨着的吗？

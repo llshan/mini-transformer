@@ -33,7 +33,7 @@ source .venv/bin/activate
 | `train_day3.py` | 训练和实验，现成的，不用写 |
 | `solutions/day3_solution.py` | 参考答案，写完或卡住再看 |
 | `day3_codelab.ipynb` | 同样的内容做成 codelab，二选一 |
-| `day3_guide.html` | 课后看：参考答案逐行精讲，带互动图解 |
+| `docs/day3_guide.html` | 课后看：参考答案逐行精讲，带互动图解 |
 
 Day 1、Day 2 的部件（分词器、Embedding、softmax、线性层、RMSNorm、SwiGLU）直接从参考答案导入，今天的结果不受前两天代码的影响。
 
@@ -547,7 +547,7 @@ CPU 上约 40 秒，可以边跑边讲。下面是参考答案在一台 Mac 上�
 ## 课后（可选）
 
 - 《Attention Is All You Need》（Vaswani 等, 2017）第 3.2.1 节：缩放点积注意力，只有一页，脚注 4 就是 1.5 节的方差推导。
-- `day3_guide.html`：参考答案逐行精讲，可以拖动滑块看 softmax 怎么随 √d 变尖。
+- `docs/day3_guide.html`：参考答案逐行精讲，可以拖动滑块看 softmax 怎么随 √d 变尖。
 - **思考题：** 实验 3 说明，一层注意力对前文的顺序毫不敏感。叠两层呢？第二层的 k、v 来自第一层的输出，打乱前文还会得到一模一样的预测吗？
 
   提示：第一层之后，第 s 位的向量取决于"第 0 到 s 位有哪些字"。打乱以后，这个集合变不变？

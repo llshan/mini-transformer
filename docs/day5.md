@@ -35,7 +35,7 @@ source .venv/bin/activate
 | `train_day5.py` | 训练和实验，现成的，不用写 |
 | `solutions/day5_solution.py` | 参考答案，写完或卡住再看 |
 | `day5_codelab.ipynb` | 同样的内容做成 codelab，二选一 |
-| `day5_guide.html` | 课后看：参考答案逐行精讲，带互动图解 |
+| `docs/day5_guide.html` | 课后看：参考答案逐行精讲，带互动图解 |
 
 Day 1–4 的部件（分词器、Embedding、softmax、线性层、RMSNorm、SwiGLU、`attention`、拆头合头、`repeat_kv`、Day 4 的多头注意力）直接从参考答案导入，今天的结果不受前几天代码的影响。
 
@@ -1022,7 +1022,7 @@ CPU 上约 95 秒，可以边跑边讲。下面是参考答案在一台 Mac 上�
 
 - 《RoFormer: Enhanced Transformer with Rotary Position Embedding》（Su 等, 2021）：RoPE 的出处。
 - 《Extending Context Window of Large Language Models via Positional Interpolation》（Chen 等, 2023）：实验 3 的问题，在大模型上怎么解决：把位置"压缩"回训练时见过的范围，再少量继续训练。
-- `day5_guide.html`：参考答案逐行精讲，可以拖滑块看向量怎么转、4 对数各转多快。
+- `docs/day5_guide.html`：参考答案逐行精讲，可以拖滑块看向量怎么转、4 对数各转多快。
 - **思考题：** Hugging Face 的 OLMo 2 把第 i 维和第 i + 4 维配成一对；RoPE 原论文和 Meta 原版的 Llama 代码，把相邻两维（第 2i、2i + 1 维）配成一对。两种写法从头训练，效果一样吗？为什么 Hugging Face 转换 Meta 的 Llama 权重时，要先把 `W_q`、`W_k` 的行重新排一遍？
 
   提示：打分是 q、k 对应维相乘再加起来。如果把 q 的 8 维、k 的 8 维按同一种顺序重新排一下，打分变不变？

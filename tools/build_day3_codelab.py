@@ -791,7 +791,7 @@ return x + self.mlp(self.mlp_norm(x))
 
 Transformer block 的两半都齐了：注意力负责交流，MLP 负责消化。明天 Day 4 把注意力拆成多个头，再看看 GQA 怎么省下推理时的显存。
 
-同样的内容也有 `.py` 版本：`day3_skeleton.py`、`test_day3.py`、`train_day3.py`。课后可以打开 `day3_guide.html`，看参考答案的逐行精讲。
+同样的内容也有 `.py` 版本：`day3_skeleton.py`、`test_day3.py`、`train_day3.py`。课后可以打开 `docs/day3_guide.html`，看参考答案的逐行精讲。
 '''),
         code(SOLUTION_CELL, cellView="form"),
     ]

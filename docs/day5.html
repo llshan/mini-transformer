@@ -278,7 +278,7 @@ source .venv/bin/activate</code></pre>
   <tr><td><code>train_day5.py</code></td><td>训练和实验，现成的，不用写</td></tr>
   <tr><td><code>solutions/day5_solution.py</code></td><td>参考答案，写完或卡住再看</td></tr>
   <tr><td><code>day5_codelab.ipynb</code></td><td>同样的内容做成 codelab，二选一</td></tr>
-  <tr><td><code>day5_guide.html</code></td><td>课后看：参考答案逐行精讲，带互动图解</td></tr>
+  <tr><td><a href="day5_guide.html"><code>docs/day5_guide.html</code></a></td><td>课后看：参考答案逐行精讲，带互动图解</td></tr>
 </table>
 
 <p>Day 1–4 的部件（分词器、Embedding、softmax、线性层、RMSNorm、SwiGLU、<code>attention</code>、拆头合头、<code>repeat_kv</code>、Day 4 的多头注意力）直接从参考答案导入，今天的结果不受前几天代码的影响。</p>
@@ -1114,7 +1114,7 @@ return self.o_proj(merge_heads(out))</code></pre>
 <ul>
   <li>《RoFormer: Enhanced Transformer with Rotary Position Embedding》（Su 等, 2021）：RoPE 的出处。</li>
   <li>《Extending Context Window of Large Language Models via Positional Interpolation》（Chen 等, 2023）：实验 3 的问题，在大模型上怎么解决：把位置"压缩"回训练时见过的范围，再少量继续训练。</li>
-  <li><code>day5_guide.html</code>：参考答案逐行精讲，可以拖滑块看向量怎么转、4 对数各转多快。</li>
+  <li><a href="day5_guide.html"><code>docs/day5_guide.html</code></a>：参考答案逐行精讲，可以拖滑块看向量怎么转、4 对数各转多快。</li>
   <li><strong>思考题：</strong>Hugging Face 的 OLMo 2 把第 i 维和第 i + 4 维配成一对；RoPE 原论文和 Meta 原版的 Llama 代码，把相邻两维（第 2i、2i + 1 维）配成一对。两种写法从头训练，效果一样吗？为什么 Hugging Face 转换 Meta 的 Llama 权重时，要先把 <code>W_q</code>、<code>W_k</code> 的行重新排一遍？
     <details>
       <summary>提示</summary>
