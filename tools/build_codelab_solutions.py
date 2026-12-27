@@ -1,13 +1,14 @@
 """生成每天的完成版 codelab：dayN_codelab_solution.ipynb（填好参考答案、从头运行过、带输出）。
 
 用法（在仓库根目录）：
-    python tools/build_codelab_solutions.py          # Day 1–7 和加餐 MoE 全部
+    python tools/build_codelab_solutions.py          # Day 1–7 和两个加餐（MoE、优化器）全部
     python tools/build_codelab_solutions.py 3 5      # 只做 Day 3 和 Day 5
     python tools/build_codelab_solutions.py moe      # 只做加餐 MoE
+    python tools/build_codelab_solutions.py optim    # 只做加餐 优化器与学习率
 
 每一天做四件事：
   1. 用 tools/build_dayN_codelab.py --filled 生成填好答案的 notebook（学生版 dayN_codelab.ipynb 也会重写一遍，内容不变）；
-     加餐 MoE 的文件名是 moe 而不是 dayN（build_moe_codelab.py、moe_codelab.ipynb）；
+     加餐的文件名是 moe、optim 而不是 dayN（build_moe_codelab.py、moe_codelab.ipynb，optim 同理）；
   2. 在标题下面加一段说明：这是完成版，自己做请打开 dayN_codelab.ipynb；
   3. 在仓库根目录从头运行一遍（语料用 data/tinyshakespeare.txt）；
   4. 检查：没有报错、没有 ❌、没有 ⏳；把输出里的本机路径换掉，去掉每个单元的运行时间戳。
@@ -21,7 +22,7 @@ import nbformat as nbf
 from nbclient import NotebookClient
 
 repo = Path(__file__).resolve().parent.parent
-days = sys.argv[1:] or ["1", "2", "3", "4", "5", "6", "7", "moe"]
+days = sys.argv[1:] or ["1", "2", "3", "4", "5", "6", "7", "moe", "optim"]
 
 NOTE = """> **这是完成版：** 参考答案已经填好，每个单元都从头运行过，下面的输出就是预期结果，可以用来对答案。
 > 自己做请打开 `{name}_codelab.ipynb`。在这里重新运行，结果的第三位小数可能和下面略有不同，用时也会不一样。"""

@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>加餐：优化器与学习率 · mini-transformer</title>
+<style>
+:root{
+  --bg:#fbfaf7; --panel:#ffffff; --fg:#1f2328; --muted:#5b6470; --faint:#8a929c;
+  --border:#e4e0d6; --accent:#2f6feb; --accent-soft:#e8f0fe;
+  --code-bg:#f4f2ed; --code-fg:#24292f;
+  --note-bg:#fff8e6; --note-bd:#e9b949;
+  --warn-bg:#fdf0ec; --warn-bd:#e0805c;
+  --ok:#1a7f37;
+  --c1:#6c8ebf; --c2:#2f6feb; --c3:#56a37a; --c4:#d08b3c;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#16181c; --panel:#1d2026; --fg:#e6e8eb; --muted:#a3abb5; --faint:#7d8590;
+    --border:#30353d; --accent:#6ea2ff; --accent-soft:#1f2a3d;
+    --code-bg:#22262d; --code-fg:#e6e8eb;
+    --note-bg:#2a2416; --note-bd:#a88532;
+    --warn-bg:#2d1f1a; --warn-bd:#b9684a;
+    --ok:#4ac26b;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--fg);
+  font:16px/1.75 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Segoe UI",sans-serif;}
+code,pre,.mono{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+a{color:var(--accent);text-decoration:none} a:hover{text-decoration:underline}
+
+/* layout */
+.wrap{max-width:860px;margin:0 auto;padding:40px 24px 80px}
+nav.toc{display:none}
+@media (min-width:1280px){
+  nav.toc{display:block;position:fixed;top:40px;left:calc(50% - 430px - 250px);width:220px;font-size:14px;line-height:1.6}
+  nav.toc .t{font-weight:600;color:var(--muted);margin-bottom:8px;font-size:12px;letter-spacing:.08em}
+  nav.toc a{display:block;color:var(--muted);padding:3px 0 3px 12px;border-left:2px solid var(--border)}
+  nav.toc a.sub{padding-left:24px;font-size:13px}
+  nav.toc a.active{color:var(--accent);border-left-color:var(--accent)}
+}
+
+/* header */
+header .kicker{color:var(--accent);font-weight:600;font-size:14px;letter-spacing:.06em}
+h1{font-size:34px;line-height:1.3;margin:6px 0 10px}
+.lede{color:var(--muted);font-size:17px;margin:0 0 18px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:28px}
+.chip{font-size:13px;padding:2px 10px;border:1px solid var(--border);border-radius:999px;color:var(--muted);background:var(--panel)}
+
+/* timeline */
+.timeline{display:flex;border-radius:10px;overflow:hidden;border:1px solid var(--border);margin:8px 0 6px}
+.timeline a{color:#fff;padding:10px 12px;font-size:14px;line-height:1.35;text-decoration:none}
+.timeline a b{display:block;font-size:12px;opacity:.85;font-weight:500}
+.timeline .s1{flex:10;background:var(--c1)} .timeline .s2{flex:25;background:var(--c2)}
+.timeline .s3{flex:5;background:var(--c3)} .timeline .s4{flex:5;background:var(--c4)}
+.timeline-caption{font-size:13px;color:var(--faint);margin-bottom:32px}
+
+h2{font-size:24px;margin:56px 0 14px;padding-top:8px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+h2 .time{font-size:13px;font-weight:500;color:#fff;background:var(--accent);padding:1px 10px;border-radius:999px}
+h3{font-size:19px;margin:34px 0 10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+h3 .time{font-size:12px;font-weight:500;color:var(--muted);border:1px solid var(--border);padding:0 8px;border-radius:999px}
+hr{border:0;border-top:1px solid var(--border);margin:48px 0 0}
+p{margin:10px 0}
+ul,ol{padding-left:1.4em;margin:8px 0} li{margin:4px 0}
+strong{font-weight:650}
+
+/* tables */
+table{border-collapse:collapse;width:100%;margin:12px 0 16px;font-size:15px;background:var(--panel);border-radius:8px;overflow:hidden;border:1px solid var(--border)}
+th,td{padding:8px 12px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
+th{background:var(--code-bg);font-weight:600;font-size:14px;color:var(--muted)}
+tr:last-child td{border-bottom:0}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+tr.hl td{background:var(--accent-soft);font-weight:600}
+
+/* code */
+code{background:var(--code-bg);color:var(--code-fg);padding:1px 5px;border-radius:4px;font-size:.88em}
+pre{background:var(--code-bg);color:var(--code-fg);padding:14px 16px;border-radius:8px;overflow-x:auto;font-size:13.5px;line-height:1.6;border:1px solid var(--border);margin:12px 0;position:relative}
+pre code{background:none;padding:0;font-size:inherit}
+pre .c{color:var(--faint)}
+pre.out{border-left:3px solid var(--c3)}
+.copy{position:absolute;top:8px;right:8px;font-size:12px;padding:2px 8px;border:1px solid var(--border);border-radius:6px;background:var(--panel);color:var(--muted);cursor:pointer}
+.copy:hover{color:var(--accent)}
+
+/* callouts */
+.note,.warn,.goal{border-radius:8px;padding:12px 16px;margin:16px 0;border:1px solid}
+.note{background:var(--note-bg);border-color:var(--note-bd)}
+.warn{background:var(--warn-bg);border-color:var(--warn-bd)}
+.goal{background:var(--panel);border-color:var(--border)}
+.note .h,.warn .h{font-weight:650;margin-bottom:2px}
+.goal ul{margin:0}
+
+/* pipeline */
+.pipe{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:18px 18px 8px;margin:14px 0}
+.step{display:grid;grid-template-columns:88px 1fr auto;gap:12px;align-items:center;padding:8px 0}
+.step .name{font-weight:650;font-family:"SF Mono",Menlo,Consolas,monospace;font-size:14px}
+.step .val{font-size:15px}
+.step .shape{font-family:"SF Mono",Menlo,Consolas,monospace;font-size:13px;background:var(--accent-soft);color:var(--accent);padding:2px 8px;border-radius:6px;white-space:nowrap}
+.op{margin-left:44px;padding:2px 0 2px 18px;border-left:2px dashed var(--border);color:var(--muted);font-size:14px}
+.op::before{content:"↓ ";color:var(--accent);font-weight:700}
+.tag{font-size:12px;color:var(--ok);border:1px solid var(--ok);border-radius:999px;padding:0 6px;margin-left:6px;white-space:nowrap}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin:10px 0}
+.legend div{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:8px 12px;font-size:14px}
+.legend b{font-family:"SF Mono",Menlo,Consolas,monospace;color:var(--accent);margin-right:6px}
+
+/* toy example steps */
+ol.steps{counter-reset:s;list-style:none;padding:0}
+ol.steps>li{counter-increment:s;position:relative;padding:10px 12px 10px 48px;border:1px solid var(--border);border-radius:8px;background:var(--panel);margin:8px 0}
+ol.steps>li::before{content:counter(s);position:absolute;left:12px;top:10px;width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.bars{display:grid;grid-template-columns:28px 1fr 56px;gap:6px 10px;align-items:center;margin:8px 0 2px;font-size:14px}
+.bar{height:14px;border-radius:4px;background:var(--accent)}
+.bars .p{text-align:right;font-variant-numeric:tabular-nums;font-family:"SF Mono",Menlo,Consolas,monospace;font-size:13px}
+
+/* math */
+.math{font-family:"Times New Roman","STIX Two Text",serif;font-style:italic;white-space:nowrap}
+.math .up{font-style:normal}
+.eq{display:flex;justify-content:center;align-items:center;gap:10px;margin:14px 0;font-size:19px}
+.frac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle}
+.frac>span{padding:0 6px}
+.frac>span:first-child{border-bottom:1.5px solid currentColor}
+
+/* points */
+.point{border-left:3px solid var(--accent);padding:2px 0 2px 16px;margin:22px 0}
+.point .h{font-weight:650;font-size:17px;margin-bottom:4px}
+
+/* todo cards */
+.todo{border:1px solid var(--border);border-radius:10px;background:var(--panel);padding:4px 18px 10px;margin:16px 0}
+.todo h3{margin-top:14px}
+
+details{border:1px solid var(--border);border-radius:8px;background:var(--panel);padding:10px 16px;margin:14px 0}
+summary{cursor:pointer;font-weight:600;color:var(--accent)}
+details[open] summary{margin-bottom:6px}
+
+.quiz{counter-reset:q;list-style:none;padding:0}
+.quiz li{counter-increment:q;padding-left:30px;position:relative}
+.quiz li::before{content:"Q" counter(q);position:absolute;left:0;font-weight:700;color:var(--accent);font-size:14px;top:1px}
+
+footer{margin-top:64px;padding-top:16px;border-top:1px solid var(--border);color:var(--faint);font-size:13px}
+
+@media (max-width:640px){
+  h1{font-size:27px}
+  .step{grid-template-columns:64px 1fr}
+  .step .shape{grid-column:2}
+  .timeline a{padding:8px 6px;font-size:12px}
+}
+@media print{
+  nav.toc,.copy{display:none}
+  body{background:#fff}
+  details{border:0;padding:0} details>summary{display:none} details>*{display:block}
+  h2{break-after:avoid} pre,table,.pipe,.todo,.fig{break-inside:avoid}
+}
+
+/* ---- optim additions ---- */
+:root{--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600}
+@media (prefers-color-scheme: dark){:root{--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05}}
+.cap{font-size:13px;color:var(--faint);margin-top:4px}
+.fig{margin:14px 0 4px;text-align:center}
+.fig svg{max-width:100%;height:auto}
+.timeline .s1{flex:14} .timeline .s2{flex:18} .timeline .s3{flex:3} .timeline .s4{flex:10}
+svg .ln{stroke:var(--muted);stroke-width:1.5;fill:none}
+svg .ah{fill:var(--muted)}
+svg .axis{stroke:var(--border);stroke-width:1}
+svg .grid{stroke:var(--border);stroke-width:1;stroke-dasharray:3 3}
+svg .ctr{stroke:var(--border);stroke-width:1.2;fill:none}
+svg .band{fill:var(--accent-soft)}
+svg .ref{stroke:var(--faint);stroke-width:1.3;stroke-dasharray:5 4;fill:none}
+svg .frame{fill:none;stroke:var(--border);stroke-width:1}
+svg .tx{fill:var(--fg);font:13px "SF Mono",Menlo,Consolas,monospace}
+svg .tm{fill:var(--faint);font:11px "SF Mono",Menlo,Consolas,monospace}
+svg .tc{fill:var(--fg);font:13px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+svg .tcb{fill:var(--fg);font:600 14px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+svg .tcm{fill:var(--muted);font:12px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+svg .tcf{fill:var(--faint);font:12px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+svg .l1{stroke:var(--s1);stroke-width:2;fill:none} svg .d1{fill:var(--s1);stroke:var(--panel);stroke-width:1.5}
+svg .l2{stroke:var(--s2);stroke-width:2;fill:none} svg .d2{fill:var(--s2);stroke:var(--panel);stroke-width:1.5}
+svg .l3{stroke:var(--s3);stroke-width:2;fill:none} svg .d3{fill:var(--s3);stroke:var(--panel);stroke-width:1.5}
+svg .l4{stroke:var(--s4);stroke-width:2;fill:none} svg .d4{fill:var(--s4);stroke:var(--panel);stroke-width:1.5}
+svg .k1{fill:var(--s1)} svg .k2{fill:var(--s2)} svg .k3{fill:var(--s3)} svg .k4{fill:var(--s4)}
+svg .goal{fill:var(--fg)}
+svg circle.d1:hover,svg circle.d2:hover,svg circle.d3:hover,svg circle.d4:hover{r:6}
+</style>
+</head>
+<body>
+
+<nav class="toc" aria-label="目录">
+  <div class="t">目录</div>
+  <a href="#prep">准备</a>
+  <a href="#board">一、白板</a>
+  <a class="sub" href="#gd">1.1 梯度下降</a>
+  <a class="sub" href="#momentum">1.2 动量</a>
+  <a class="sub" href="#adam">1.3 Adam 和 AdamW</a>
+  <a class="sub" href="#muon">1.4 Muon</a>
+  <a class="sub" href="#wsd">1.5 WSD</a>
+  <a class="sub" href="#plan">1.6 今天的实验</a>
+  <a class="sub" href="#quiz">1.7 快问快答</a>
+  <a href="#code">二、写代码</a>
+  <a href="#test">三、验收</a>
+  <a href="#train">四、训练与实验</a>
+  <a href="#wrap">五、收尾讨论</a>
+  <a href="#after">课后</a>
+</nav>
+
+<div class="wrap">
+
+<header>
+  <div class="kicker">MINI-TRANSFORMER · 一周手写现代 TRANSFORMER · 加餐</div>
+  <h1>加餐：优化器与学习率</h1>
+  <p class="lede">Day 6 的学习率表、梯度裁剪是自己写的，优化器用的是现成的 <code>torch.optim.AdamW</code>。今天把优化器也打开：梯度下降为什么不够，动量和 Adam 各补上了什么，AdamW 的"W"是什么；再写一个这两年大模型开始用的 Muon，它不是一个数一个数地定步长，而是给整个矩阵定步长。最后换一个学习率表：WSD。先说结果：同一个 Day 6 模型训练 1000 步，只换优化器，验证集 loss 从 SGD 的 1.851 降到 SGD + 动量的 1.684、AdamW 的 1.554、Muon 的 1.524。AdamW 的学习率大 3 倍就明显变差，改成 1 就炸了。WSD 前 800 步一直落后于余弦，最后 200 步把学习率降下来，loss 一下掉了 0.08，最后和余弦差不多（1.546 对 1.554）。</p>
+  <div class="chips">
+    <span class="chip">45 分钟</span><span class="chip">做完 Day 6 再来</span><span class="chip">纯 PyTorch 张量操作</span><span class="chip">SGD、动量、AdamW、Muon</span><span class="chip">GPU / MPS 上训练</span>
+  </div>
+</header>
+
+<div class="timeline" role="list">
+  <a class="s1" href="#board" role="listitem"><b>0–14 分钟</b>白板</a>
+  <a class="s2" href="#code" role="listitem"><b>14–32 分钟</b>写代码：4 个 TODO</a>
+  <a class="s3" href="#test" role="listitem"><b>32–35</b>测试</a>
+  <a class="s4" href="#train" role="listitem"><b>35–45</b>训练、收尾</a>
+</div>
+<div class="timeline-caption">训练脚本在 GPU 或 Apple 芯片上约 7 分钟，可以边跑边讲。</div>
+
+<div class="goal">
+  <div style="font-weight:650;margin-bottom:4px">今天结束时</div>
+  <ul>
+<li>能说清楚"学习率被最陡的方向卡住"：会手算梯度下降在一个窄山谷里怎么走。</li>
+<li>会手算动量的三步：方向一致越走越快，来回翻就互相抵消。</li>
+<li>会手算 Adam 的头两步：第一步每个参数都正好走 lr；说得出偏差修正修的是什么，AdamW 的权重衰减和 L2 有什么不同。</li>
+<li>能说清楚 Muon 做了什么：把动量矩阵的奇异值都推到 1 附近，每个方向走得一样远；会算 Newton–Schulz 的一轮。</li>
+<li>会算 WSD 学习率表，说得出它比余弦方便在哪。</li>
+<li>亲手写出 4 个部件：<code>SGDMomentum.step</code>、<code>AdamW.step</code>、<code>newton_schulz</code>、<code>wsd_lr</code>。前三个和 <code>torch.optim</code> 里的 SGD、AdamW、Muon 对得上。</li>
+<li>训练后看到：Muon 最低、AdamW 其次、SGD + 动量再次、SGD 最差；学习率太小走得慢，太大变差，再大就炸；WSD 降学习率的那 200 步，loss 掉得飞快。</li>
+</ul>
+</div>
+
+<h2 id="prep">准备</h2>
+
+<p><strong>课前（可选，不占 45 分钟）</strong></p>
+<ul>
+<li>回看 Day 6 白板：学习率表（预热 + 余弦）和梯度裁剪。</li>
+<li>想一想：Day 6 的最大学习率是 3e-3。改成 3e-1，或者 3e-5，会怎样？</li>
+</ul>
+
+<pre><code>cd mini-transformer
+git pull                  # 拿到今天的文件
+source .venv/bin/activate</code></pre>
+<table>
+  <tr><th>文件</th><th>用途</th></tr>
+  <tr><td><code>optim_skeleton.py</code></td><td>今天要填的 4 个 TODO</td></tr>
+  <tr><td><code>test_optim.py</code></td><td>验收测试</td></tr>
+  <tr><td><code>train_optim.py</code></td><td>训练和实验，现成的，不用写</td></tr>
+  <tr><td><code>solutions/optim_solution.py</code></td><td>参考答案，写完或卡住再看</td></tr>
+  <tr><td><code>optim_codelab.ipynb</code></td><td>同样的内容做成 codelab，二选一</td></tr>
+  <tr><td><a href="optim_guide.html"><code>docs/optim_guide.html</code></a></td><td>课后看：参考答案逐行精讲</td></tr>
+</table>
+<p>模型、交叉熵、学习率表 <code>lr_at</code>、梯度裁剪直接从 Day 6 的参考答案导入，模型就是 Day 6 那个 6 层、1,067,712 个参数的模型。今天只换优化器和学习率表。</p>
+
+
+<hr>
+
+<h2 id="board">一、白板 <span class="time">14 分钟</span></h2>
+<h3 id="gd">1.1 梯度下降：学习率被最陡的方向卡住 <span class="time">3 分钟</span></h3>
+<p><strong>梯度下降：</strong>w ← w − lr · g。g 是 loss 对 w 的梯度，指向 loss 涨得最快的方向，反着走一小步。</p>
+<p><strong>一个窄山谷：</strong>f(x, y) = (x² + 50y²) / 2。谷底在 (0, 0)，y 方向比 x 方向陡 50 倍。梯度是 (x, 50y)，所以每一步：</p>
+<ul>
+<li>x ← x − lr · x = (1 − lr) · x</li>
+<li>y ← y − lr · 50y = (1 − 50 lr) · y</li>
+</ul>
+<table>
+  <tr><th>学习率</th><th>x 每步乘</th><th>y 每步乘</th><th>会怎样</th></tr>
+  <tr><td class="num">0.01</td><td class="num">0.99</td><td class="num">0.5</td><td>y 很快到底；x 40 步只走了三成</td></tr>
+  <tr><td class="num">0.038</td><td class="num">0.962</td><td class="num">−0.9</td><td>y 每步跳到对面，慢慢收；x 40 步还剩两成</td></tr>
+  <tr><td class="num">0.042</td><td class="num">0.958</td><td class="num">−1.1</td><td>y 每步跳到对面，越跳越远：炸了</td></tr>
+</table>
+<ul>
+<li><strong>学习率的上限是陡的方向定的：</strong>|1 − 50 lr| &lt; 1，也就是 lr &lt; 2/50 = 0.04。</li>
+<li><strong>缓的方向只能跟着走得慢：</strong>lr 不能超过 0.04，x 每步最多缩 4%。陡缓差得越多（这里是 50 倍），越慢。</li>
+<li><strong>真的模型里：</strong>100 万个参数，就是 100 万维的山谷，有的方向陡、有的方向缓，差几千倍、几万倍很平常。一个学习率管不过来。</li>
+</ul>
+<p>实验 1 会把这几条路画出来，再和动量、Adam 比一比。</p>
+<h3 id="momentum">1.2 动量：滚下坡的球 <span class="time">3 分钟</span></h3>
+<p><strong>动量：</strong>不直接用这一步的梯度，而是把以前的梯度攒起来：</p>
+<ul>
+<li>m ← μ · m + g</li>
+<li>w ← w − lr · m</li>
+</ul>
+<p>μ 一般是 0.9。m 就是"最近的梯度，越近的越算数"：μ = 0 就是普通的梯度下降。</p>
+<p><strong>手算：</strong>lr = 0.1，μ = 0.9，w 从 0 开始。</p>
+<table>
+  <tr><th>步</th><th>梯度一直是 1：m</th><th>w</th><th>梯度 1、−1、1：m</th><th>w</th></tr>
+  <tr><td class="num">1</td><td>1</td><td class="num">−0.1</td><td>1</td><td class="num">−0.1</td></tr>
+  <tr><td class="num">2</td><td>0.9 × 1 + 1 = 1.9</td><td class="num">−0.29</td><td>0.9 × 1 − 1 = −0.1</td><td class="num">−0.09</td></tr>
+  <tr><td class="num">3</td><td>0.9 × 1.9 + 1 = 2.71</td><td class="num">−0.561</td><td>0.9 × (−0.1) + 1 = 0.91</td><td class="num">−0.181</td></tr>
+</table>
+<ul>
+<li><strong>方向一致，越走越快：</strong>梯度一直是 1，m 会涨到 1 / (1 − 0.9) = 10：相当于学习率放大了 10 倍。山谷里缓的 x 方向就是这样。</li>
+<li><strong>来回翻，互相抵消：</strong>梯度一正一负，m 一直在 1 以内。山谷里陡的 y 方向就是这样，不再越跳越远。</li>
+<li><strong>代价：</strong>球有惯性，到了谷底会冲过头，再滚回来。</li>
+<li><strong>Nesterov：</strong>一个小改进，更新时用 g + μ · m，相当于"先往前看一步"。今天的 Muon 用它。</li>
+</ul>
+<h3 id="adam">1.3 Adam 和 AdamW：每个参数自己定步长 <span class="time">4 分钟</span></h3>
+<p><strong>Adam 记两个数：</strong></p>
+<ul>
+<li>m ← β1 · m + (1 − β1) · g：梯度的平均，β1 = 0.9，大约是最近 10 步。这就是动量。</li>
+<li>v ← β2 · v + (1 − β2) · g²：梯度平方的平均，β2 = 0.999，大约是最近 1000 步。√v 就是"这个参数的梯度一般有多大"。</li>
+</ul>
+<p><strong>更新：</strong>w ← w − lr · m̂ / (√v̂ + ε)，ε = 1e-8 只是防止除以 0。m̂、v̂ 是修正过的 m、v（下面说）。</p>
+<ul>
+<li><strong>除以 √v̂：</strong>梯度大的参数步子缩小，梯度小的放大。山谷里 x、y 两个方向各走各的，学习率不再被陡的方向卡住。</li>
+<li><strong>lr 就是每一步大概走多远：</strong>梯度方向一直一致时，|m̂| ≈ √v̂，每一步正好走 lr；梯度来回翻，m̂ 小，走得少。</li>
+</ul>
+<p><strong>偏差修正：</strong>m、v 从 0 开始。第一步 m = 0.1 g，v = 0.001 g²，都偏小，而且偏小的程度不一样。修正：m̂ = m / (1 − β1ᵗ)，v̂ = v / (1 − β2ᵗ)，t 是第几步。第一步 m̂ = 0.1 g / 0.1 = g，v̂ = g²。</p>
+<p><strong>手算：</strong>lr = 0.01，三个参数从 0 开始。</p>
+<table>
+  <tr><th></th><th>参数 1</th><th>参数 2</th><th>参数 3</th></tr>
+  <tr><td>第 1 步的梯度</td><td class="num">0.5</td><td>−0.001</td><td class="num">20</td></tr>
+  <tr><td>m（0.1 g）</td><td class="num">0.05</td><td>−0.0001</td><td class="num">2</td></tr>
+  <tr><td>v（0.001 g²）</td><td class="num">0.00025</td><td>1e-9</td><td class="num">0.4</td></tr>
+  <tr><td>m̂ / √v̂</td><td class="num">1</td><td>−1</td><td class="num">1</td></tr>
+  <tr><td>第 1 步以后的 w</td><td class="num">−0.01</td><td>+0.01</td><td class="num">−0.01</td></tr>
+  <tr><td>第 2 步的梯度</td><td class="num">0.5</td><td>+0.001（反了号）</td><td class="num">20</td></tr>
+  <tr><td>第 2 步以后的 w</td><td class="num">−0.02</td><td>+0.009474</td><td class="num">−0.02</td></tr>
+</table>
+<ul>
+<li><strong>第一步每个参数都正好走 0.01：</strong>梯度差了 2 万倍，走的一样远。</li>
+<li><strong>第二步：</strong>参数 2 的梯度反了号，m = 0.9 × (−0.0001) + 0.1 × 0.001 = 0.00001，几乎抵消了，只往回走 0.00053。</li>
+<li><strong>不做偏差修正：</strong>第一步走 0.01 × 0.1 / √0.001 = 0.0316，开头的步子大了 3 倍多。</li>
+</ul>
+<p><strong>AdamW 的 W：权重衰减（weight decay）。</strong> 每一步把参数缩小一点，不让它们长得太大：</p>
+<ul>
+<li><strong>L2（老写法）：</strong>往梯度上加 λ · w，再交给 Adam。可 Adam 会把梯度除以 √v̂：梯度大的参数，衰减也被除小了，管不住。</li>
+<li><strong>AdamW：</strong>和梯度分开，直接缩：w ← w × (1 − lr · λ)。每个参数缩的比例都一样。</li>
+<li><strong>手算：</strong>lr = 0.1，λ = 0.5，梯度是 0，w = [4, −0.2]。AdamW：每个乘 0.95，变成 [3.8, −0.19]。L2：梯度变成 λ · w = [2, −0.1]，被 Adam 除成 ±1，每个都走 0.1，变成 [3.9, −0.1]：小的那个一下缩了一半。</li>
+</ul>
+<p><strong>代价：</strong>m、v 和参数一样大，Adam 要多存两份。一个 70 亿参数的模型，m 和 v 用 32 位存，要 56 GB。</p>
+<h3 id="muon">1.4 Muon：给整个矩阵定步长 <span class="time">3 分钟</span></h3>
+<p><strong>Adam 一个数一个数地看。</strong> 可一个权重矩阵是一个整体：W 把一个向量变成另一个向量。它的梯度矩阵 G 往往"偏科"：只有少数几个方向特别强。</p>
+<p><strong>用奇异值分解看：</strong>任何矩阵都能写成 G = U · S · Vᵀ。S 是对角的，对角线上是奇异值 s1 ≥ s2 ≥ …，每一个管一个方向。大模型的梯度矩阵，前几个奇异值比后面的大很多（实验 2 会看到）。顺着梯度走，几乎只在那几个强的方向上动；弱的方向（可能是少见但有用的东西）几乎不动。</p>
+<p><strong>Muon：</strong>先像 1.2 节那样攒动量 m，再把它的奇异值全换成 1：</p>
+<ul>
+<li>O = U · Vᵀ（S 换成单位矩阵）</li>
+<li>W ← W − lr · O</li>
+</ul>
+<p>方向还是 m 的方向，但每个方向走得一样远。</p>
+<p><strong>SVD 在 GPU 上很慢，所以用 Newton–Schulz 迭代，只做矩阵乘法：</strong></p>
+<ul>
+<li>先除以长度：X = G / ‖G‖，奇异值都不超过 1。</li>
+<li>迭代 5 轮：A = X · Xᵀ；X ← a · X + (b · A + c · A · A) · X。a = 3.4445，b = −4.7750，c = 2.0315。</li>
+<li>每一轮，每个奇异值 s 都变成 a·s + b·s³ + c·s⁵，方向（U、V）不变。</li>
+</ul>
+<p><strong>手算：</strong>G = diag(3, 0.1)，两个方向差 30 倍。除以长度 √(9 + 0.01) = 3.0017 以后：</p>
+<table>
+  <tr><th>轮</th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr>
+  <tr><td>s1</td><td class="num">0.9994</td><td class="num">0.7014</td><td class="num">1.1132</td><td class="num">0.7201</td><td class="num">1.0907</td><td class="num">0.6970</td></tr>
+  <tr><td>s2</td><td class="num">0.0333</td><td class="num">0.1146</td><td class="num">0.3875</td><td class="num">1.0747</td><td class="num">0.6872</td><td class="num">1.1288</td></tr>
+</table>
+<ul>
+<li><strong>小的放大：</strong>s 很小时，a·s 是主要的，每轮放大约 3.4 倍。</li>
+<li><strong>大的压回 1 附近：</strong>结果不是正好 1，在 0.7 到 1.13 之间晃。系数是故意这样挑的：5 轮就把很小的奇异值拉上来，差一点没关系。</li>
+<li><strong>一轮手算：</strong>s = 0.03331（0.1 / 3.0017）：a·s = 0.11475，b·s³ = −0.00018，c·s⁵ ≈ 0，加起来 0.1146。</li>
+</ul>
+<figure class="fig"><svg width="640" viewBox="0 0 640 280" role="img" aria-label="Newton–Schulz 迭代 5 轮，几个奇异值一轮一轮怎么变：大的压回 1 附近，小的每轮放大约 3.4 倍；从 0.001 开始的，5 轮后才到 0.47"><rect class="band" x="56" y="53.2" width="374" height="72.0"/><text class="tcf" x="62" y="47.2">0.68 – 1.13</text><line class="grid" x1="56" y1="234.0" x2="430" y2="234.0"/><text class="tm" x="50" y="238.0" text-anchor="end">0</text><line class="grid" x1="56" y1="194.0" x2="430" y2="194.0"/><text class="tm" x="50" y="198.0" text-anchor="end">0.25</text><line class="grid" x1="56" y1="154.0" x2="430" y2="154.0"/><text class="tm" x="50" y="158.0" text-anchor="end">0.5</text><line class="grid" x1="56" y1="114.0" x2="430" y2="114.0"/><text class="tm" x="50" y="118.0" text-anchor="end">0.75</text><line class="grid" x1="56" y1="74.0" x2="430" y2="74.0"/><text class="tm" x="50" y="78.0" text-anchor="end">1</text><line class="grid" x1="56" y1="34.0" x2="430" y2="34.0"/><text class="tm" x="50" y="38.0" text-anchor="end">1.25</text><text class="tm" x="56.0" y="250" text-anchor="middle">0</text><text class="tm" x="130.8" y="250" text-anchor="middle">1</text><text class="tm" x="205.6" y="250" text-anchor="middle">2</text><text class="tm" x="280.4" y="250" text-anchor="middle">3</text><text class="tm" x="355.2" y="250" text-anchor="middle">4</text><text class="tm" x="430.0" y="250" text-anchor="middle">5</text><text class="tcm" x="243.0" y="272" text-anchor="middle">迭代第几轮</text><path class="l1" d="M56.0,74.1 L130.8,121.8 L205.6,55.9 L280.4,118.8 L355.2,59.5 L430.0,122.5"/><circle class="d1" cx="56.0" cy="74.1" r="4"><title>s1（白板），第 0 轮：0.9994</title></circle><circle class="d1" cx="130.8" cy="121.8" r="4"><title>s1（白板），第 1 轮：0.7014</title></circle><circle class="d1" cx="205.6" cy="55.9" r="4"><title>s1（白板），第 2 轮：1.1132</title></circle><circle class="d1" cx="280.4" cy="118.8" r="4"><title>s1（白板），第 3 轮：0.7201</title></circle><circle class="d1" cx="355.2" cy="59.5" r="4"><title>s1（白板），第 4 轮：1.0907</title></circle><circle class="d1" cx="430.0" cy="122.5" r="4"><title>s1（白板），第 5 轮：0.6970</title></circle><path class="l2" d="M56.0,228.7 L130.8,215.7 L205.6,172.0 L280.4,62.1 L355.2,124.0 L430.0,53.4"/><circle class="d2" cx="56.0" cy="228.7" r="4"><title>s2（白板），第 0 轮：0.0333</title></circle><circle class="d2" cx="130.8" cy="215.7" r="4"><title>s2（白板），第 1 轮：0.1146</title></circle><circle class="d2" cx="205.6" cy="172.0" r="4"><title>s2（白板），第 2 轮：0.3875</title></circle><circle class="d2" cx="280.4" cy="62.1" r="4"><title>s2（白板），第 3 轮：1.0747</title></circle><circle class="d2" cx="355.2" cy="124.0" r="4"><title>s2（白板），第 4 轮：0.6872</title></circle><circle class="d2" cx="430.0" cy="53.4" r="4"><title>s2（白板），第 5 轮：1.1288</title></circle><path class="l3" d="M56.0,186.0 L130.8,88.5 L205.6,105.2 L280.4,79.0 L355.2,117.4 L430.0,61.3"/><circle class="d3" cx="56.0" cy="186.0" r="4"><title>从 0.3 开始，第 0 轮：0.3000</title></circle><circle class="d3" cx="130.8" cy="88.5" r="4"><title>从 0.3 开始，第 1 轮：0.9094</title></circle><circle class="d3" cx="205.6" cy="105.2" r="4"><title>从 0.3 开始，第 2 轮：0.8048</title></circle><circle class="d3" cx="280.4" cy="79.0" r="4"><title>从 0.3 开始，第 3 轮：0.9689</title></circle><circle class="d3" cx="355.2" cy="117.4" r="4"><title>从 0.3 开始，第 4 轮：0.7288</title></circle><circle class="d3" cx="430.0" cy="61.3" r="4"><title>从 0.3 开始，第 5 轮：1.0796</title></circle><path class="l4" d="M56.0,233.8 L130.8,233.4 L205.6,232.1 L280.4,227.5 L355.2,211.5 L430.0,158.7"/><circle class="d4" cx="56.0" cy="233.8" r="4"><title>从 0.001 开始，第 0 轮：0.0010</title></circle><circle class="d4" cx="130.8" cy="233.4" r="4"><title>从 0.001 开始，第 1 轮：0.0034</title></circle><circle class="d4" cx="205.6" cy="232.1" r="4"><title>从 0.001 开始，第 2 轮：0.0119</title></circle><circle class="d4" cx="280.4" cy="227.5" r="4"><title>从 0.001 开始，第 3 轮：0.0409</title></circle><circle class="d4" cx="355.2" cy="211.5" r="4"><title>从 0.001 开始，第 4 轮：0.1404</title></circle><circle class="d4" cx="430.0" cy="158.7" r="4"><title>从 0.001 开始，第 5 轮：0.4705</title></circle><text class="tc" x="442" y="126.5">s1（白板）：0.9994 → 0.697</text><text class="tc" x="442" y="57.4">s2（白板）：0.03331 → 1.129</text><text class="tc" x="442" y="73.4">从 0.3 开始：0.3 → 1.080</text><text class="tc" x="442" y="162.7">从 0.001 开始：0.001 → 0.471</text></svg></figure>
+<div class="cap" style="text-align:center">每个奇异值单独看，一轮一轮怎么变。白板上的两个（0.9994 和 0.0333），再加两个：0.3 一轮就到了 0.91；0.001 太小，5 轮才到 0.47。浅色的带子是 0.68 到 1.13。</div>
+<p><strong>Muon 只管 Block 里的矩阵</strong>（q、k、v、o、gate、up、down）。embedding（也当 LM head 用）和 RMSNorm 的 g 还用 AdamW。</p>
+<p><strong>谁在用：</strong>2024 年 Keller Jordan 为了刷新 nanoGPT 训练速度纪录提出来；2025 年月之暗面用它训练了 1 万亿参数的 Kimi K2。</p>
+<h3 id="wsd">1.5 学习率表：WSD <span class="time">2 分钟</span></h3>
+<p><strong>Day 6 的余弦：</strong>先预热，再按余弦慢慢降。开训之前就要定好一共多少步：中途停下，学习率还没降下来，模型不好；想多训一会儿，只能从头再来。</p>
+<p><strong>WSD（Warmup–Stable–Decay）：</strong>预热 → 平台（一直是最大学习率）→ 最后一小段（10%–20%）线性降下来。</p>
+<table>
+  <tr><th>步</th><th>0</th><th>50</th><th>100</th><th>500</th><th>800</th><th>900</th><th>950</th><th>999</th><th>1000</th></tr>
+  <tr><td>余弦</td><td>3.00e-5</td><td>1.53e-3</td><td>3.00e-3</td><td>1.88e-3</td><td>6.16e-4</td><td>3.81e-4</td><td>3.21e-4</td><td>3.00e-4</td><td>3.00e-4</td></tr>
+  <tr><td>WSD</td><td>3.00e-5</td><td>1.53e-3</td><td>3.00e-3</td><td>3.00e-3</td><td>3.00e-3</td><td>1.65e-3</td><td>9.75e-4</td><td>3.13e-4</td><td>3.00e-4</td></tr>
+</table>
+<p>（max_lr = 3e-3，warmup = 100，total = 1000，最后降到 3e-4；WSD 最后 200 步降。）</p>
+<figure class="fig"><svg width="640" viewBox="0 0 640 250" role="img" aria-label="余弦和 WSD 两种学习率表：都先预热 100 步；余弦一路慢慢降，WSD 平台到第 800 步再线性降"><rect class="k1" x="64" y="8" width="14" height="4" rx="2"/><text class="tc" x="84" y="14">余弦（Day 6）</text><rect class="k2" x="214" y="8" width="14" height="4" rx="2"/><text class="tc" x="234" y="14">WSD</text><line class="grid" x1="64" y1="204.0" x2="550" y2="204.0"/><text class="tm" x="58" y="208.0" text-anchor="end">0</text><line class="grid" x1="64" y1="150.9" x2="550" y2="150.9"/><text class="tm" x="58" y="154.9" text-anchor="end">1e-3</text><line class="grid" x1="64" y1="97.8" x2="550" y2="97.8"/><text class="tm" x="58" y="101.8" text-anchor="end">2e-3</text><line class="grid" x1="64" y1="44.6" x2="550" y2="44.6"/><text class="tm" x="58" y="48.6" text-anchor="end">3e-3</text><text class="tm" x="64.0" y="220" text-anchor="middle">0</text><text class="tm" x="112.6" y="220" text-anchor="middle">100</text><text class="tm" x="161.2" y="220" text-anchor="middle">200</text><text class="tm" x="258.4" y="220" text-anchor="middle">400</text><text class="tm" x="355.6" y="220" text-anchor="middle">600</text><text class="tm" x="452.8" y="220" text-anchor="middle">800</text><text class="tm" x="550.0" y="220" text-anchor="middle">1000</text><text class="tcm" x="307.0" y="242" text-anchor="middle">第几步</text><text class="tcf" x="88.3" y="36.6" text-anchor="middle">预热</text><text class="tcf" x="282.7" y="36.6" text-anchor="middle">平台</text><text class="tcf" x="501.4" y="36.6" text-anchor="middle">降</text><line class="ref" x1="452.8" y1="39.3" x2="452.8" y2="204.0"/><path class="l1" d="M64.0,202.4 L66.4,194.4 L68.9,186.5 L71.3,178.5 L73.7,170.5 L76.2,162.6 L78.6,154.6 L81.0,146.6 L83.4,138.7 L85.9,130.7 L88.3,122.7 L90.7,114.8 L93.2,106.8 L95.6,98.8 L98.0,90.8 L100.4,82.9 L102.9,74.9 L105.3,66.9 L107.7,59.0 L110.2,51.0 L112.6,44.6 L115.0,44.6 L117.5,44.7 L119.9,44.7 L122.3,44.8 L124.8,44.9 L127.2,45.0 L129.6,45.2 L132.0,45.3 L134.5,45.5 L136.9,45.7 L139.3,45.9 L141.8,46.2 L144.2,46.5 L146.6,46.8 L149.1,47.1 L151.5,47.4 L153.9,47.8 L156.3,48.1 L158.8,48.5 L161.2,49.0 L163.6,49.4 L166.1,49.8 L168.5,50.3 L170.9,50.8 L173.4,51.3 L175.8,51.9 L178.2,52.4 L180.6,53.0 L183.1,53.6 L185.5,54.2 L187.9,54.9 L190.4,55.5 L192.8,56.2 L195.2,56.9 L197.7,57.6 L200.1,58.3 L202.5,59.1 L204.9,59.8 L207.4,60.6 L209.8,61.4 L212.2,62.2 L214.7,63.0 L217.1,63.9 L219.5,64.8 L222.0,65.6 L224.4,66.5 L226.8,67.4 L229.2,68.4 L231.7,69.3 L234.1,70.2 L236.5,71.2 L239.0,72.2 L241.4,73.2 L243.8,74.2 L246.2,75.2 L248.7,76.2 L251.1,77.3 L253.5,78.3 L256.0,79.4 L258.4,80.5 L260.8,81.6 L263.3,82.7 L265.7,83.8 L268.1,84.9 L270.5,86.0 L273.0,87.2 L275.4,88.3 L277.8,89.5 L280.3,90.6 L282.7,91.8 L285.1,93.0 L287.6,94.2 L290.0,95.4 L292.4,96.6 L294.9,97.8 L297.3,99.0 L299.7,100.2 L302.1,101.4 L304.6,102.7 L307.0,103.9 L309.4,105.1 L311.9,106.4 L314.3,107.6 L316.7,108.8 L319.1,110.1 L321.6,111.3 L324.0,112.6 L326.4,113.8 L328.9,115.1 L331.3,116.3 L333.7,117.6 L336.2,118.8 L338.6,120.1 L341.0,121.3 L343.4,122.6 L345.9,123.8 L348.3,125.1 L350.7,126.3 L353.2,127.6 L355.6,128.8 L358.0,130.0 L360.5,131.3 L362.9,132.5 L365.3,133.7 L367.8,134.9 L370.2,136.1 L372.6,137.3 L375.0,138.5 L377.5,139.7 L379.9,140.9 L382.3,142.0 L384.8,143.2 L387.2,144.4 L389.6,145.5 L392.1,146.7 L394.5,147.8 L396.9,148.9 L399.3,150.0 L401.8,151.1 L404.2,152.2 L406.6,153.3 L409.1,154.3 L411.5,155.4 L413.9,156.4 L416.3,157.5 L418.8,158.5 L421.2,159.5 L423.6,160.5 L426.1,161.5 L428.5,162.4 L430.9,163.4 L433.4,164.3 L435.8,165.3 L438.2,166.2 L440.7,167.1 L443.1,167.9 L445.5,168.8 L447.9,169.6 L450.4,170.5 L452.8,171.3 L455.2,172.1 L457.7,172.9 L460.1,173.6 L462.5,174.4 L464.9,175.1 L467.4,175.8 L469.8,176.5 L472.2,177.2 L474.7,177.8 L477.1,178.5 L479.5,179.1 L482.0,179.7 L484.4,180.2 L486.8,180.8 L489.2,181.3 L491.7,181.9 L494.1,182.4 L496.5,182.8 L499.0,183.3 L501.4,183.7 L503.8,184.2 L506.3,184.6 L508.7,184.9 L511.1,185.3 L513.5,185.6 L516.0,185.9 L518.4,186.2 L520.8,186.5 L523.3,186.7 L525.7,187.0 L528.1,187.2 L530.6,187.4 L533.0,187.5 L535.4,187.7 L537.8,187.8 L540.3,187.9 L542.7,188.0 L545.1,188.0 L547.6,188.1 L550.0,188.1"/><path class="l2" d="M64.0,202.4 L66.4,194.4 L68.9,186.5 L71.3,178.5 L73.7,170.5 L76.2,162.6 L78.6,154.6 L81.0,146.6 L83.4,138.7 L85.9,130.7 L88.3,122.7 L90.7,114.8 L93.2,106.8 L95.6,98.8 L98.0,90.8 L100.4,82.9 L102.9,74.9 L105.3,66.9 L107.7,59.0 L110.2,51.0 L112.6,44.6 L115.0,44.6 L117.5,44.6 L119.9,44.6 L122.3,44.6 L124.8,44.6 L127.2,44.6 L129.6,44.6 L132.0,44.6 L134.5,44.6 L136.9,44.6 L139.3,44.6 L141.8,44.6 L144.2,44.6 L146.6,44.6 L149.1,44.6 L151.5,44.6 L153.9,44.6 L156.3,44.6 L158.8,44.6 L161.2,44.6 L163.6,44.6 L166.1,44.6 L168.5,44.6 L170.9,44.6 L173.4,44.6 L175.8,44.6 L178.2,44.6 L180.6,44.6 L183.1,44.6 L185.5,44.6 L187.9,44.6 L190.4,44.6 L192.8,44.6 L195.2,44.6 L197.7,44.6 L200.1,44.6 L202.5,44.6 L204.9,44.6 L207.4,44.6 L209.8,44.6 L212.2,44.6 L214.7,44.6 L217.1,44.6 L219.5,44.6 L222.0,44.6 L224.4,44.6 L226.8,44.6 L229.2,44.6 L231.7,44.6 L234.1,44.6 L236.5,44.6 L239.0,44.6 L241.4,44.6 L243.8,44.6 L246.2,44.6 L248.7,44.6 L251.1,44.6 L253.5,44.6 L256.0,44.6 L258.4,44.6 L260.8,44.6 L263.3,44.6 L265.7,44.6 L268.1,44.6 L270.5,44.6 L273.0,44.6 L275.4,44.6 L277.8,44.6 L280.3,44.6 L282.7,44.6 L285.1,44.6 L287.6,44.6 L290.0,44.6 L292.4,44.6 L294.9,44.6 L297.3,44.6 L299.7,44.6 L302.1,44.6 L304.6,44.6 L307.0,44.6 L309.4,44.6 L311.9,44.6 L314.3,44.6 L316.7,44.6 L319.1,44.6 L321.6,44.6 L324.0,44.6 L326.4,44.6 L328.9,44.6 L331.3,44.6 L333.7,44.6 L336.2,44.6 L338.6,44.6 L341.0,44.6 L343.4,44.6 L345.9,44.6 L348.3,44.6 L350.7,44.6 L353.2,44.6 L355.6,44.6 L358.0,44.6 L360.5,44.6 L362.9,44.6 L365.3,44.6 L367.8,44.6 L370.2,44.6 L372.6,44.6 L375.0,44.6 L377.5,44.6 L379.9,44.6 L382.3,44.6 L384.8,44.6 L387.2,44.6 L389.6,44.6 L392.1,44.6 L394.5,44.6 L396.9,44.6 L399.3,44.6 L401.8,44.6 L404.2,44.6 L406.6,44.6 L409.1,44.6 L411.5,44.6 L413.9,44.6 L416.3,44.6 L418.8,44.6 L421.2,44.6 L423.6,44.6 L426.1,44.6 L428.5,44.6 L430.9,44.6 L433.4,44.6 L435.8,44.6 L438.2,44.6 L440.7,44.6 L443.1,44.6 L445.5,44.6 L447.9,44.6 L450.4,44.6 L452.8,44.6 L455.2,48.2 L457.7,51.8 L460.1,55.4 L462.5,59.0 L464.9,62.6 L467.4,66.1 L469.8,69.7 L472.2,73.3 L474.7,76.9 L477.1,80.5 L479.5,84.1 L482.0,87.7 L484.4,91.2 L486.8,94.8 L489.2,98.4 L491.7,102.0 L494.1,105.6 L496.5,109.2 L499.0,112.8 L501.4,116.3 L503.8,119.9 L506.3,123.5 L508.7,127.1 L511.1,130.7 L513.5,134.3 L516.0,137.9 L518.4,141.4 L520.8,145.0 L523.3,148.6 L525.7,152.2 L528.1,155.8 L530.6,159.4 L533.0,163.0 L535.4,166.5 L537.8,170.1 L540.3,173.7 L542.7,177.3 L545.1,180.9 L547.6,184.5 L550.0,188.1"/><text class="tc" x="558" y="192.1">3e-4</text></svg></figure>
+<div class="cap" style="text-align:center">同样预热 100 步、同样从 3e-3 降到 3e-4。余弦从第 100 步就开始降；WSD 在平台上待到第 800 步，最后 200 步一条直线降下来。</div>
+<ul>
+<li><strong>平台上随时可以分叉：</strong>存一份平台上的模型，想要哪个步数的结果，就从那里接着降一小段。想多训，接着平台往下走就行。</li>
+<li><strong>降的那一段，loss 掉得特别快：</strong>学习率大的时候，参数在谷底附近来回晃；一降下来，就落到谷底。实验 4 会看到。</li>
+<li><strong>谁在用：</strong>2024 年 MiniCPM 用它，之后很多模型都用。</li>
+</ul>
+<h3 id="plan">1.6 今天的实验 <span class="time">1 分钟</span></h3>
+<p>模型、数据、每步的 batch（32 段 × 128 个字）、梯度裁剪都和 Day 6 一样，只换优化器和学习率表：</p>
+<table>
+  <tr><th>实验</th><th>做什么</th><th>看什么</th></tr>
+  <tr><td>1. 山谷</td><td>1.1 节的 f(x, y)，梯度下降、动量、Adam 各走 40 步</td><td>谁先到谷底</td></tr>
+  <tr><td>2. 换优化器</td><td>Day 6 的模型训练 1000 步（Day 6 是 2000 步，这里减半，课上才跑得完）：SGD、SGD + 动量、AdamW、Muon</td><td>验证集 loss；一个梯度矩阵的奇异值</td></tr>
+  <tr><td>3. 学习率扫一遍</td><td>AdamW，300 步，学习率从 1e-4 到 1</td><td>太小、太大各会怎样</td></tr>
+  <tr><td>4. WSD 和余弦</td><td>AdamW 1000 步，学习率表换成 WSD</td><td>降学习率那一段 loss 怎么变</td></tr>
+</table>
+<p><strong>每种优化器的学习率都要自己挑：</strong>"一步走多远"的单位不一样。SGD 走 lr × 梯度，梯度多大走多远；Adam 每个参数大约走 lr；Muon 每个方向大约走 lr。所以 SGD 的 0.1、AdamW 的 3e-3、Muon 的 0.02 不能直接比，各自要试几个。</p>
+<h3 id="quiz">1.7 快问快答 <span class="time">1 分钟，挑 2–3 道问</span></h3>
+<ol class="quiz">
+<li>山谷里梯度下降的学习率用 0.05，会怎样？
+答：y 每步乘 1 − 50 × 0.05 = −1.5，来回跳，越跳越远。</li>
+<li>动量 μ = 0.99，梯度一直是 1，m 最后涨到多少？
+答：1 / (1 − 0.99) = 100。</li>
+<li>Adam 第一步，一个参数的梯度是 1e-6，另一个是 1e6，各走多远？
+答：都走 lr（偏差修正以后 m̂ / √v̂ = ±1）。</li>
+<li>为什么 Muon 不管 embedding？
+答：embedding 是查表，每一行是一个字自己的向量，不是"把一个向量变成另一个向量"的变换；把行和行混在一起正交化没有道理，实践里也是 AdamW 更好。</li>
+<li>WSD 训练到第 500 步（平台上），想要一个 600 步的模型，怎么办？
+答：从第 500 步的模型接着训 100 步，这 100 步把学习率降下来。</li>
+<li>Muon 的奇异值迭代 5 轮以后不是正好 1，要紧吗？
+答：不要紧。目的是"每个方向走得差不多远"，0.7 和 1.1 差得不多；多迭代几轮更准，但更慢。</li>
+</ol>
+<hr>
+<h2 id="code">二、写代码 <span class="time">18 分钟</span></h2>
+<p>打开 <code>optim_skeleton.py</code>。三个优化器都继承 <code>torch.optim.Optimizer</code>，它只管三件事：</p>
+<ul>
+<li><strong><code>self.param_groups</code>：</strong>参数分成几组，每组一个字典，放这组的参数（<code>group["params"]</code>）和设置（<code>group["lr"]</code> 等）。<code>train_step</code> 每一步改 <code>group["lr"]</code>，学习率表就是这样生效的。</li>
+<li><strong><code>self.state[p]</code>：</strong>每个参数自己的小本子（一个字典），下一步还在。动量 m、Adam 的 v、步数 t 都存在这里。</li>
+<li><strong><code>zero_grad()</code>：</strong>把梯度清掉。</li>
+</ul>
+<p><code>step()</code> 前面的 <code>@torch.no_grad()</code>：更新参数这一步不用求导。</p>
+<div class="todo">
+<h3>TODO 1：<code>SGDMomentum.step</code> <span class="time">3 分钟</span></h3>
+<pre><code>m.mul_(group["momentum"]).add_(p.grad)      # m ← μ·m + g
+p.add_(m, alpha=-group["lr"])               # w ← w − lr·m</code></pre>
+<ul>
+<li><strong>要原地改：</strong><code>m</code> 是 <code>self.state[p]["m"]</code> 那个张量本身。写成 <code>m = μ * m + g</code>，只是让名字 <code>m</code> 指向一个新张量，小本子里的还是旧的，下一步动量就丢了。测试会认出来："第二步 w = −0.2：m 没有记下来"。</li>
+<li><strong>符号：</strong>是减。写成加，测试会说"方向反了"。</li>
+<li><strong>lr 不要乘进 m：</strong>写成 m ← μ·m + lr·g、w ← w − m，学习率不变时结果一样；可训练时学习率每步都在变（预热、余弦），一变就不对了。测试会在学习率每步都变的时候和 <code>torch.optim.SGD</code> 比。</li>
+</ul>
+</div>
+
+<div class="todo">
+<h3>TODO 2：<code>AdamW.step</code> <span class="time">7 分钟</span></h3>
+<pre><code>p.mul_(1 - lr * wd)                         # 1) 权重衰减：直接缩小参数
+m.mul_(b1).add_(g, alpha=1 - b1)            # 2) m ← β1·m + (1 − β1)·g
+v.mul_(b2).add_(g * g, alpha=1 - b2)        # 3) v ← β2·v + (1 − β2)·g²
+m_hat = m / (1 - b1 ** t)                   # 4) 偏差修正
+v_hat = v / (1 - b2 ** t)
+p.sub_(lr * m_hat / (v_hat.sqrt() + eps))   # 5) w ← w − lr · m̂ / (√v̂ + ε)</code></pre>
+<p>常见的坑（测试都会认出来）：</p>
+<ul>
+<li><strong>忘了偏差修正：</strong>第一步走了 0.0316，不是 0.01。</li>
+<li><strong>eps 放进了开方里面：</strong>√(v̂ + ε)。梯度很小的参数（v̂ = 1e-6）只走了 0.00995。</li>
+<li><strong>权重衰减写成 L2：</strong><code>g = g + wd * p</code>。梯度是 0 时，w = [4, −0.2] 变成了 [3.9, −0.1]，不是 [3.8, −0.19]。</li>
+<li><strong>衰减忘了乘 lr：</strong><code>p.mul_(1 - wd)</code>，参数一步就缩掉一半（wd = 0.5 时）。</li>
+<li><strong>t：</strong>骨架里已经在算 <code>m̂</code>、<code>v̂</code> 之前加了 1，第一步 t = 1。</li>
+</ul>
+</div>
+
+<div class="todo">
+<h3>TODO 3：<code>newton_schulz</code> <span class="time">5 分钟</span></h3>
+<pre><code>X = G / G.norm().clamp(min=eps)             # 1) 先缩到长度 1
+tall = G.shape[0] &gt; G.shape[1]              # 2) 高的先转成宽的
+if tall:
+    X = X.T
+for _ in range(steps):                      # 3) 迭代
+    A = X @ X.T
+    X = a * X + (b * A + c * A @ A) @ X
+return X.T if tall else X</code></pre>
+<ul>
+<li><strong>为什么先除以长度：</strong>‖G‖（所有元素平方和开方）不小于最大的奇异值，除完以后奇异值都不超过 1。不除，s⁵ 一下就炸了。</li>
+<li><strong><code>clamp(min=eps)</code>：</strong>G 全是 0 时，长度是 0，不 clamp 就是 0 / 0 = nan。</li>
+<li><strong>不要原地除：</strong>写 <code>X = G / ……</code>，得到一个新张量。写成 <code>G /= ……</code>，会把传进来的张量（Muon 的动量）也改掉。</li>
+<li><strong>为什么转置：</strong>A = X · Xᵀ 的大小是"行数 × 行数"。up_proj 是 [352, 128]，不转置 A 是 352 × 352，转置以后是 128 × 128，快很多。结果一样。</li>
+<li><strong>乘的顺序：</strong>(b·A + c·A·A) 乘在 X 的左边。反过来，形状对不上。</li>
+</ul>
+<p><code>Muon.step</code> 是现成的，看一遍：动量和 TODO 1 一样；<code>u = g + μ · m</code> 是 Nesterov；正交化；<code>scale = √max(1, 行数/列数)</code>，高的矩阵（行比列多）步子放大一点；最后和 AdamW 一样先衰减、再更新。</p>
+<p><strong>动量为什么可以不乘 (1 − μ)：</strong><code>torch.optim.Muon</code> 的写法是 m ← μ·m + (1 − μ)·g，比我们的小了 (1 − μ) 倍。可 Newton–Schulz 第一步就除以长度，大小不影响结果，两种写法一样。</p>
+</div>
+
+<div class="todo">
+<h3>TODO 4：<code>wsd_lr</code> <span class="time">3 分钟</span></h3>
+<pre><code>if step &lt; warmup:
+    return max_lr * (step + 1) / warmup
+if step &gt;= total:
+    return min_lr
+start = total - decay_steps
+if step &lt; start:
+    return max_lr
+return max_lr + (min_lr - max_lr) * (step - start) / decay_steps</code></pre>
+<ul>
+<li><strong>对照 1.5 节的表：</strong>第 900 步走完了降的那段的一半，是 3e-3 和 3e-4 的正中间 1.65e-3。</li>
+<li><strong>降的那一段是直线：</strong>也有人用余弦或者 1 − √，差别不大。</li>
+<li><strong><code>step &gt;= total</code> 放在前面，而且是 <code>&gt;=</code>：</strong>decay_steps = 0 时，第 total 步不会去算降的那一段，也就不会除以 0。</li>
+</ul>
+</div>
+
+
+<p><code>split_params</code> 和 <code>train_step</code> 是现成的：Muon 管 Block 里的二维矩阵，其余给 AdamW；<code>train_step</code> 每一步把每组的学习率设成"最大学习率 × 学习率表给的比例"，可以同时有好几个优化器。</p>
+
+<hr>
+
+<h2 id="test">三、验收 <span class="time">3 分钟</span></h2>
+<pre><code>pytest -v test_optim.py</code></pre>
+<table>
+  <tr><th>测试</th><th>查什么</th></tr>
+  <tr><td><code>test_sgd_momentum_hand_example</code></td><td>TODO 1：1.2 节的手算：梯度一直是 1，w = −0.1、−0.29、−0.561；梯度 1、−1、1，w = −0.1、−0.09、−0.181；μ = 0 就是普通梯度下降</td></tr>
+  <tr><td><code>test_sgd_momentum_matches_torch</code></td><td>TODO 1：小模型走 10 步，和 <code>torch.optim.SGD(momentum=0.9)</code> 一样；再走 10 步，学习率每步都变，也一样</td></tr>
+  <tr><td><code>test_adamw_hand_example</code></td><td>TODO 2：1.3 节的手算：第一步每个参数都走 0.01；m、v 的值；第二步反了号的参数只走 0.00053</td></tr>
+  <tr><td><code>test_adamw_weight_decay</code></td><td>TODO 2：梯度是 0 时，参数正好缩小 (1 − lr × weight_decay) 倍；认得出 L2 写法</td></tr>
+  <tr><td><code>test_adamw_matches_torch</code></td><td>TODO 2：两组参数（衰减 0.1 和 0），走 10 步，和 <code>torch.optim.AdamW</code> 一样</td></tr>
+  <tr><td><code>test_newton_schulz</code></td><td>TODO 3：1.4 节的手算 diag(3, 0.1) → diag(0.697, 1.129)；宽的、高的、方的矩阵都和参考写法一样，奇异值都在 0.68 到 1.13；G 乘 5 结果不变；不改传进来的 G；G 全是 0 时得到 0，不是 nan</td></tr>
+  <tr><td><code>test_muon_matches_torch</code></td><td>TODO 3：Muon 走 3 步，和 <code>torch.optim.Muon</code> 差 3% 以内（它用 bfloat16 算）</td></tr>
+  <tr><td><code>test_wsd_lr</code></td><td>TODO 4：1.5 节的表，12 个步数；decay_steps = 0 时一直是平台，训练完是 min_lr</td></tr>
+  <tr><td><code>test_train_one_batch</code></td><td>三个优化器各训练同一个 batch 100 步，交叉熵压到 0.5 以下（3 个测试）</td></tr>
+  <tr><td><code>test_no_forbidden_apis</code></td><td>规则：没有用 <code>torch.optim</code> 里现成的优化器和学习率表，没有用 SVD、QR</td></tr>
+  <tr><td><code>test_runs_on_accelerator</code></td><td>有 GPU 或 MPS 时：Muon + AdamW 放上去训练 3 步，loss 和 CPU 上差不多。没有就跳过</td></tr>
+</table>
+<p>全部通过再往下。</p>
+<hr>
+<h2 id="train">四、训练与实验 <span class="time">10 分钟</span></h2>
+<div class="note">
+  <div class="h">停一下，先猜</div>
+  跑之前先猜三件事，写下来再对答案。
+<ol style="margin:6px 0 0">
+<li>SGD、SGD + 动量、AdamW、Muon 训练同样的步数，验证集 loss 从低到高怎么排？</li>
+<li>AdamW 的学习率从 3e-3 改成 1e-2（大 3 倍），会更好还是更差？改成 1 呢？</li>
+<li>WSD 在第 800 步以前一直用最大的学习率。到第 800 步，它的 loss 比余弦高还是低？到最后呢？</li>
+</ol>
+</div>
+<pre><code>python train_optim.py</code></pre>
+<p>有 GPU 或 Apple 芯片（MPS）时约 7 分钟，脚本会自动用上；只有 CPU 时约 30 分钟，可以先跑 <code>python train_optim.py --steps 300</code>（在这台 Mac 的 CPU 上约 11 分钟）看个大概：loss 都高一些，四个优化器的先后已经看得出来。可以边跑边讲。下面是参考答案在一台 Mac（Apple 芯片，MPS）上的实际输出。在 GPU、MPS 上每次跑的结果都会有一点点不同，第三位小数对不上，不说明代码写错了。</p>
+<p><strong>0. 手算的例子。</strong></p>
+<pre class="out"><code>0. 手算的例子（白板）
+   动量（白板 1.2 节）：lr = 0.1，μ = 0.9
+     梯度一直是 1：     w = -0.100、-0.290、-0.561   （方向一致，越走越快）
+     梯度 1、−1、1：    w = -0.100、-0.090、-0.181   （来回翻，互相抵消）
+   Adam（白板 1.3 节）：lr = 0.01
+     第 1 步，梯度 [0.5, -0.001, 20]：w = [-0.010000, +0.010000, -0.010000]
+     第 2 步，梯度 [0.5, 0.001, 20]：w = [-0.020000, +0.009474, -0.020000]
+     第一步每个参数都正好走 0.01；第二步第二个参数的梯度反了号，只往回走了一点
+   Newton–Schulz（白板 1.4 节）：G = diag(3, 0.1)，除以长度以后迭代 5 轮，两个奇异值：
+     轮             0       1       2       3       4       5
+     s1        0.9994  0.7014  1.1132  0.7201  1.0907  0.6970
+     s2        0.0333  0.1146  0.3875  1.0747  0.6872  1.1288
+     newton_schulz 算出来：diag(0.6970, 1.1288)
+   学习率表（白板 1.5 节）：max_lr = 3e-3，warmup = 100，total = 1000，最后降到 3e-4
+     步              0       50      100      500      800      900      950      999     1000
+     余弦     3.00e-05 1.53e-03 3.00e-03 1.88e-03 6.16e-04 3.81e-04 3.21e-04 3.00e-04 3.00e-04
+     WSD      3.00e-05 1.53e-03 3.00e-03 3.00e-03 3.00e-03 1.65e-03 9.75e-04 3.13e-04 3.00e-04   （最后 200 步降）</code></pre>
+<ul>
+<li>就是白板 1.2–1.5 节的手算，用你写的四个部件跑出来。对不上，就回去看是哪个 TODO 写错了。</li>
+</ul>
+<p><strong>1. 山谷。</strong></p>
+<pre class="out"><code>1. 山谷：f(x, y) = (x² + 50y²) / 2，从 (-9.0, 1.5) 出发走 40 步。y 方向比 x 方向陡 50 倍
+   方法          学习率    第 10 步    第 20 步    第 40 步   最后的位置
+   梯度下降       0.038        25.5        9.43        1.84   (-1.91, 0.02)
+   梯度下降       0.042         396    2.55e+03    1.15e+05   (-1.62, 67.89)
+   动量            0.01        16.1        5.76       0.771   (1.24, 0.02)
+   Adam             0.3        27.6        6.27       0.279   (0.02, -0.11)
+   梯度下降的学习率超过 2/50 = 0.04，陡的 y 方向就来回越跳越远；不超过，缓的 x 方向又走得很慢</code></pre>
+<figure class="fig"><svg width="770" viewBox="0 0 770 396" role="img" aria-label="窄山谷 f = (x² + 50y²)/2 里，梯度下降（学习率 0.038 和 0.042）、动量、Adam 各走 40 步的路径"><defs><clipPath id="vc0"><rect x="0" y="0" width="350" height="120"/></clipPath><clipPath id="vc1"><rect x="0" y="0" width="350" height="120"/></clipPath><clipPath id="vc2"><rect x="0" y="0" width="350" height="120"/></clipPath><clipPath id="vc3"><rect x="0" y="0" width="350" height="120"/></clipPath></defs><g transform="translate(20,34)"><g clip-path="url(#vc0)"><ellipse class="ctr" cx="273.0" cy="60.0" rx="26.0" ry="3.7"/><ellipse class="ctr" cx="273.0" cy="60.0" rx="73.5" ry="10.4"/><ellipse class="ctr" cx="273.0" cy="60.0" rx="147.1" ry="20.8"/><ellipse class="ctr" cx="273.0" cy="60.0" rx="254.7" ry="36.0"/><ellipse class="ctr" cx="273.0" cy="60.0" rx="361.7" ry="51.1"/><circle class="goal" cx="273.0" cy="60.0" r="3"/><path class="l4" d="M39.0,21.0 L47.9,95.1 L56.4,28.4 L64.7,88.4 L72.6,34.4 L80.2,83.0 L87.5,39.3 L94.6,78.7 L101.4,43.2 L107.9,75.1 L114.2,46.4 L120.2,72.2 L126.0,49.0 L131.6,69.9 L137.0,51.1 L142.1,68.0 L147.1,52.8 L151.9,66.5 L156.5,54.1 L160.9,65.3 L165.2,55.3 L169.3,64.3 L173.2,56.2 L177.0,63.5 L180.7,56.9 L184.2,62.8 L187.5,57.5 L190.8,62.3 L193.9,58.0 L196.9,61.8 L199.8,58.3 L202.6,61.5 L205.3,58.7 L207.8,61.2 L210.3,58.9 L212.7,61.0 L215.0,59.1 L217.2,60.8 L219.3,59.3 L221.4,60.6 L223.3,59.4" stroke-width="1.6"/><circle class="d4" cx="39.0" cy="21.0" r="3.2"><title>第 0 步：(-9.00, 1.50)，f = 96.8</title></circle><circle class="d4" cx="47.9" cy="95.1" r="2.2"><title>第 1 步：(-8.66, -1.35)，f = 83</title></circle><circle class="d4" cx="56.4" cy="28.4" r="2.2"><title>第 2 步：(-8.33, 1.21)，f = 71.6</title></circle><circle class="d4" cx="64.7" cy="88.4" r="2.2"><title>第 3 步：(-8.01, -1.09)，f = 62</title></circle><circle class="d4" cx="72.6" cy="34.4" r="2.2"><title>第 4 步：(-7.71, 0.98)，f = 53.9</title></circle><circle class="d4" cx="80.2" cy="83.0" r="2.2"><title>第 5 步：(-7.42, -0.89)，f = 47.1</title></circle><circle class="d4" cx="87.5" cy="39.3" r="2.2"><title>第 6 步：(-7.13, 0.80)，f = 41.3</title></circle><circle class="d4" cx="94.6" cy="78.7" r="2.2"><title>第 7 步：(-6.86, -0.72)，f = 36.4</title></circle><circle class="d4" cx="101.4" cy="43.2" r="2.2"><title>第 8 步：(-6.60, 0.65)，f = 32.2</title></circle><circle class="d4" cx="107.9" cy="75.1" r="2.2"><title>第 9 步：(-6.35, -0.58)，f = 28.6</title></circle><circle class="d4" cx="114.2" cy="46.4" r="2.2"><title>第 10 步：(-6.11, 0.52)，f = 25.5</title></circle><circle class="d4" cx="120.2" cy="72.2" r="2.2"><title>第 11 步：(-5.88, -0.47)，f = 22.8</title></circle><circle class="d4" cx="126.0" cy="49.0" r="2.2"><title>第 12 步：(-5.65, 0.42)，f = 20.5</title></circle><circle class="d4" cx="131.6" cy="69.9" r="2.2"><title>第 13 步：(-5.44, -0.38)，f = 18.4</title></circle><circle class="d4" cx="137.0" cy="51.1" r="2.2"><title>第 14 步：(-5.23, 0.34)，f = 16.6</title></circle><circle class="d4" cx="142.1" cy="68.0" r="2.2"><title>第 15 步：(-5.03, -0.31)，f = 15.1</title></circle><circle class="d4" cx="147.1" cy="52.8" r="2.2"><title>第 16 步：(-4.84, 0.28)，f = 13.7</title></circle><circle class="d4" cx="151.9" cy="66.5" r="2.2"><title>第 17 步：(-4.66, -0.25)，f = 12.4</title></circle><circle class="d4" cx="156.5" cy="54.1" r="2.2"><title>第 18 步：(-4.48, 0.23)，f = 11.3</title></circle><circle class="d4" cx="160.9" cy="65.3" r="2.2"><title>第 19 步：(-4.31, -0.20)，f = 10.3</title></circle><circle class="d4" cx="165.2" cy="55.3" r="2.2"><title>第 20 步：(-4.15, 0.18)，f = 9.43</title></circle><circle class="d4" cx="169.3" cy="64.3" r="2.2"><title>第 21 步：(-3.99, -0.16)，f = 8.63</title></circle><circle class="d4" cx="173.2" cy="56.2" r="2.2"><title>第 22 步：(-3.84, 0.15)，f = 7.91</title></circle><circle class="d4" cx="177.0" cy="63.5" r="2.2"><title>第 23 步：(-3.69, -0.13)，f = 7.26</title></circle><circle class="d4" cx="180.7" cy="56.9" r="2.2"><title>第 24 步：(-3.55, 0.12)，f = 6.67</title></circle><circle class="d4" cx="184.2" cy="62.8" r="2.2"><title>第 25 步：(-3.42, -0.11)，f = 6.13</title></circle><circle class="d4" cx="187.5" cy="57.5" r="2.2"><title>第 26 步：(-3.29, 0.10)，f = 5.64</title></circle><circle class="d4" cx="190.8" cy="62.3" r="2.2"><title>第 27 步：(-3.16, -0.09)，f = 5.19</title></circle><circle class="d4" cx="193.9" cy="58.0" r="2.2"><title>第 28 步：(-3.04, 0.08)，f = 4.78</title></circle><circle class="d4" cx="196.9" cy="61.8" r="2.2"><title>第 29 步：(-2.93, -0.07)，f = 4.41</title></circle><circle class="d4" cx="199.8" cy="58.3" r="2.2"><title>第 30 步：(-2.82, 0.06)，f = 4.06</title></circle><circle class="d4" cx="202.6" cy="61.5" r="2.2"><title>第 31 步：(-2.71, -0.06)，f = 3.75</title></circle><circle class="d4" cx="205.3" cy="58.7" r="2.2"><title>第 32 步：(-2.61, 0.05)，f = 3.46</title></circle><circle class="d4" cx="207.8" cy="61.2" r="2.2"><title>第 33 步：(-2.51, -0.05)，f = 3.19</title></circle><circle class="d4" cx="210.3" cy="58.9" r="2.2"><title>第 34 步：(-2.41, 0.04)，f = 2.95</title></circle><circle class="d4" cx="212.7" cy="61.0" r="2.2"><title>第 35 步：(-2.32, -0.04)，f = 2.72</title></circle><circle class="d4" cx="215.0" cy="59.1" r="2.2"><title>第 36 步：(-2.23, 0.03)，f = 2.52</title></circle><circle class="d4" cx="217.2" cy="60.8" r="2.2"><title>第 37 步：(-2.15, -0.03)，f = 2.33</title></circle><circle class="d4" cx="219.3" cy="59.3" r="2.2"><title>第 38 步：(-2.06, 0.03)，f = 2.15</title></circle><circle class="d4" cx="221.4" cy="60.6" r="2.2"><title>第 39 步：(-1.99, -0.02)，f = 1.99</title></circle><circle class="d4" cx="223.3" cy="59.4" r="3.2"><title>第 40 步：(-1.91, 0.02)，f = 1.84</title></circle></g><rect class="frame" x="0" y="0" width="350" height="120" rx="4"/></g><rect class="k4" x="20" y="19" width="14" height="4" rx="2"/><text class="tcb" x="40" y="25">梯度下降，学习率 0.038</text><text class="tcm" x="20" y="171">40 步后 f = 1.84，停在 (-1.91, 0.02)</text><g transform="translate(400,34)"><g clip-path="url(#vc1)"><ellipse class="ctr" cx="273.0" cy="60.0" rx="26.0" ry="3.7"/><ellipse class="ctr" cx="273.0" cy="60.0" rx="73.5" ry="10.4"/><ellipse class="ctr" cx="273.0" cy="60.0" rx="147.1" ry="20.8"/><ellipse class="ctr" cx="273.0" cy="60.0" rx="254.7" ry="36.0"/><ellipse class="ctr" cx="273.0" cy="60.0" rx="361.7" ry="51.1"/><circle class="goal" cx="273.0" cy="60.0" r="3"/><path class="l4" d="M39.0,21.0 L48.8,102.9 L58.2,12.8 L67.3,111.9 L75.9,2.9 L84.2,122.8 L92.1,-9.1" stroke-width="1.6"/><circle class="d4" cx="39.0" cy="21.0" r="3.2"><title>第 0 步：(-9.00, 1.50)，f = 96.8</title></circle><circle class="d4" cx="48.8" cy="102.9" r="2.2"><title>第 1 步：(-8.62, -1.65)，f = 105</title></circle><circle class="d4" cx="58.2" cy="12.8" r="2.2"><title>第 2 步：(-8.26, 1.82)，f = 116</title></circle><circle class="d4" cx="67.3" cy="111.9" r="2.2"><title>第 3 步：(-7.91, -2.00)，f = 131</title></circle><circle class="d4" cx="75.9" cy="2.9" r="2.2"><title>第 4 步：(-7.58, 2.20)，f = 149</title></circle><circle class="d4" cx="84.2" cy="122.8" r="2.2"><title>第 5 步：(-7.26, -2.42)，f = 172</title></circle><circle class="d4" cx="92.1" cy="-9.1" r="2.2"><title>第 6 步：(-6.96, 2.66)，f = 201</title></circle></g><rect class="frame" x="0" y="0" width="350" height="120" rx="4"/></g><rect class="k4" x="400" y="19" width="14" height="4" rx="2"/><text class="tcb" x="420" y="25">梯度下降，学习率 0.042</text><text class="tcm" x="400" y="171">y 每步乘 −1.1，第 5 步就跳出了画面；40 步后 f = 1.2e+05</text><g transform="translate(20,220)"><g clip-path="url(#vc2)"><ellipse class="ctr" cx="273.0" cy="60.0" rx="26.0" ry="3.7"/><ellipse class="ctr" cx="273.0" cy="60.0" rx="73.5" ry="10.4"/><ellipse class="ctr" cx="273.0" cy="60.0" rx="147.1" ry="20.8"/><ellipse class="ctr" cx="273.0" cy="60.0" rx="254.7" ry="36.0"/><ellipse class="ctr" cx="273.0" cy="60.0" rx="361.7" ry="51.1"/><circle class="goal" cx="273.0" cy="60.0" r="3"/><path class="l2" d="M39.0,21.0 L41.3,40.5 L45.8,67.8 L52.0,88.5 L59.9,92.8 L69.0,80.4 L79.3,58.9 L90.6,40.2 L102.5,33.2 L114.9,40.3 L127.7,56.6 L140.6,72.9 L153.6,81.1 L166.5,78.0 L179.1,66.2 L191.4,52.4 L203.3,43.9 L214.7,44.2 L225.6,52.4 L235.8,63.6 L245.4,71.9 L254.3,73.4 L262.5,68.0 L270.0,59.2 L276.8,51.7 L282.8,49.1 L288.2,52.2 L292.9,58.9 L296.9,65.5 L300.2,68.7 L303.0,67.2 L305.1,62.3 L306.8,56.7 L307.9,53.3 L308.6,53.6 L308.8,57.1 L308.7,61.6 L308.2,64.9 L307.4,65.4 L306.4,63.2 L305.1,59.5" stroke-width="1.6"/><circle class="d2" cx="39.0" cy="21.0" r="3.2"><title>第 0 步：(-9.00, 1.50)，f = 96.8</title></circle><circle class="d2" cx="41.3" cy="40.5" r="2.2"><title>第 1 步：(-8.91, 0.75)，f = 53.8</title></circle><circle class="d2" cx="45.8" cy="67.8" r="2.2"><title>第 2 步：(-8.74, -0.30)，f = 40.4</title></circle><circle class="d2" cx="52.0" cy="88.5" r="2.2"><title>第 3 步：(-8.50, -1.10)，f = 66.1</title></circle><circle class="d2" cx="59.9" cy="92.8" r="2.2"><title>第 4 步：(-8.20, -1.26)，f = 73.5</title></circle><circle class="d2" cx="69.0" cy="80.4" r="2.2"><title>第 5 步：(-7.84, -0.78)，f = 46.1</title></circle><circle class="d2" cx="79.3" cy="58.9" r="2.2"><title>第 6 步：(-7.45, 0.04)，f = 27.8</title></circle><circle class="d2" cx="90.6" cy="40.2" r="2.2"><title>第 7 步：(-7.02, 0.76)，f = 39.1</title></circle><circle class="d2" cx="102.5" cy="33.2" r="2.2"><title>第 8 步：(-6.56, 1.03)，f = 48</title></circle><circle class="d2" cx="114.9" cy="40.3" r="2.2"><title>第 9 步：(-6.08, 0.76)，f = 32.8</title></circle><circle class="d2" cx="127.7" cy="56.6" r="2.2"><title>第 10 步：(-5.59, 0.13)，f = 16.1</title></circle><circle class="d2" cx="140.6" cy="72.9" r="2.2"><title>第 11 步：(-5.09, -0.50)，f = 19.1</title></circle><circle class="d2" cx="153.6" cy="81.1" r="2.2"><title>第 12 步：(-4.59, -0.81)，f = 27.1</title></circle><circle class="d2" cx="166.5" cy="78.0" r="2.2"><title>第 13 步：(-4.10, -0.69)，f = 20.4</title></circle><circle class="d2" cx="179.1" cy="66.2" r="2.2"><title>第 14 步：(-3.61, -0.24)，f = 7.92</title></circle><circle class="d2" cx="191.4" cy="52.4" r="2.2"><title>第 15 步：(-3.14, 0.29)，f = 7.04</title></circle><circle class="d2" cx="203.3" cy="43.9" r="2.2"><title>第 16 步：(-2.68, 0.62)，f = 13.2</title></circle><circle class="d2" cx="214.7" cy="44.2" r="2.2"><title>第 17 步：(-2.24, 0.61)，f = 11.7</title></circle><circle class="d2" cx="225.6" cy="52.4" r="2.2"><title>第 18 步：(-1.82, 0.29)，f = 3.78</title></circle><circle class="d2" cx="235.8" cy="63.6" r="2.2"><title>第 19 步：(-1.43, -0.14)，f = 1.5</title></circle><circle class="d2" cx="245.4" cy="71.9" r="2.2"><title>第 20 步：(-1.06, -0.46)，f = 5.76</title></circle><circle class="d2" cx="254.3" cy="73.4" r="2.2"><title>第 21 步：(-0.72, -0.51)，f = 6.85</title></circle><circle class="d2" cx="262.5" cy="68.0" r="2.2"><title>第 22 步：(-0.40, -0.31)，f = 2.46</title></circle><circle class="d2" cx="270.0" cy="59.2" r="2.2"><title>第 23 步：(-0.11, 0.03)，f = 0.0293</title></circle><circle class="d2" cx="276.8" cy="51.7" r="2.2"><title>第 24 步：(0.15, 0.32)，f = 2.57</title></circle><circle class="d2" cx="282.8" cy="49.1" r="2.2"><title>第 25 步：(0.38, 0.42)，f = 4.5</title></circle><circle class="d2" cx="288.2" cy="52.2" r="2.2"><title>第 26 步：(0.58, 0.30)，f = 2.44</title></circle><circle class="d2" cx="292.9" cy="58.9" r="2.2"><title>第 27 步：(0.76, 0.04)，f = 0.338</title></circle><circle class="d2" cx="296.9" cy="65.5" r="2.2"><title>第 28 步：(0.92, -0.21)，f = 1.53</title></circle><circle class="d2" cx="300.2" cy="68.7" r="2.2"><title>第 29 步：(1.05, -0.33)，f = 3.34</title></circle><circle class="d2" cx="303.0" cy="67.2" r="2.2"><title>第 30 步：(1.15, -0.28)，f = 2.59</title></circle><circle class="d2" cx="305.1" cy="62.3" r="2.2"><title>第 31 步：(1.24, -0.09)，f = 0.959</title></circle><circle class="d2" cx="306.8" cy="56.7" r="2.2"><title>第 32 步：(1.30, 0.13)，f = 1.24</title></circle><circle class="d2" cx="307.9" cy="53.3" r="2.2"><title>第 33 步：(1.34, 0.26)，f = 2.55</title></circle><circle class="d2" cx="308.6" cy="53.6" r="2.2"><title>第 34 步：(1.37, 0.25)，f = 2.44</title></circle><circle class="d2" cx="308.8" cy="57.1" r="2.2"><title>第 35 步：(1.38, 0.11)，f = 1.27</title></circle><circle class="d2" cx="308.7" cy="61.6" r="2.2"><title>第 36 步：(1.37, -0.06)，f = 1.04</title></circle><circle class="d2" cx="308.2" cy="64.9" r="2.2"><title>第 37 步：(1.35, -0.19)，f = 1.82</title></circle><circle class="d2" cx="307.4" cy="65.4" r="2.2"><title>第 38 步：(1.32, -0.21)，f = 1.97</title></circle><circle class="d2" cx="306.4" cy="63.2" r="2.2"><title>第 39 步：(1.28, -0.12)，f = 1.19</title></circle><circle class="d2" cx="305.1" cy="59.5" r="3.2"><title>第 40 步：(1.24, 0.02)，f = 0.771</title></circle></g><rect class="frame" x="0" y="0" width="350" height="120" rx="4"/></g><rect class="k2" x="20" y="205" width="14" height="4" rx="2"/><text class="tcb" x="40" y="211">动量，学习率 0.01</text><text class="tcm" x="20" y="357">40 步后 f = 0.771，停在 (1.24, 0.02)</text><g transform="translate(400,220)"><g clip-path="url(#vc3)"><ellipse class="ctr" cx="273.0" cy="60.0" rx="26.0" ry="3.7"/><ellipse class="ctr" cx="273.0" cy="60.0" rx="73.5" ry="10.4"/><ellipse class="ctr" cx="273.0" cy="60.0" rx="147.1" ry="20.8"/><ellipse class="ctr" cx="273.0" cy="60.0" rx="254.7" ry="36.0"/><ellipse class="ctr" cx="273.0" cy="60.0" rx="361.7" ry="51.1"/><circle class="goal" cx="273.0" cy="60.0" r="3"/><path class="l1" d="M39.0,21.0 L46.8,28.8 L54.6,36.5 L62.4,44.0 L70.1,51.2 L77.9,57.8 L85.6,63.7 L93.2,68.6 L100.8,72.2 L108.4,74.7 L115.9,75.9 L123.3,76.0 L130.7,75.1 L137.9,73.6 L145.1,71.4 L152.2,68.9 L159.1,66.2 L166.0,63.3 L172.7,60.6 L179.3,58.0 L185.7,55.9 L192.0,54.1 L198.1,52.8 L204.0,52.1 L209.8,51.9 L215.4,52.2 L220.7,52.9 L225.9,54.0 L230.9,55.3 L235.7,56.8 L240.3,58.4 L244.6,59.9 L248.7,61.3 L252.6,62.4 L256.3,63.4 L259.7,64.0 L263.0,64.3 L265.9,64.3 L268.7,64.0 L271.3,63.5 L273.6,62.7" stroke-width="1.6"/><circle class="d1" cx="39.0" cy="21.0" r="3.2"><title>第 0 步：(-9.00, 1.50)，f = 96.8</title></circle><circle class="d1" cx="46.8" cy="28.8" r="2.2"><title>第 1 步：(-8.70, 1.20)，f = 73.8</title></circle><circle class="d1" cx="54.6" cy="36.5" r="2.2"><title>第 2 步：(-8.40, 0.90)，f = 55.7</title></circle><circle class="d1" cx="62.4" cy="44.0" r="2.2"><title>第 3 步：(-8.10, 0.61)，f = 42.3</title></circle><circle class="d1" cx="70.1" cy="51.2" r="2.2"><title>第 4 步：(-7.80, 0.34)，f = 33.3</title></circle><circle class="d1" cx="77.9" cy="57.8" r="2.2"><title>第 5 步：(-7.51, 0.08)，f = 28.3</title></circle><circle class="d1" cx="85.6" cy="63.7" r="2.2"><title>第 6 步：(-7.21, -0.14)，f = 26.5</title></circle><circle class="d1" cx="93.2" cy="68.6" r="2.2"><title>第 7 步：(-6.91, -0.33)，f = 26.6</title></circle><circle class="d1" cx="100.8" cy="72.2" r="2.2"><title>第 8 步：(-6.62, -0.47)，f = 27.5</title></circle><circle class="d1" cx="108.4" cy="74.7" r="2.2"><title>第 9 步：(-6.33, -0.56)，f = 28</title></circle><circle class="d1" cx="115.9" cy="75.9" r="2.2"><title>第 10 步：(-6.04, -0.61)，f = 27.6</title></circle><circle class="d1" cx="123.3" cy="76.0" r="2.2"><title>第 11 步：(-5.76, -0.61)，f = 26</title></circle><circle class="d1" cx="130.7" cy="75.1" r="2.2"><title>第 12 步：(-5.47, -0.58)，f = 23.5</title></circle><circle class="d1" cx="137.9" cy="73.6" r="2.2"><title>第 13 步：(-5.19, -0.52)，f = 20.3</title></circle><circle class="d1" cx="145.1" cy="71.4" r="2.2"><title>第 14 步：(-4.92, -0.44)，f = 16.9</title></circle><circle class="d1" cx="152.2" cy="68.9" r="2.2"><title>第 15 步：(-4.65, -0.34)，f = 13.7</title></circle><circle class="d1" cx="159.1" cy="66.2" r="2.2"><title>第 16 步：(-4.38, -0.24)，f = 11</title></circle><circle class="d1" cx="166.0" cy="63.3" r="2.2"><title>第 17 步：(-4.12, -0.13)，f = 8.88</title></circle><circle class="d1" cx="172.7" cy="60.6" r="2.2"><title>第 18 步：(-3.86, -0.02)，f = 7.45</title></circle><circle class="d1" cx="179.3" cy="58.0" r="2.2"><title>第 19 步：(-3.61, 0.08)，f = 6.64</title></circle><circle class="d1" cx="185.7" cy="55.9" r="2.2"><title>第 20 步：(-3.36, 0.16)，f = 6.27</title></circle><circle class="d1" cx="192.0" cy="54.1" r="2.2"><title>第 21 步：(-3.12, 0.23)，f = 6.15</title></circle><circle class="d1" cx="198.1" cy="52.8" r="2.2"><title>第 22 步：(-2.88, 0.28)，f = 6.05</title></circle><circle class="d1" cx="204.0" cy="52.1" r="2.2"><title>第 23 步：(-2.65, 0.30)，f = 5.82</title></circle><circle class="d1" cx="209.8" cy="51.9" r="2.2"><title>第 24 步：(-2.43, 0.31)，f = 5.37</title></circle><circle class="d1" cx="215.4" cy="52.2" r="2.2"><title>第 25 步：(-2.22, 0.30)，f = 4.7</title></circle><circle class="d1" cx="220.7" cy="52.9" r="2.2"><title>第 26 步：(-2.01, 0.27)，f = 3.87</title></circle><circle class="d1" cx="225.9" cy="54.0" r="2.2"><title>第 27 步：(-1.81, 0.23)，f = 2.97</title></circle><circle class="d1" cx="230.9" cy="55.3" r="2.2"><title>第 28 步：(-1.62, 0.18)，f = 2.12</title></circle><circle class="d1" cx="235.7" cy="56.8" r="2.2"><title>第 29 步：(-1.43, 0.12)，f = 1.4</title></circle><circle class="d1" cx="240.3" cy="58.4" r="2.2"><title>第 30 步：(-1.26, 0.06)，f = 0.892</title></circle><circle class="d1" cx="244.6" cy="59.9" r="2.2"><title>第 31 步：(-1.09, 0.00)，f = 0.597</title></circle><circle class="d1" cx="248.7" cy="61.3" r="2.2"><title>第 32 步：(-0.93, -0.05)，f = 0.495</title></circle><circle class="d1" cx="252.6" cy="62.4" r="2.2"><title>第 33 步：(-0.78, -0.09)，f = 0.527</title></circle><circle class="d1" cx="256.3" cy="63.4" r="2.2"><title>第 34 步：(-0.64, -0.13)，f = 0.624</title></circle><circle class="d1" cx="259.7" cy="64.0" r="2.2"><title>第 35 步：(-0.51, -0.15)，f = 0.716</title></circle><circle class="d1" cx="263.0" cy="64.3" r="2.2"><title>第 36 步：(-0.39, -0.16)，f = 0.754</title></circle><circle class="d1" cx="265.9" cy="64.3" r="2.2"><title>第 37 步：(-0.27, -0.16)，f = 0.715</title></circle><circle class="d1" cx="268.7" cy="64.0" r="2.2"><title>第 38 步：(-0.16, -0.15)，f = 0.603</title></circle><circle class="d1" cx="271.3" cy="63.5" r="2.2"><title>第 39 步：(-0.07, -0.13)，f = 0.446</title></circle><circle class="d1" cx="273.6" cy="62.7" r="3.2"><title>第 40 步：(0.02, -0.11)，f = 0.279</title></circle></g><rect class="frame" x="0" y="0" width="350" height="120" rx="4"/></g><rect class="k1" x="400" y="205" width="14" height="4" rx="2"/><text class="tcb" x="420" y="211">Adam，学习率 0.3</text><text class="tcm" x="400" y="357">40 步后 f = 0.279，停在 (0.02, -0.11)</text></svg></figure>
+<div class="cap" style="text-align:center">同一个山谷，四种走法各走 40 步。椭圆是等高线，从左边出发，中间的小圆点是谷底。梯度下降 0.042 的那条，跳出画面以后就不画了。</div>
+<ul>
+<li><strong>梯度下降：</strong>0.038 还在收，0.042 在 y 方向越跳越远。1.1 节的 0.01 不跳，可 40 步以后 f 还有 18.1：x 方向几乎没动。</li>
+<li><strong>动量，学习率只有 0.01：</strong>40 步后 f = 0.771，比梯度下降最好的 0.038（1.84）还低。x 方向一直是同一个方向，越攒越快；y 方向来回翻，互相抵消，不会炸。它冲过了头，停在 x = 1.24：球有惯性。</li>
+<li><strong>Adam：</strong>开头每个方向的步子都差不多是 0.3（前 10 步 x 走了 2.96），不管那个方向多陡。离谷底越近梯度越小，可 v 还记着以前大的梯度，步子就慢慢变小，第 40 步到了 x = 0.02，f = 0.279。y 方向一直在谷底附近来回晃，晃的幅度（0.1 到 0.3）和学习率差不多大：这就是为什么最后要把学习率降下来。</li>
+</ul>
+<p><strong>2. 换优化器。</strong></p>
+<pre class="out"><code>2. 换优化器：Day 6 的模型（6 层，1,067,712 个参数），设备：mps
+   每步 32 段 × 128 个字，1000 步，学习率预热 100 步，再按余弦降到 1/10（和 Day 6 一样），梯度裁到 1.0
+   最大学习率：SGD 0.3，SGD + 动量 0.1，AdamW 0.003，Muon 0.02，都是试过几个以后挑的
+   Muon 只管 Block 里的矩阵；embedding 和 RMSNorm 用 AdamW，学习率和 AdamW 那一组一样
+   SGD              0  学习率 × 0.01  训练     —  验证 4.184     2s
+   SGD            100  学习率 × 1.00  训练 3.238  验证 2.870     7s
+   SGD            200  学习率 × 0.97  训练 2.579  验证 2.449    13s
+   SGD            300  学习率 × 0.89  训练 2.335  验证 2.253    19s
+   SGD            400  学习率 × 0.78  训练 2.158  验证 2.131    24s
+   SGD            500  学习率 × 0.63  训练 2.014  验证 2.023    30s
+   SGD            600  学习率 × 0.47  训练 1.903  验证 1.956    35s
+   SGD            700  学习率 × 0.33  训练 1.821  验证 1.910    41s
+   SGD            800  学习率 × 0.21  训练 1.768  验证 1.881    47s
+   SGD            900  学习率 × 0.13  训练 1.729  验证 1.861    52s
+   SGD           1000  学习率 × 0.10  训练 1.715  验证 1.851    58s
+   SGD + 动量       0  学习率 × 0.01  训练     —  验证 4.184     1s
+   SGD + 动量     100  学习率 × 1.00  训练 3.137  验证 2.540     7s
+   SGD + 动量     200  学习率 × 0.97  训练 2.309  验证 2.170    12s
+   SGD + 动量     300  学习率 × 0.89  训练 2.030  验证 2.011    18s
+   SGD + 动量     400  学习率 × 0.78  训练 1.859  验证 1.917    24s
+   SGD + 动量     500  学习率 × 0.63  训练 1.741  验证 1.862    29s
+   SGD + 动量     600  学习率 × 0.47  训练 1.654  验证 1.805    35s
+   SGD + 动量     700  学习率 × 0.33  训练 1.588  验证 1.754    41s
+   SGD + 动量     800  学习率 × 0.21  训练 1.547  验证 1.721    46s
+   SGD + 动量     900  学习率 × 0.13  训练 1.504  验证 1.696    52s
+   SGD + 动量    1000  学习率 × 0.10  训练 1.493  验证 1.684    57s
+   AdamW            0  学习率 × 0.01  训练     —  验证 4.184     1s
+   AdamW          100  学习率 × 1.00  训练 2.734  验证 2.129     7s
+   AdamW          200  学习率 × 0.97  训练 1.879  验证 1.901    13s
+   AdamW          300  学习率 × 0.89  训练 1.663  验证 1.793    19s
+   AdamW          400  学习率 × 0.78  训练 1.563  验证 1.732    25s
+   AdamW          500  学习率 × 0.63  训练 1.495  验证 1.676    31s
+   AdamW          600  学习率 × 0.47  训练 1.438  验证 1.643    36s
+   AdamW          700  学习率 × 0.33  训练 1.392  验证 1.598    42s
+   AdamW          800  学习率 × 0.21  训练 1.361  验证 1.582    48s
+   AdamW          900  学习率 × 0.13  训练 1.321  验证 1.556    54s
+   AdamW         1000  学习率 × 0.10  训练 1.311  验证 1.554    60s
+   Muon             0  学习率 × 0.01  训练     —  验证 4.184     1s
+   Muon           100  学习率 × 1.00  训练 2.714  验证 2.040     8s
+   Muon           200  学习率 × 0.97  训练 1.717  验证 1.782    15s
+   Muon           300  学习率 × 0.89  训练 1.538  验证 1.701    22s
+   Muon           400  学习率 × 0.78  训练 1.460  验证 1.641    29s
+   Muon           500  学习率 × 0.63  训练 1.403  验证 1.605    36s
+   Muon           600  学习率 × 0.47  训练 1.358  验证 1.582    43s
+   Muon           700  学习率 × 0.33  训练 1.316  验证 1.552    50s
+   Muon           800  学习率 × 0.21  训练 1.288  验证 1.536    57s
+   Muon           900  学习率 × 0.13  训练 1.250  验证 1.530    64s
+   Muon          1000  学习率 × 0.10  训练 1.242  验证 1.524    71s
+   训练完，在同样的 50 个 batch 上算 loss：
+                   训练集    验证集    用时
+   SGD              1.706     1.851   58 秒
+   SGD + 动量       1.482     1.684   57 秒
+   AdamW            1.297     1.554   60 秒
+   Muon             1.227     1.524   71 秒
+   第 3 层 up_proj 的梯度（AdamW 训练到第 500 步），128 个奇异值：
+     梯度        最大 0.0112、0.00973、0.00823、0.00762、0.00701 …… 最小 0.00018；前 3 个占了 27%（按平方算）
+     Muon 的更新  最大 1.134，最小 0.682：每个方向都走差不多一样远
+     从大到小，每 16 个取 1 个（第 1、17、33……113、128 个）：
+       梯度        1.1e-02 4.4e-03 2.8e-03 1.8e-03 1.2e-03 8.0e-04 5.0e-04 3.2e-04 1.8e-04
+       Muon 的更新  1.134 1.095 1.016 0.938 0.830 0.774 0.738 0.699 0.682</code></pre>
+<figure class="fig"><svg width="640" viewBox="0 0 640 300" role="img" aria-label="四种优化器训练 Day 6 模型的验证 loss：SGD：1.851，SGD + 动量：1.684，AdamW：1.554，Muon：1.524"><line class="grid" x1="50" y1="256.0" x2="490" y2="256.0"/><text class="tm" x="44" y="260.0" text-anchor="end">1.50</text><line class="grid" x1="50" y1="217.4" x2="490" y2="217.4"/><text class="tm" x="44" y="221.4" text-anchor="end">1.75</text><line class="grid" x1="50" y1="178.9" x2="490" y2="178.9"/><text class="tm" x="44" y="182.9" text-anchor="end">2.00</text><line class="grid" x1="50" y1="140.3" x2="490" y2="140.3"/><text class="tm" x="44" y="144.3" text-anchor="end">2.25</text><line class="grid" x1="50" y1="101.7" x2="490" y2="101.7"/><text class="tm" x="44" y="105.7" text-anchor="end">2.50</text><line class="grid" x1="50" y1="63.1" x2="490" y2="63.1"/><text class="tm" x="44" y="67.1" text-anchor="end">2.75</text><line class="grid" x1="50" y1="24.6" x2="490" y2="24.6"/><text class="tm" x="44" y="28.6" text-anchor="end">3.00</text><text class="tm" x="50.0" y="272" text-anchor="middle">100</text><text class="tm" x="98.9" y="272" text-anchor="middle">200</text><text class="tm" x="196.7" y="272" text-anchor="middle">400</text><text class="tm" x="294.4" y="272" text-anchor="middle">600</text><text class="tm" x="392.2" y="272" text-anchor="middle">800</text><text class="tm" x="490.0" y="272" text-anchor="middle">1000</text><text class="tcm" x="270.0" y="294" text-anchor="middle">第几步（从第 100 步画起）</text><rect class="k4" x="50" y="10" width="14" height="4" rx="2"/><text class="tc" x="70" y="16">SGD</text><rect class="k2" x="120" y="10" width="14" height="4" rx="2"/><text class="tc" x="140" y="16">SGD + 动量</text><rect class="k1" x="246" y="10" width="14" height="4" rx="2"/><text class="tc" x="266" y="16">AdamW</text><rect class="k3" x="332" y="10" width="14" height="4" rx="2"/><text class="tc" x="352" y="16">Muon</text><path class="l4" d="M50.0,44.6 L98.9,109.6 L147.8,139.8 L196.7,158.6 L245.6,175.3 L294.4,185.6 L343.3,192.7 L392.2,197.2 L441.1,200.3 L490.0,201.8"/><circle class="d4" cx="50.0" cy="44.6" r="4"><title>SGD，第 100 步：验证 loss 2.870</title></circle><circle class="d4" cx="98.9" cy="109.6" r="4"><title>SGD，第 200 步：验证 loss 2.449</title></circle><circle class="d4" cx="147.8" cy="139.8" r="4"><title>SGD，第 300 步：验证 loss 2.253</title></circle><circle class="d4" cx="196.7" cy="158.6" r="4"><title>SGD，第 400 步：验证 loss 2.131</title></circle><circle class="d4" cx="245.6" cy="175.3" r="4"><title>SGD，第 500 步：验证 loss 2.023</title></circle><circle class="d4" cx="294.4" cy="185.6" r="4"><title>SGD，第 600 步：验证 loss 1.956</title></circle><circle class="d4" cx="343.3" cy="192.7" r="4"><title>SGD，第 700 步：验证 loss 1.910</title></circle><circle class="d4" cx="392.2" cy="197.2" r="4"><title>SGD，第 800 步：验证 loss 1.881</title></circle><circle class="d4" cx="441.1" cy="200.3" r="4"><title>SGD，第 900 步：验证 loss 1.861</title></circle><circle class="d4" cx="490.0" cy="201.8" r="4"><title>SGD，第 1000 步：验证 loss 1.851</title></circle><path class="l2" d="M50.0,95.5 L98.9,152.6 L147.8,177.2 L196.7,191.7 L245.6,200.1 L294.4,208.9 L343.3,216.8 L392.2,221.9 L441.1,225.8 L490.0,227.6"/><circle class="d2" cx="50.0" cy="95.5" r="4"><title>SGD + 动量，第 100 步：验证 loss 2.540</title></circle><circle class="d2" cx="98.9" cy="152.6" r="4"><title>SGD + 动量，第 200 步：验证 loss 2.170</title></circle><circle class="d2" cx="147.8" cy="177.2" r="4"><title>SGD + 动量，第 300 步：验证 loss 2.011</title></circle><circle class="d2" cx="196.7" cy="191.7" r="4"><title>SGD + 动量，第 400 步：验证 loss 1.917</title></circle><circle class="d2" cx="245.6" cy="200.1" r="4"><title>SGD + 动量，第 500 步：验证 loss 1.862</title></circle><circle class="d2" cx="294.4" cy="208.9" r="4"><title>SGD + 动量，第 600 步：验证 loss 1.805</title></circle><circle class="d2" cx="343.3" cy="216.8" r="4"><title>SGD + 动量，第 700 步：验证 loss 1.754</title></circle><circle class="d2" cx="392.2" cy="221.9" r="4"><title>SGD + 动量，第 800 步：验证 loss 1.721</title></circle><circle class="d2" cx="441.1" cy="225.8" r="4"><title>SGD + 动量，第 900 步：验证 loss 1.696</title></circle><circle class="d2" cx="490.0" cy="227.6" r="4"><title>SGD + 动量，第 1000 步：验证 loss 1.684</title></circle><path class="l1" d="M50.0,159.0 L98.9,194.1 L147.8,210.8 L196.7,220.2 L245.6,228.8 L294.4,233.9 L343.3,240.9 L392.2,243.3 L441.1,247.4 L490.0,247.7"/><circle class="d1" cx="50.0" cy="159.0" r="4"><title>AdamW，第 100 步：验证 loss 2.129</title></circle><circle class="d1" cx="98.9" cy="194.1" r="4"><title>AdamW，第 200 步：验证 loss 1.901</title></circle><circle class="d1" cx="147.8" cy="210.8" r="4"><title>AdamW，第 300 步：验证 loss 1.793</title></circle><circle class="d1" cx="196.7" cy="220.2" r="4"><title>AdamW，第 400 步：验证 loss 1.732</title></circle><circle class="d1" cx="245.6" cy="228.8" r="4"><title>AdamW，第 500 步：验证 loss 1.676</title></circle><circle class="d1" cx="294.4" cy="233.9" r="4"><title>AdamW，第 600 步：验证 loss 1.643</title></circle><circle class="d1" cx="343.3" cy="240.9" r="4"><title>AdamW，第 700 步：验证 loss 1.598</title></circle><circle class="d1" cx="392.2" cy="243.3" r="4"><title>AdamW，第 800 步：验证 loss 1.582</title></circle><circle class="d1" cx="441.1" cy="247.4" r="4"><title>AdamW，第 900 步：验证 loss 1.556</title></circle><circle class="d1" cx="490.0" cy="247.7" r="4"><title>AdamW，第 1000 步：验证 loss 1.554</title></circle><path class="l3" d="M50.0,172.7 L98.9,212.5 L147.8,225.0 L196.7,234.2 L245.6,239.8 L294.4,243.3 L343.3,248.0 L392.2,250.4 L441.1,251.4 L490.0,252.3"/><circle class="d3" cx="50.0" cy="172.7" r="4"><title>Muon，第 100 步：验证 loss 2.040</title></circle><circle class="d3" cx="98.9" cy="212.5" r="4"><title>Muon，第 200 步：验证 loss 1.782</title></circle><circle class="d3" cx="147.8" cy="225.0" r="4"><title>Muon，第 300 步：验证 loss 1.701</title></circle><circle class="d3" cx="196.7" cy="234.2" r="4"><title>Muon，第 400 步：验证 loss 1.641</title></circle><circle class="d3" cx="245.6" cy="239.8" r="4"><title>Muon，第 500 步：验证 loss 1.605</title></circle><circle class="d3" cx="294.4" cy="243.3" r="4"><title>Muon，第 600 步：验证 loss 1.582</title></circle><circle class="d3" cx="343.3" cy="248.0" r="4"><title>Muon，第 700 步：验证 loss 1.552</title></circle><circle class="d3" cx="392.2" cy="250.4" r="4"><title>Muon，第 800 步：验证 loss 1.536</title></circle><circle class="d3" cx="441.1" cy="251.4" r="4"><title>Muon，第 900 步：验证 loss 1.530</title></circle><circle class="d3" cx="490.0" cy="252.3" r="4"><title>Muon，第 1000 步：验证 loss 1.524</title></circle><text class="tc" x="502" y="195.0">SGD：1.851</text><text class="tc" x="502" y="214.0">SGD + 动量：1.684</text><text class="tc" x="502" y="233.0">AdamW：1.554</text><text class="tc" x="502" y="252.0">Muon：1.524</text></svg></figure>
+<div class="cap" style="text-align:center">四种优化器的验证集 loss，每 100 步估一次（从第 100 步画起）。</div>
+<figure class="fig"><svg width="640" viewBox="0 0 640 240" role="img" aria-label="第 3 层 up_proj 的梯度矩阵的 128 个奇异值，从大到小，除以最大的：梯度最小的是最大的 0.016 倍，Muon 正交化以后是 0.6 倍"><line class="grid" x1="56" y1="196.0" x2="490" y2="196.0"/><text class="tm" x="50" y="200.0" text-anchor="end">0.01</text><line class="grid" x1="56" y1="118.0" x2="490" y2="118.0"/><text class="tm" x="50" y="122.0" text-anchor="end">0.1</text><line class="grid" x1="56" y1="40.0" x2="490" y2="40.0"/><text class="tm" x="50" y="44.0" text-anchor="end">1</text><text class="tm" x="56.0" y="212" text-anchor="middle">1</text><text class="tm" x="161.9" y="212" text-anchor="middle">32</text><text class="tm" x="271.3" y="212" text-anchor="middle">64</text><text class="tm" x="380.6" y="212" text-anchor="middle">96</text><text class="tm" x="490.0" y="212" text-anchor="middle">128</text><text class="tcm" x="273.0" y="234" text-anchor="middle">第几个奇异值（从大到小，一共 128 个）</text><text class="tcm" x="56" y="18">纵轴：是最大的那个的几倍（每格差 10 倍）</text><path class="l4" d="M56.0,40.0 L110.7,71.0 L165.4,86.4 L220.0,101.3 L274.7,115.1 L329.4,128.8 L384.1,144.7 L438.7,159.8 L490.0,179.3"/><circle class="d4" cx="56.0" cy="40.0" r="3.5"><title>梯度，第 1 个：最大的 1 倍</title></circle><circle class="d4" cx="110.7" cy="71.0" r="3.5"><title>梯度，第 17 个：最大的 0.4 倍</title></circle><circle class="d4" cx="165.4" cy="86.4" r="3.5"><title>梯度，第 33 个：最大的 0.255 倍</title></circle><circle class="d4" cx="220.0" cy="101.3" r="3.5"><title>梯度，第 49 个：最大的 0.164 倍</title></circle><circle class="d4" cx="274.7" cy="115.1" r="3.5"><title>梯度，第 65 个：最大的 0.109 倍</title></circle><circle class="d4" cx="329.4" cy="128.8" r="3.5"><title>梯度，第 81 个：最大的 0.0727 倍</title></circle><circle class="d4" cx="384.1" cy="144.7" r="3.5"><title>梯度，第 97 个：最大的 0.0455 倍</title></circle><circle class="d4" cx="438.7" cy="159.8" r="3.5"><title>梯度，第 113 个：最大的 0.0291 倍</title></circle><circle class="d4" cx="490.0" cy="179.3" r="3.5"><title>梯度，第 128 个：最大的 0.0164 倍</title></circle><text class="tc" x="502" y="183.3">梯度：0.016 倍</text><path class="l3" d="M56.0,40.0 L110.7,41.2 L165.4,43.7 L220.0,46.4 L274.7,50.6 L329.4,52.9 L384.1,54.6 L438.7,56.4 L490.0,57.2"/><circle class="d3" cx="56.0" cy="40.0" r="3.5"><title>Muon 的更新，第 1 个：最大的 1 倍</title></circle><circle class="d3" cx="110.7" cy="41.2" r="3.5"><title>Muon 的更新，第 17 个：最大的 0.966 倍</title></circle><circle class="d3" cx="165.4" cy="43.7" r="3.5"><title>Muon 的更新，第 33 个：最大的 0.896 倍</title></circle><circle class="d3" cx="220.0" cy="46.4" r="3.5"><title>Muon 的更新，第 49 个：最大的 0.827 倍</title></circle><circle class="d3" cx="274.7" cy="50.6" r="3.5"><title>Muon 的更新，第 65 个：最大的 0.732 倍</title></circle><circle class="d3" cx="329.4" cy="52.9" r="3.5"><title>Muon 的更新，第 81 个：最大的 0.683 倍</title></circle><circle class="d3" cx="384.1" cy="54.6" r="3.5"><title>Muon 的更新，第 97 个：最大的 0.651 倍</title></circle><circle class="d3" cx="438.7" cy="56.4" r="3.5"><title>Muon 的更新，第 113 个：最大的 0.616 倍</title></circle><circle class="d3" cx="490.0" cy="57.2" r="3.5"><title>Muon 的更新，第 128 个：最大的 0.601 倍</title></circle><text class="tc" x="502" y="61.2">Muon 的更新：0.6 倍</text></svg></figure>
+<div class="cap" style="text-align:center">第 3 层 up_proj 的梯度矩阵（352 × 128），128 个奇异值从大到小，都除以最大的那个。梯度的奇异值从 1 一路降到百分之一多；Newton–Schulz 以后都在 0.68 到 1.13 之间。</div>
+<ul>
+<li><strong>排名：</strong>Muon 1.524，AdamW 1.554，SGD + 动量 1.684，SGD 1.851。</li>
+<li><strong>SGD 差得远：</strong>一个学习率管不了 100 万个参数，就是 1.1 节的山谷。我们还试过 1.0 和 3，都更差（1.891、2.210）。</li>
+<li><strong>动量帮了大忙：</strong>1.851 → 1.684。动量的学习率 0.1，攒起来以后差不多相当于 SGD 的 0.1 / (1 − 0.9) = 1.0；可 SGD 直接用 1.0 只有 1.891。区别在陡的方向：动量的梯度来回翻会互相抵消，同样走得快，却不容易跳出去。</li>
+<li><strong>AdamW 比动量又低 0.13：</strong>每个参数自己定步长，梯度大小差几千倍也照顾得过来。</li>
+<li><strong>Muon 比 AdamW 低 0.030：</strong>我们换了一个随机种子又跑了一次，Muon 低 0.052（1.505 对 1.557）。两次都是 MPS 每次跑的出入（0.01 左右）的好几倍，这个差别是真的。训练集也低（1.227 对 1.297）。</li>
+<li><strong>Muon 训练 1000 步，就和 Day 6 训练 2000 步（1.532）差不多了：</strong>两个数是在同样的 50 个 batch 上算的。Day 6 用的是 AdamW。</li>
+<li><strong>Muon 慢一些：</strong>71 秒对 60 秒。每一步，每个矩阵要多做 5 轮 Newton–Schulz（15 次矩阵乘法）。模型大了，这点开销占得少：月之暗面的论文说，达到同样的 loss，Muon 大约只要 AdamW 一半的计算。</li>
+<li><strong>奇异值：</strong>梯度最大的 0.0112，最小的 0.00018，差了 62 倍；前 3 个方向占了 27%（128 个方向，平均分的话 3 个只占 2%）。顺着梯度走，主要在那几个方向上动。Muon 的更新把它们都拉到 0.68 到 1.13 之间：每个方向都走差不多一样远。</li>
+</ul>
+<p><strong>3. 学习率扫一遍。</strong></p>
+<pre class="out"><code>3. 学习率扫一遍：AdamW，300 步，预热 30 步 + 余弦，别的和实验 2 一样
+   AdamW 0.0001     0  学习率 × 0.03  训练     —  验证 4.184     1s
+   AdamW 0.0001   100  学习率 × 0.86  训练 3.487  验证 2.982     7s
+   AdamW 0.0001   200  学习率 × 0.37  训练 2.761  验证 2.630    13s
+   AdamW 0.0001   300  学习率 × 0.10  训练 2.563  验证 2.544    18s
+   AdamW 0.001      0  学习率 × 0.03  训练     —  验证 4.184     1s
+   AdamW 0.001    100  学习率 × 0.86  训练 2.747  验证 2.164     7s
+   AdamW 0.001    200  学习率 × 0.37  训练 1.949  验证 1.944    13s
+   AdamW 0.001    300  学习率 × 0.10  训练 1.738  验证 1.847    19s
+   AdamW 0.003      0  学习率 × 0.03  训练     —  验证 4.184     1s
+   AdamW 0.003    100  学习率 × 0.86  训练 2.582  验证 2.092     7s
+   AdamW 0.003    200  学习率 × 0.37  训练 1.899  验证 1.912    13s
+   AdamW 0.003    300  学习率 × 0.10  训练 1.685  验证 1.810    18s
+   AdamW 0.01       0  学习率 × 0.03  训练     —  验证 4.184     1s
+   AdamW 0.01     100  学习率 × 0.86  训练 2.698  验证 2.264     7s
+   AdamW 0.01     200  学习率 × 0.37  训练 2.095  验证 2.044    13s
+   AdamW 0.01     300  学习率 × 0.10  训练 1.874  验证 1.944    18s
+   AdamW 0.1        0  学习率 × 0.03  训练     —  验证 4.184     1s
+   AdamW 0.1      100  学习率 × 0.86  训练 2.951  验证 2.490     7s
+   AdamW 0.1      200  学习率 × 0.37  训练 2.347  验证 2.241    13s
+   AdamW 0.1      300  学习率 × 0.10  训练 2.104  验证 2.092    19s
+   AdamW 1          0  学习率 × 0.03  训练     —  验证 4.184     1s
+   AdamW 1        100  学习率 × 0.86  训练 19.531  验证 24.238     7s
+   AdamW 1      loss 炸了，停下
+   最大学习率     0.0001    0.001    0.003     0.01      0.1        1
+   验证集 loss     2.544    1.847    1.810    1.944    2.092     炸了</code></pre>
+<figure class="fig"><svg width="640" viewBox="0 0 640 270" role="img" aria-label="AdamW 不同学习率训练 300 步的验证 loss：太小、太大都不好"><line class="grid" x1="56" y1="226.0" x2="600" y2="226.0"/><text class="tm" x="50" y="230.0" text-anchor="end">1.50</text><line class="grid" x1="56" y1="195.0" x2="600" y2="195.0"/><text class="tm" x="50" y="199.0" text-anchor="end">1.75</text><line class="grid" x1="56" y1="164.0" x2="600" y2="164.0"/><text class="tm" x="50" y="168.0" text-anchor="end">2.00</text><line class="grid" x1="56" y1="133.0" x2="600" y2="133.0"/><text class="tm" x="50" y="137.0" text-anchor="end">2.25</text><line class="grid" x1="56" y1="102.0" x2="600" y2="102.0"/><text class="tm" x="50" y="106.0" text-anchor="end">2.50</text><line class="grid" x1="56" y1="71.0" x2="600" y2="71.0"/><text class="tm" x="50" y="75.0" text-anchor="end">2.75</text><line class="grid" x1="56" y1="40.0" x2="600" y2="40.0"/><text class="tm" x="50" y="44.0" text-anchor="end">3.00</text><text class="tm" x="56.0" y="242" text-anchor="middle">0.0001</text><text class="tm" x="192.0" y="242" text-anchor="middle">0.001</text><text class="tm" x="256.9" y="242" text-anchor="middle">0.003</text><text class="tm" x="328.0" y="242" text-anchor="middle">0.01</text><text class="tm" x="464.0" y="242" text-anchor="middle">0.1</text><text class="tm" x="600.0" y="242" text-anchor="middle">1</text><text class="tcm" x="328.0" y="264" text-anchor="middle">AdamW 的最大学习率（横轴是对数）</text><path class="l1" d="M56.0,96.5 L192.0,183.0 L256.9,187.6 L328.0,170.9 L464.0,152.6"/><circle class="d1" cx="56.0" cy="96.5" r="5"><title>学习率 0.0001：验证 loss 2.544</title></circle><text class="tm" x="56.0" y="86.5" text-anchor="middle">2.544</text><circle class="d1" cx="192.0" cy="183.0" r="5"><title>学习率 0.001：验证 loss 1.847</title></circle><text class="tm" x="192.0" y="173.0" text-anchor="middle">1.847</text><circle class="d1" cx="256.9" cy="187.6" r="5"><title>学习率 0.003：验证 loss 1.810</title></circle><text class="tm" x="256.9" y="177.6" text-anchor="middle">1.810</text><circle class="d1" cx="328.0" cy="170.9" r="5"><title>学习率 0.01：验证 loss 1.944</title></circle><text class="tm" x="328.0" y="160.9" text-anchor="middle">1.944</text><circle class="d1" cx="464.0" cy="152.6" r="5"><title>学习率 0.1：验证 loss 2.092</title></circle><text class="tm" x="464.0" y="142.6" text-anchor="middle">2.092</text><text class="tcm" x="256.9" y="209.6" text-anchor="middle">最好</text><line class="ref" x1="600.0" y1="40.0" x2="600.0" y2="226.0"/><text class="tc" x="594.0" y="56.0" text-anchor="end">炸了：24.2</text></svg></figure>
+<div class="cap" style="text-align:center">AdamW，每个学习率训练 300 步。横轴每一格差 10 倍。</div>
+<ul>
+<li><strong>太小：</strong>1e-4 走 300 步才到 2.544，还在往下掉，只是太慢。</li>
+<li><strong>最好的是 3e-3（1.810）：</strong>Day 6 用的就是它。小 3 倍（1e-3）只差一点（1.847）；大 3 倍（1e-2）就差了不少（1.944）。</li>
+<li><strong>太大：</strong>1e-1 是 2.092；1 在第 100 步 loss 就到了 24.2，炸了。</li>
+<li><strong>好的那一段很窄，太大比太小更危险。</strong> 所以换了优化器、换了模型大小，学习率都要重新试。真的大模型训练一次太贵，先在小模型上扫，再按规律推到大模型上。</li>
+<li>这里只训练了 300 步。训练的步数多了，最好的学习率也会变一点。</li>
+</ul>
+<p><strong>4. WSD 和余弦。</strong></p>
+<pre class="out"><code>4. WSD 和余弦：AdamW 0.003，1000 步；WSD 预热 100 步，平台到第 800 步，最后 200 步降到 1/10
+   AdamW WSD        0  学习率 × 0.01  训练     —  验证 4.184     1s
+   AdamW WSD       50  学习率 × 0.51  训练 3.221  验证 2.494     5s
+   AdamW WSD      100  学习率 × 1.00  训练 2.246  验证 2.129     8s
+   AdamW WSD      150  学习率 × 1.00  训练 1.951  验证 1.989    12s
+   AdamW WSD      200  学习率 × 1.00  训练 1.807  验证 1.902    15s
+   AdamW WSD      250  学习率 × 1.00  训练 1.697  验证 1.871    19s
+   AdamW WSD      300  学习率 × 1.00  训练 1.635  验证 1.799    22s
+   AdamW WSD      350  学习率 × 1.00  训练 1.584  验证 1.760    26s
+   AdamW WSD      400  学习率 × 1.00  训练 1.561  验证 1.739    30s
+   AdamW WSD      450  学习率 × 1.00  训练 1.528  验证 1.729    33s
+   AdamW WSD      500  学习率 × 1.00  训练 1.500  验证 1.693    37s
+   AdamW WSD      550  学习率 × 1.00  训练 1.482  验证 1.680    40s
+   AdamW WSD      600  学习率 × 1.00  训练 1.457  验证 1.682    44s
+   AdamW WSD      650  学习率 × 1.00  训练 1.441  验证 1.660    47s
+   AdamW WSD      700  学习率 × 1.00  训练 1.428  验证 1.639    51s
+   AdamW WSD      750  学习率 × 1.00  训练 1.424  验证 1.638    54s
+   AdamW WSD      800  学习率 × 1.00  训练 1.407  验证 1.627    58s
+   AdamW WSD      850  学习率 × 0.78  训练 1.378  验证 1.604    61s
+   AdamW WSD      900  学习率 × 0.55  训练 1.351  验证 1.577    65s
+   AdamW WSD      950  学习率 × 0.32  训练 1.332  验证 1.558    68s
+   AdamW WSD     1000  学习率 × 0.10  训练 1.312  验证 1.546    72s
+   验证集 loss：
+   步               200     400     600     800     900    1000
+   余弦           1.901   1.732   1.643   1.582   1.556   1.554
+   WSD            1.902   1.739   1.682   1.627   1.577   1.546
+   训练完，在同样的 50 个 batch 上算 loss：
+     WSD             训练集 1.290  验证集 1.546
+     余弦（实验 2）  训练集 1.297  验证集 1.554</code></pre>
+<figure class="fig"><svg width="640" viewBox="0 0 640 290" role="img" aria-label="AdamW 用余弦和 WSD 两种学习率表的验证 loss：余弦：1.554，WSD：1.546"><line class="grid" x1="50" y1="246.0" x2="490" y2="246.0"/><text class="tm" x="44" y="250.0" text-anchor="end">1.50</text><line class="grid" x1="50" y1="204.8" x2="490" y2="204.8"/><text class="tm" x="44" y="208.8" text-anchor="end">1.60</text><line class="grid" x1="50" y1="163.6" x2="490" y2="163.6"/><text class="tm" x="44" y="167.6" text-anchor="end">1.70</text><line class="grid" x1="50" y1="122.4" x2="490" y2="122.4"/><text class="tm" x="44" y="126.4" text-anchor="end">1.80</text><line class="grid" x1="50" y1="81.2" x2="490" y2="81.2"/><text class="tm" x="44" y="85.2" text-anchor="end">1.90</text><line class="grid" x1="50" y1="40.0" x2="490" y2="40.0"/><text class="tm" x="44" y="44.0" text-anchor="end">2.00</text><text class="tm" x="50.0" y="262" text-anchor="middle">200</text><text class="tm" x="105.0" y="262" text-anchor="middle">300</text><text class="tm" x="160.0" y="262" text-anchor="middle">400</text><text class="tm" x="215.0" y="262" text-anchor="middle">500</text><text class="tm" x="270.0" y="262" text-anchor="middle">600</text><text class="tm" x="325.0" y="262" text-anchor="middle">700</text><text class="tm" x="380.0" y="262" text-anchor="middle">800</text><text class="tm" x="435.0" y="262" text-anchor="middle">900</text><text class="tm" x="490.0" y="262" text-anchor="middle">1000</text><text class="tcm" x="270.0" y="284" text-anchor="middle">第几步（从第 200 步画起）</text><line class="ref" x1="380.0" y1="36" x2="380.0" y2="246"/><text class="tcm" x="374.0" y="48" text-anchor="end">WSD 从这里开始降学习率</text><rect class="k1" x="50" y="10" width="14" height="4" rx="2"/><text class="tc" x="70" y="16">余弦（Day 6）</text><rect class="k2" x="200" y="10" width="14" height="4" rx="2"/><text class="tc" x="220" y="16">WSD</text><path class="l1" d="M50.0,80.8 L105.0,125.3 L160.0,150.4 L215.0,173.5 L270.0,187.1 L325.0,205.6 L380.0,212.2 L435.0,222.9 L490.0,223.8"/><circle class="d1" cx="50.0" cy="80.8" r="3.5"><title>余弦，第 200 步：验证 loss 1.901</title></circle><circle class="d1" cx="105.0" cy="125.3" r="3.5"><title>余弦，第 300 步：验证 loss 1.793</title></circle><circle class="d1" cx="160.0" cy="150.4" r="3.5"><title>余弦，第 400 步：验证 loss 1.732</title></circle><circle class="d1" cx="215.0" cy="173.5" r="3.5"><title>余弦，第 500 步：验证 loss 1.676</title></circle><circle class="d1" cx="270.0" cy="187.1" r="3.5"><title>余弦，第 600 步：验证 loss 1.643</title></circle><circle class="d1" cx="325.0" cy="205.6" r="3.5"><title>余弦，第 700 步：验证 loss 1.598</title></circle><circle class="d1" cx="380.0" cy="212.2" r="3.5"><title>余弦，第 800 步：验证 loss 1.582</title></circle><circle class="d1" cx="435.0" cy="222.9" r="3.5"><title>余弦，第 900 步：验证 loss 1.556</title></circle><circle class="d1" cx="490.0" cy="223.8" r="3.5"><title>余弦，第 1000 步：验证 loss 1.554</title></circle><path class="l2" d="M50.0,80.4 L77.5,93.1 L105.0,122.8 L132.5,138.9 L160.0,147.5 L187.5,151.7 L215.0,166.5 L242.5,171.8 L270.0,171.0 L297.5,180.1 L325.0,188.7 L352.5,189.1 L380.0,193.7 L407.5,203.2 L435.0,214.3 L462.5,222.1 L490.0,227.0"/><circle class="d2" cx="50.0" cy="80.4" r="3.5"><title>WSD，第 200 步：验证 loss 1.902</title></circle><circle class="d2" cx="77.5" cy="93.1" r="3.5"><title>WSD，第 250 步：验证 loss 1.871</title></circle><circle class="d2" cx="105.0" cy="122.8" r="3.5"><title>WSD，第 300 步：验证 loss 1.799</title></circle><circle class="d2" cx="132.5" cy="138.9" r="3.5"><title>WSD，第 350 步：验证 loss 1.760</title></circle><circle class="d2" cx="160.0" cy="147.5" r="3.5"><title>WSD，第 400 步：验证 loss 1.739</title></circle><circle class="d2" cx="187.5" cy="151.7" r="3.5"><title>WSD，第 450 步：验证 loss 1.729</title></circle><circle class="d2" cx="215.0" cy="166.5" r="3.5"><title>WSD，第 500 步：验证 loss 1.693</title></circle><circle class="d2" cx="242.5" cy="171.8" r="3.5"><title>WSD，第 550 步：验证 loss 1.680</title></circle><circle class="d2" cx="270.0" cy="171.0" r="3.5"><title>WSD，第 600 步：验证 loss 1.682</title></circle><circle class="d2" cx="297.5" cy="180.1" r="3.5"><title>WSD，第 650 步：验证 loss 1.660</title></circle><circle class="d2" cx="325.0" cy="188.7" r="3.5"><title>WSD，第 700 步：验证 loss 1.639</title></circle><circle class="d2" cx="352.5" cy="189.1" r="3.5"><title>WSD，第 750 步：验证 loss 1.638</title></circle><circle class="d2" cx="380.0" cy="193.7" r="3.5"><title>WSD，第 800 步：验证 loss 1.627</title></circle><circle class="d2" cx="407.5" cy="203.2" r="3.5"><title>WSD，第 850 步：验证 loss 1.604</title></circle><circle class="d2" cx="435.0" cy="214.3" r="3.5"><title>WSD，第 900 步：验证 loss 1.577</title></circle><circle class="d2" cx="462.5" cy="222.1" r="3.5"><title>WSD，第 950 步：验证 loss 1.558</title></circle><circle class="d2" cx="490.0" cy="227.0" r="3.5"><title>WSD，第 1000 步：验证 loss 1.546</title></circle><text class="tc" x="502" y="223.0">余弦：1.554</text><text class="tc" x="502" y="242.0">WSD：1.546</text></svg></figure>
+<div class="cap" style="text-align:center">同样的 AdamW、同样的最大学习率，只换学习率表。余弦的数取自实验 2。</div>
+<ul>
+<li><strong>到第 800 步，WSD 落后：</strong>1.627 对 1.582。余弦这时学习率已经降到了最大的 0.21 倍，WSD 还在平台上。</li>
+<li><strong>最后 200 步，WSD 一下掉了 0.08：</strong>学习率降下来，参数不再在谷底附近来回晃，落了下去（1.5 节）。同样这 200 步，余弦只掉了 0.028。</li>
+<li><strong>最后：</strong>WSD 1.546，余弦 1.554，WSD 低 0.008。换一个随机种子又跑了一次：1.540 对 1.557，也是 WSD 低一点。可差得不多，和每次跑的出入差不多大，说不上谁更好。</li>
+<li><strong>能说的是：</strong>WSD 不比余弦差，还方便。比如想要一个 500 步的模型，余弦要从头再训一遍；WSD 从平台上第 400 步的模型接着降 100 步就行。</li>
+</ul>
+<h2 id="wrap">五、收尾讨论 <span class="time">2 分钟</span></h2>
+<p><strong>今天学到了什么？</strong></p>
+<ul>
+<li>学习率被最陡的方向卡住：|1 − lr × 陡度| &lt; 1。缓的方向只能跟着走得慢。</li>
+<li>动量：m ← μ · m + g。方向一致的越攒越快，来回翻的互相抵消。</li>
+<li>Adam：每个参数的步子差不多都是 lr，梯度大小不要紧。偏差修正补上开头的 m、v 太小；AdamW 的权重衰减和梯度分开，每个参数缩的比例一样。</li>
+<li>Muon：把动量矩阵的奇异值都推到 1 附近，每个方向走得一样远。Newton–Schulz 只用矩阵乘法，5 轮就够。</li>
+<li>WSD：预热 → 平台 → 最后一小段降下来。降的那一段 loss 掉得特别快；平台上随时可以分叉。</li>
+</ul>
+<p><strong>这次的结果</strong>（前五行都只训练 1000 步）：</p>
+<table>
+  <tr><th>优化器</th><th>最大学习率</th><th>每个参数要多存几份</th><th>训练集 loss</th><th>验证集 loss</th></tr>
+  <tr><td>SGD</td><td>0.3</td><td>0</td><td class="num">1.706</td><td class="num">1.851</td></tr>
+  <tr><td>SGD + 动量</td><td>0.1</td><td>1（m）</td><td class="num">1.482</td><td class="num">1.684</td></tr>
+  <tr><td>AdamW</td><td>3e-3</td><td>2（m、v）</td><td class="num">1.297</td><td class="num">1.554</td></tr>
+  <tr><td>Muon</td><td>0.02</td><td>矩阵 1（m），其余 2</td><td class="num">1.227</td><td class="num">1.524</td></tr>
+  <tr><td>AdamW + WSD</td><td>3e-3</td><td>2（m、v）</td><td class="num">1.290</td><td class="num">1.546</td></tr>
+  <tr><td>Day 6：AdamW 训练 2000 步</td><td>3e-3</td><td>2（m、v）</td><td class="num">1.173</td><td class="num">1.532</td></tr>
+</table>
+<ul>
+<li>同样的模型、同样 1000 步，只换优化器，SGD 和 Muon 就差了 0.33。</li>
+<li>学习率差 10 倍，结果就明显变差；每换一个优化器都要重新试。</li>
+<li>差 0.01 左右的东西（这里的 WSD 对余弦），跑一两次说明不了什么。</li>
+</ul>
+<p><strong>真的大模型还要多做什么？</strong></p>
+<ul>
+<li><strong>β2 用 0.95：</strong>大模型常用 (0.9, 0.95)，不用默认的 0.999。v 跟得快一些，梯度突然变大时不容易炸（课后第 2 题）。</li>
+<li><strong>优化器的状态分到多张卡上：</strong>Adam 的 m、v 是参数的两倍大。很多张卡一起训练时，每张卡只存一部分（ZeRO）。</li>
+<li><strong>Muon 用到大模型上：</strong>月之暗面加上了权重衰减，又把每个矩阵的步子调到和 AdamW 差不多大，AdamW 的学习率和权重衰减可以直接拿来用。</li>
+<li><strong>学习率随模型变大要调小：</strong>有一套方法（μP）把初始化和学习率按模型宽度调好，小模型上扫出来的学习率可以直接用到大模型上。</li>
+</ul>
+<hr>
+<h2 id="after">课后（可选）</h2>
+<ul>
+<li>《Some methods of speeding up the convergence of iteration methods》（Polyak, 1964）：最早的动量，"重球法"。</li>
+<li>《On the importance of initialization and momentum in deep learning》（Sutskever、Martens、Dahl、Hinton, 2013）：动量和 Nesterov 动量用到深度网络上。</li>
+<li>《Adam: A Method for Stochastic Optimization》（Kingma、Ba, 2014）：Adam 和偏差修正。</li>
+<li>《Decoupled Weight Decay Regularization》（Loshchilov、Hutter, 2017）：AdamW，为什么权重衰减要和梯度分开。</li>
+<li>《SGDR: Stochastic Gradient Descent with Warm Restarts》（Loshchilov、Hutter, 2016）：余弦学习率表。</li>
+<li>《Muon: An optimizer for hidden layers in neural networks》（Keller Jordan, 2024，博客文章）：Muon 和 Newton–Schulz 的系数是怎么挑的。</li>
+<li>《Muon is Scalable for LLM Training》（月之暗面, 2025）：把 Muon 用到大模型上要加什么（权重衰减、按矩阵形状调学习率）。</li>
+<li>《MiniCPM: Unveiling the Potential of Small Language Models with Scalable Training Strategies》（Hu 等, 2024）：WSD 学习率表。</li>
+<li>《Scaling Laws and Compute-Optimal Training Beyond Fixed Training Durations》（Hägele 等, 2024）：WSD 和余弦仔细比了一遍，降的那一段怎么降最好。</li>
+<li><code>docs/optim_guide.html</code>：参考答案逐行精讲。</li>
+</ul>
+<p><strong>动手试试：</strong>每题都要把 <code>python train_optim.py</code> 整个再跑一遍（约 7 分钟）。</p>
+<ol>
+<li>降的那一段长一点：<code>--decay 0.5</code>，最后 500 步才降。比降 200 步的好吗？</li>
+<li>β2 改成 0.95：在 <code>train_optim.py</code> 的 <code>make_opts</code> 里，把 <code>m.AdamW(model.parameters(), lr=lr)</code> 改成 <code>m.AdamW(model.parameters(), lr=lr, betas=(0.9, 0.95))</code>。AdamW 的结果变了多少？</li>
+<li>去掉偏差修正：把你写的 TODO 2 里的 <code>m_hat</code>、<code>v_hat</code> 换成 <code>m</code>、<code>v</code>（测试会不过，跑完记得改回来）。开头的步子大了 3 倍多，最后差多少？</li>
+<li>Muon 的学习率：<code>--muon-lr 0.01</code>、<code>--muon-lr 0.05</code>。Muon 对学习率挑不挑？</li>
+<li>动量的学习率：<code>--momentum-lr 0.01</code>、<code>--momentum-lr 1.0</code>。和实验 3 的 AdamW 比，好的那一段一样窄吗？</li>
+</ol>
+<details>
+<summary>参考结果</summary>
+
+<ol>
+<li>我们跑过：降 500 步 1.544，降 200 步 1.543，一样。降多长不太要紧，常见的做法是最后 10%–20% 的步数。</li>
+<li>我们跑过：AdamW 从 1.554 变成 1.545，低了 0.009，和每次跑的出入差不多，看不出差别。大模型用 0.95 主要是为了稳：v 跟得快，梯度突然变大时，步子不会跟着一下变大。</li>
+<li>我们跑过：1.593，比 1.554 差了 0.04，比我们以为的多。不做偏差修正，v 一开始太小，步子就偏大（假设梯度一直差不多大）：第 1 步大 3.2 倍，第 10 步大 6.5 倍，第 100 步还大 3.2 倍，第 1000 步还大 1.26 倍。β2 = 0.999，v 要好几千步才攒够；开头那几百步的学习率等于大了好几倍。</li>
+<li>我们跑过：0.01 是 1.521，0.02 是 1.521，0.05 是 1.512，差不到 0.01，都比 AdamW（1.554）好。Muon 对学习率不太挑：每一步每个方向都走差不多 lr，不管梯度多大。</li>
+<li>我们跑过：0.01 是 2.073，0.03 是 1.831，0.1 是 1.688，0.3 是 1.762，1.0 是 1.874。好的那一段也很窄：差 3 倍，就差了 0.07 到 0.14。</li>
+</ol>
+</details>
+
+
+</div>
+
+<script>
+// 代码块加"复制"按钮
+document.querySelectorAll('pre:not(.out)').forEach(pre => {
+  const b = document.createElement('button');
+  b.className = 'copy'; b.textContent = '复制';
+  b.onclick = () => navigator.clipboard.writeText(pre.innerText.replace(/复制$/, '').trim())
+    .then(() => { b.textContent = '已复制'; setTimeout(() => b.textContent = '复制', 1200); });
+  pre.appendChild(b);
+});
+// 目录高亮当前章节
+const links = [...document.querySelectorAll('nav.toc a')];
+const targets = links.map(a => document.querySelector(a.getAttribute('href')));
+const obs = new IntersectionObserver(es => {
+  es.forEach(e => {
+    if (e.isIntersecting) {
+      links.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + e.target.id));
+    }
+  });
+}, { rootMargin: '0px 0px -75% 0px' });
+targets.forEach(t => t && obs.observe(t));
+</script>
+</body>
+</html>

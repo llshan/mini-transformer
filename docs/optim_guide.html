@@ -1,0 +1,4550 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Mini-Transformer 加餐：优化器与学习率逐行代码精讲（带具体举例）</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --surface-2: #f1f5f9;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #475569;
+    --subtle: #64748b;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+    --accent-border: #bfdbfe;
+    --warn-bg: #fffbeb;
+    --warn-border: #fcd34d;
+    --warn-text: #92400e;
+    --good-bg: #ecfdf5;
+    --good-border: #6ee7b7;
+    --good-text: #065f46;
+    --ex-bg: #f0f9ff;
+    --ex-border: #38bdf8;
+    --ex-label: #0369a1;
+    --code-bg: #0f172a;
+    --code-text: #e2e8f0;
+    --code-ln: #64748b;
+    --kw: #c084fc;
+    --fn: #60a5fa;
+    --str: #86efac;
+    --num: #fbbf24;
+    --cmt: #64748b;
+    --cls: #38bdf8;
+    --dec: #f472b6;
+    --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 4px 14px rgba(15, 23, 42, 0.04);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.65;
+  }
+
+  body.hide-ex .ex { display: none; }
+
+  .container {
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 28px 20px 64px;
+  }
+
+  header {
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+    color: #fff;
+    border-radius: 16px;
+    padding: 28px 32px;
+    margin-bottom: 24px;
+    box-shadow: var(--shadow);
+  }
+
+  header h1 {
+    margin: 0 0 8px;
+    font-size: 26px;
+    letter-spacing: -0.01em;
+  }
+
+  header p {
+    margin: 0;
+    color: #cbd5e1;
+    font-size: 15px;
+  }
+
+  .pipeline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+  }
+
+  .pipe-node {
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 10px;
+    padding: 7px 12px;
+    font-size: 13px;
+  }
+
+  .pipe-node strong {
+    display: block;
+    color: #fff;
+    font-size: 13px;
+  }
+
+  .pipe-node span {
+    color: #93c5fd;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+  }
+
+  .pipe-arrow {
+    color: #93c5fd;
+    font-weight: 700;
+    font-size: 16px;
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 18px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 4px 12px;
+  }
+
+  .pill code {
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 20px;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: rgba(248, 250, 252, 0.94);
+    backdrop-filter: blur(8px);
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tab-btn {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    padding: 9px 15px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .tab-btn:hover {
+    border-color: var(--accent-border);
+    color: var(--accent);
+  }
+
+  .tab-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.28);
+  }
+
+  .toggle-ex-btn {
+    margin-left: auto;
+    border: 1px solid var(--ex-border);
+    background: var(--ex-bg);
+    color: var(--ex-label);
+    padding: 8px 13px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .toggle-ex-btn:hover {
+    background: #e0f2fe;
+  }
+
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  .section-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    margin-bottom: 22px;
+    overflow: hidden;
+    box-shadow: var(--shadow);
+  }
+
+  .section-head {
+    padding: 16px 22px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-2);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .section-head h2 {
+    margin: 0;
+    font-size: 17px;
+    color: var(--text);
+  }
+
+  .section-head .range {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    color: var(--accent);
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    padding: 2px 9px;
+    border-radius: 999px;
+  }
+
+  .section-summary {
+    padding: 12px 22px;
+    font-size: 14px;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+    background: #fcfdff;
+  }
+
+  .line-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .line-row {
+    border-bottom: 1px solid var(--border);
+    transition: background 0.12s ease;
+  }
+
+  .line-row:last-child { border-bottom: none; }
+
+  .line-row.blank-row td.code-cell {
+    padding-top: 3px;
+    padding-bottom: 3px;
+  }
+
+  .line-row.blank-row td.note-cell {
+    padding-top: 3px;
+    padding-bottom: 3px;
+    color: #cbd5e1;
+    font-size: 12px;
+  }
+
+  .line-row:not(.blank-row):hover td.note-cell { background: #f8fbff; }
+  .line-row:not(.blank-row):hover td.code-cell { background: #172554; }
+  .line-row.selected td.note-cell { background: #dbeafe; }
+  .line-row.selected td.code-cell { background: #1e3a8a; }
+
+  td.code-cell {
+    width: 47%;
+    background: var(--code-bg);
+    color: var(--code-text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    font-size: 13px;
+    line-height: 1.55;
+    padding: 8px 14px 8px 0;
+    vertical-align: top;
+    white-space: pre;
+    overflow-x: auto;
+    border-right: 1px solid #1e293b;
+  }
+
+  .code-inner {
+    display: flex;
+    align-items: flex-start;
+  }
+
+  .ln {
+    display: inline-block;
+    width: 44px;
+    flex-shrink: 0;
+    text-align: right;
+    padding-right: 12px;
+    color: var(--code-ln);
+    user-select: none;
+  }
+
+  .src {
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  td.note-cell {
+    width: 53%;
+    padding: 9px 18px;
+    vertical-align: top;
+    font-size: 14px;
+    color: var(--text);
+  }
+
+  .note-cell code, .callout code, .lab-card code, .section-summary code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12.5px;
+    background: #eef2ff;
+    color: #1e40af;
+    padding: 1px 5px;
+    border-radius: 5px;
+  }
+
+  .ex {
+    margin-top: 7px;
+    padding: 7px 11px;
+    background: var(--ex-bg);
+    border-left: 3px solid var(--ex-border);
+    border-radius: 0 8px 8px 0;
+    font-size: 13px;
+    color: #1e293b;
+    line-height: 1.55;
+  }
+
+  .ex-tag {
+    display: inline-block;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--ex-label);
+    background: #e0f2fe;
+    padding: 0 6px;
+    border-radius: 4px;
+    margin-right: 6px;
+  }
+
+  .ex pre {
+    margin: 5px 0 0;
+    padding: 6px 9px;
+    background: #ffffff;
+    border: 1px solid #bae6fd;
+    border-radius: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.45;
+    overflow-x: auto;
+    color: #0f172a;
+  }
+
+  .shape-tag {
+    display: inline-block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11.5px;
+    font-weight: 600;
+    background: var(--good-bg);
+    color: var(--good-text);
+    border: 1px solid var(--good-border);
+    padding: 0 6px;
+    border-radius: 6px;
+    margin-left: 4px;
+  }
+
+  .callout {
+    margin: 0;
+    padding: 13px 22px;
+    font-size: 13.5px;
+    border-top: 1px solid var(--border);
+  }
+
+  .callout.warn {
+    background: var(--warn-bg);
+    color: var(--warn-text);
+    border-top-color: var(--warn-border);
+  }
+
+  .callout.info {
+    background: var(--accent-soft);
+    color: #1e3a8a;
+    border-top-color: var(--accent-border);
+  }
+
+  /* Syntax colors */
+  .tok-kw { color: var(--kw); font-weight: 600; }
+  .tok-fn { color: var(--fn); }
+  .tok-cls { color: var(--cls); font-weight: 600; }
+  .tok-str { color: var(--str); }
+  .tok-num { color: var(--num); }
+  .tok-cmt { color: var(--cmt); font-style: italic; }
+  .tok-dec { color: var(--dec); }
+
+  /* Interactive Labs */
+  .lab-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+    gap: 20px;
+  }
+
+  .lab-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px 22px;
+    box-shadow: var(--shadow);
+  }
+
+  .lab-card h3 { margin: 0 0 8px; font-size: 17px; }
+  .lab-card p.desc { margin: 0 0 16px; font-size: 13.5px; color: var(--muted); }
+
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  .slider-row input[type="range"] { flex: 1; accent-color: var(--accent); }
+
+  .temp-badge {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-weight: 700;
+    font-size: 15px;
+    color: var(--accent);
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    padding: 3px 10px;
+    border-radius: 8px;
+    min-width: 78px;
+    text-align: center;
+  }
+
+  .bar-list { display: flex; flex-direction: column; gap: 9px; margin-bottom: 14px; }
+
+  .bar-item {
+    display: grid;
+    grid-template-columns: 44px 1fr 56px;
+    align-items: center;
+    gap: 10px;
+    font-size: 13.5px;
+  }
+
+  .char-box {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-weight: 700;
+    text-align: center;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 3px 0;
+  }
+
+  .bar-track { height: 22px; background: var(--surface-2); border-radius: 6px; overflow: hidden; }
+  .bar-fill { height: 100%; background: linear-gradient(90deg, #3b82f6, #2563eb); border-radius: 6px; transition: width 0.12s ease; }
+  .bar-pct { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; text-align: right; color: var(--muted); font-size: 13px; }
+
+  .stat-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 12px;
+    background: var(--surface-2);
+    border-radius: 10px;
+    font-size: 13.5px;
+  }
+
+  .shift-demo { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow-x: auto; }
+  .char-strip { display: flex; gap: 4px; margin: 8px 0; flex-wrap: wrap; }
+
+  .ch-cell {
+    width: 30px;
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.12s ease;
+  }
+
+  .ch-cell.in-x { background: #dbeafe; border-color: #60a5fa; color: #1e40af; }
+  .ch-cell.in-y { background: #dcfce7; border-color: #4ade80; color: #166534; }
+  .ch-cell.active-pair { transform: translateY(-2px); box-shadow: 0 2px 6px rgba(37, 99, 235, 0.3); border-width: 2px; }
+
+  .btn-group { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+  .mini-btn { border: 1px solid var(--border); background: var(--surface); padding: 4px 10px; border-radius: 7px; font-size: 12.5px; cursor: pointer; }
+  .mini-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  footer { margin-top: 28px; text-align: center; font-size: 13px; color: var(--subtle); }
+
+  @media (max-width: 860px) {
+    .line-table, .line-table tbody, .line-row, td.code-cell, td.note-cell { display: block; width: 100%; }
+    td.code-cell { border-right: none; border-bottom: 1px dashed #334155; }
+    td.note-cell { padding: 8px 14px 12px; }
+    .line-row.blank-row { display: none; }
+    .toggle-ex-btn { margin-left: 0; }
+  }
+
+  /* Day 2 additions */
+  .line-table { table-layout: fixed; }
+  .mini-table { border-collapse: collapse; margin: 8px 0 6px; font-size: 13px; background: #fff; color: var(--text); }
+  .mini-table th, .mini-table td { border: 1px solid var(--border); padding: 4px 10px; text-align: left; vertical-align: top; }
+  .mini-table th { background: var(--surface-2); font-weight: 600; }
+  .mini-table td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; white-space: nowrap; }
+  .mini-table tr.hit td { background: #dbeafe; }
+  .lab-card .mini-table { width: 100%; }
+
+  .calc-grid {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 6px 14px;
+    align-items: baseline;
+    padding: 12px 14px;
+    background: var(--surface-2);
+    border-radius: 10px;
+    font-size: 13.5px;
+    margin-bottom: 12px;
+  }
+  .calc-grid .k { color: var(--muted); }
+  .calc-grid .v { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+
+  .lab-note { padding: 9px 12px; border-radius: 10px; font-size: 13px; border: 1px solid; }
+  .lab-note.warn { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn-text); }
+  .lab-note.good { background: var(--good-bg); border-color: var(--good-border); color: var(--good-text); }
+  .lab-note code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; }
+
+  .mini-btn.on, .mini-btn.on:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+
+  /* 从 Day 3–7 取来的几条 */
+  .lab-card.lab-wide { grid-column: 1 / -1; }
+  .grp-label { font-size: 12.5px; color: var(--muted); font-weight: 600; align-self: center; margin-right: 2px; }
+  .att-io { overflow-x: auto; margin-bottom: 10px; }
+  .chart-wrap { width: 100%; overflow-x: auto; margin-bottom: 8px; }
+  .chart-svg { width: 100%; min-width: 520px; height: auto; display: block; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
+
+  /* 4 条线的颜色取 dataviz 参考调色板的前 4 个（蓝、橙、青、黄），深色模式另有一套；每条线旁边都直接写着名字，不只靠颜色 */
+  :root { color-scheme: light; --e0: #257de0; --e1: #f47230; --e2: #00b894; --e3: #f2a600; }
+  .mini-btn { color: var(--text); }
+  .mini-btn:disabled { opacity: 0.45; cursor: default; }
+  .mini-btn:disabled:hover { border-color: var(--border); color: var(--text); }
+  .xc { --xc: var(--e0); display: inline-flex; align-items: center; gap: 5px; padding: 0 7px; margin: 1px 2px; border-radius: 6px; font-size: 12px; font-weight: 600; line-height: 20px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); white-space: nowrap; }
+  .xc::before { content: ""; width: 9px; height: 9px; border-radius: 2px; background: var(--xc); flex: none; }
+  .e0 { --xc: var(--e0); } .e1 { --xc: var(--e1); } .e2 { --xc: var(--e2); } .e3 { --xc: var(--e3); }
+  .mini-table tr.bad td { background: var(--warn-bg); }
+  .mini-table td .xc { margin: 0; }
+
+  .placeholder { border: 2px dashed var(--border); border-radius: 12px; padding: 14px 18px; color: var(--muted); background: var(--surface-2); font-size: 13.5px; }
+  .placeholder ol { margin: 8px 0; padding-left: 22px; }
+  .placeholder code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; }
+  .mono-box { font-family: ui-monospace, Menlo, monospace; background: var(--surface-2); padding: 10px 14px; border-radius: 8px; margin: 10px 0; }
+
+  /* 图 */
+  .lab-note.info { background: var(--accent-soft); border-color: var(--accent-border); color: var(--text); }
+  .d-h { font-size: 14.5px; margin: 22px 0 8px; color: var(--text); }
+  .d-h:first-child { margin-top: 6px; }
+  .tr-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; color: var(--muted); margin: 4px 0 6px; }
+  .tr-legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .tr-legend svg { flex: none; }
+  .tr-chart { position: relative; }
+  .tr-tip { position: absolute; pointer-events: none; display: none; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font-size: 12.5px; color: var(--text); box-shadow: var(--shadow); white-space: nowrap; }
+  .tr-tip .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .c-grid { stroke: var(--border); stroke-width: 1; }
+  .c-tick { fill: var(--muted); font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .c-lab { fill: var(--muted); font: 12px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  .c-end { fill: var(--text); font: 12px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  .c-day6 { stroke: var(--text); opacity: 0.55; }
+  .c-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .c-dot { stroke: var(--surface); stroke-width: 2; }
+  .c-cross { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+  .c-line.s0, .c-dot.s0 { stroke: var(--e0); } .c-dot.s0 { fill: var(--e0); }
+  .c-line.s1, .c-dot.s1 { stroke: var(--e1); } .c-dot.s1 { fill: var(--e1); }
+  .c-line.s2, .c-dot.s2 { stroke: var(--e2); } .c-dot.s2 { fill: var(--e2); }
+  .c-line.s3, .c-dot.s3 { stroke: var(--e3); } .c-dot.s3 { fill: var(--e3); }
+  .c-line.s0, .c-line.s1, .c-line.s2, .c-line.s3 { fill: none; }
+  path.c-dot.s0, path.c-dot.s1, path.c-dot.s2, path.c-dot.s3 { stroke-width: 1.5; }
+
+  /* 优化器 互动实验 */
+  .va-ct { fill: none; stroke: var(--border); stroke-width: 1.2; }
+  .va-path { fill: none; stroke: var(--e0); stroke-width: 2; stroke-linejoin: round; }
+  .va-dot { fill: var(--e0); stroke: var(--surface); stroke-width: 1; }
+  .va-end { fill: var(--e0); stroke: var(--surface); stroke-width: 2; }
+  .va-start { fill: var(--surface); stroke: var(--text); stroke-width: 2; }
+  .va-goal { fill: var(--text); }
+  .ns-poly { fill: none; stroke: var(--muted); stroke-width: 2; }
+  .te-band { fill: var(--surface-2); }
+  .ns-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 10px; }
+  .ns-charts .chart-svg { min-width: 300px; }
+  .ad-inputs { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 6px 0 10px; font-size: 13px; color: var(--muted); }
+  .ad-inputs label { display: inline-flex; align-items: center; gap: 6px; }
+  .ad-inputs input { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); }
+  #ad-g { width: 330px; max-width: 70vw; }
+  #ad-w0 { width: 120px; } #ad-lr, #ad-wd { width: 70px; }
+  #ns-g1, #ns-g2 { width: 90px; }
+  .slider-row input:disabled { opacity: 0.4; }
+  .mini-table td.mono, .mini-table th.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+  /* 深色模式：变量换一套，再盖掉 Day 7 样式里写死的浅色 */
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #0b1120; --surface: #111827; --surface-2: #1e293b; --border: #334155;
+      --text: #e2e8f0; --muted: #a3b1c6; --subtle: #8391a7;
+      --accent: #60a5fa; --accent-soft: #172554; --accent-border: #1e40af;
+      --warn-bg: #2a2111; --warn-border: #a16207; --warn-text: #fcd34d;
+      --good-bg: #052e22; --good-border: #047857; --good-text: #6ee7b7;
+      --ex-bg: #0c1a2e; --ex-border: #0ea5e9; --ex-label: #7dd3fc;
+      --code-bg: #020617; --code-text: #e2e8f0; --code-ln: #64748b;
+      --shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 4px 14px rgba(0, 0, 0, 0.35);
+      --e0: #338ced; --e1: #e76624; --e2: #00a888; --e3: #d28e05;
+    }
+    header { background: linear-gradient(135deg, #020617 0%, #172554 100%); border: 1px solid var(--border); }
+    .tabs { background: rgba(11, 17, 32, 0.94); }
+    .tab-btn.active, .mini-btn.on, .mini-btn.on:hover { background: #2563eb; border-color: #2563eb; color: #fff; }
+    .toggle-ex-btn:hover { background: #0c2a44; }
+    .section-summary { background: var(--surface); }
+    td.code-cell { border-right-color: #1e293b; }
+    .line-row:not(.blank-row):hover td.note-cell { background: #16213a; }
+    .line-row:not(.blank-row):hover td.code-cell { background: #0f1d3d; }
+    .line-row.selected td.note-cell { background: #1e3a5f; }
+    .line-row.selected td.code-cell { background: #172b57; }
+    .line-row.blank-row td.note-cell { color: #475569; }
+    .note-cell code, .callout code, .lab-card code, .section-summary code { background: #1e293b; color: #93c5fd; }
+    .ex { color: var(--text); }
+    .ex-tag { background: #0c4a6e; color: #bae6fd; }
+    .ex pre { background: #020617; border-color: #075985; color: var(--text); }
+    .callout.info { color: #bfdbfe; }
+    .mini-table { background: var(--surface); }
+    .mini-table tr.hit td { background: #1e3a5f; }
+    .bar-fill { background: linear-gradient(90deg, #3b82f6, #60a5fa); }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Mini-Transformer 加餐：优化器与学习率逐行代码精讲（带具体举例）</h1>
+    <p>左代码、右精讲 + 蓝色“举例”块，完整覆盖 <code>solutions/optim_solution.py</code>，并对照 <code>optim_skeleton.py</code> 的 4 个 TODO。页面上的计算结果都是用 PyTorch 实际跑出来的；“常见坑”里每一条都是把参考答案改一处、再跑 <code>test_optim.py</code> 的实测结果（这台 Mac 有 MPS，13 个测试都跑）；手算例子和白板小节编号对应 <code>docs/optim.md</code>。点击任意行可锁定高亮。</p>
+    <div class="pipeline">
+      <div class="pipe-node"><strong>梯度 g = p.grad</strong><span>每个参数一份，形状和参数一样</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>SGDMomentum：m ← μ·m + g</strong><span>w ← w − lr·m</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>AdamW：m̂ / (√v̂ + eps)</strong><span>每个参数一步约走 lr</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>Muon：newton_schulz(g + μ·m)</strong><span>整个矩阵：奇异值 → 0.7 ~ 1.2</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>学习率表 wsd_lr</strong><span>预热 → 平台 → 最后 20% 降</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>train_step</strong><span>lr = max_lr × 比例</span></div>
+    </div>
+  </header>
+
+  <div class="legend">
+    <span class="pill"><code>g</code> 梯度 p.grad，形状和参数一样</span>
+    <span class="pill"><code>m</code> 动量（SGD、Muon：累加；Adam：平均）</span>
+    <span class="pill"><code>v</code> 梯度平方的平均（只有 Adam 有）</span>
+    <span class="pill"><code>t</code> 第几步，从 1 开始</span>
+    <span class="pill"><code>m̂</code>、<code>v̂</code> 偏差修正以后的 m、v</span>
+    <span class="pill"><code>μ</code> 0.9（Muon 0.95）；<code>β1</code> 0.9；<code>β2</code> 0.999；<code>eps</code> 1e-8</span>
+    <span class="pill"><code>wd</code> 权重衰减 weight_decay</span>
+    <span class="pill"><code>G</code>、<code>X</code>、<code>A = X·Xᵀ</code> Newton–Schulz 的输入、迭代中的矩阵</span>
+    <span class="pill"><code>s</code> 奇异值；<code>a, b, c</code> = 3.4445, −4.7750, 2.0315</span>
+    <span class="pill"><code>lr_scale</code> 学习率表给的比例，0 到 1</span>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab-btn active" data-tab="sol">1. solutions/optim_solution.py（132 行）</button>
+    <button class="tab-btn" data-tab="todo">2. optim_skeleton.py 的 4 个 TODO</button>
+    <button class="tab-btn" data-tab="pit">3. 常见坑（错误写法实测）</button>
+    <button class="tab-btn" data-tab="shape">4. 手算、形状、状态大小</button>
+    <button class="tab-btn" data-tab="lab">5. 互动图解（山谷 / Adam / Newton–Schulz / 学习率表 / 训练结果）</button>
+    <button class="toggle-ex-btn" id="toggle-ex" type="button">隐藏举例</button>
+  </div>
+
+  <div id="tab-sol" class="tab-panel active"></div>
+  <div id="tab-todo" class="tab-panel"></div>
+  <div id="tab-pit" class="tab-panel"></div>
+  <div id="tab-shape" class="tab-panel"></div>
+
+  <div id="tab-lab" class="tab-panel">
+    <div class="lab-grid">
+      <div class="lab-card lab-wide">
+        <h3>实验 A：山谷里走 40 步</h3>
+        <p class="desc">白板 1.1 节的窄山谷 f(x, y) = (x² + 50y²) / 2，谷底在 (0, 0)，y 方向比 x 方向陡 50 倍。从 (−9, 1.5) 出发。换方法、换学习率，看路径。页面用和答案一样的公式现算（双精度）；下面的表是 <code>train_optim.py</code> 实验 1 用 PyTorch（单精度）跑的，两边对得上。注意：图里 x、y 两个方向的比例不一样（y 方向放大了），椭圆其实比画出来的还扁。</p>
+        <div class="btn-group">
+          <span class="grp-label">方法</span>
+          <button class="mini-btn va-kind" type="button" data-k="gd">梯度下降</button>
+          <button class="mini-btn va-kind" type="button" data-k="mom">动量</button>
+          <button class="mini-btn va-kind" type="button" data-k="adam">Adam</button>
+          <span class="grp-label" style="margin-left:12px;">例子</span>
+          <button class="mini-btn va-pre" type="button" data-k="gd" data-lr="0.01">梯度下降 0.01（白板）</button>
+          <button class="mini-btn va-pre" type="button" data-k="gd" data-lr="0.038">梯度下降 0.038</button>
+          <button class="mini-btn va-pre" type="button" data-k="gd" data-lr="0.042">梯度下降 0.042</button>
+          <button class="mini-btn va-pre" type="button" data-k="mom" data-lr="0.01">动量 0.01</button>
+          <button class="mini-btn va-pre" type="button" data-k="adam" data-lr="0.3">Adam 0.3</button>
+        </div>
+        <div class="slider-row">
+          <label for="va-lr"><strong>学习率</strong></label>
+          <input id="va-lr" type="range" min="0" max="17" step="1" value="7" />
+          <span class="temp-badge" id="va-lr-val"></span>
+        </div>
+        <div class="slider-row" id="va-mu-row">
+          <label for="va-mu"><strong>动量 μ</strong></label>
+          <input id="va-mu" type="range" min="0" max="5" step="1" value="3" />
+          <span class="temp-badge" id="va-mu-val"></span>
+        </div>
+        <div class="slider-row">
+          <label for="va-steps"><strong>走几步</strong></label>
+          <input id="va-steps" type="range" min="1" max="100" step="1" value="40" />
+          <span class="temp-badge" id="va-steps-val"></span>
+        </div>
+        <div class="chart-wrap"><svg class="chart-svg" id="va-svg" viewBox="0 0 720 300" role="img" aria-label="山谷的等高线和这一次走的路径"></svg></div>
+        <div class="chart-wrap tr-chart" id="va-f-wrap">
+          <svg class="chart-svg" id="va-f" viewBox="0 0 720 220" role="img" aria-label="f 随步数的变化，纵轴是对数刻度"></svg>
+          <div class="tr-tip" id="va-f-tip"></div>
+        </div>
+        <div class="calc-grid" id="va-calc"></div>
+        <div class="lab-note good" id="va-note"></div>
+        <h4 class="d-h">train_optim.py 实验 1（PyTorch 实测）</h4>
+        <div class="att-io"><table class="mini-table" id="va-table"></table></div>
+      </div>
+
+      <div class="lab-card lab-wide">
+        <h3>实验 B：Adam 一步一步</h3>
+        <p class="desc">白板 1.3 节。填每一步的梯度（一步一行，用 <code>;</code> 隔开；一行里几个参数用 <code>,</code> 隔开），看 m、v、m̂、v̂ 和每一步走多远。下面三个开关是标签页 3 里的三种坑：关掉偏差修正、把 eps 放进开方里、把权重衰减写成 L2。β1 = 0.9，β2 = 0.999，eps = 1e-8。页面现算（双精度）；白板的数和 PyTorch 实测一样。</p>
+        <div class="btn-group">
+          <span class="grp-label">例子</span>
+          <button class="mini-btn ad-pre" type="button" data-p="wb">白板：梯度差 2 万倍</button>
+          <button class="mini-btn ad-pre" type="button" data-p="const">梯度一直不变</button>
+          <button class="mini-btn ad-pre" type="button" data-p="flip">梯度来回翻</button>
+          <button class="mini-btn ad-pre" type="button" data-p="tiny">梯度很小（eps 起作用）</button>
+          <button class="mini-btn ad-pre" type="button" data-p="decay">梯度是 0，只有衰减</button>
+        </div>
+        <div class="ad-inputs">
+          <label>梯度 <input id="ad-g" type="text" value="0.5, -0.001, 20; 0.5, 0.001, 20" spellcheck="false" /></label>
+          <label>w 的初值 <input id="ad-w0" type="text" value="0, 0, 0" spellcheck="false" /></label>
+          <label>lr <input id="ad-lr" type="text" value="0.01" spellcheck="false" /></label>
+          <label>weight_decay <input id="ad-wd" type="text" value="0" spellcheck="false" /></label>
+        </div>
+        <div class="btn-group">
+          <span class="grp-label">偏差修正</span>
+          <button class="mini-btn ad-bc" type="button" data-v="on">有（答案）</button>
+          <button class="mini-btn ad-bc" type="button" data-v="off">没有（坑 3）</button>
+          <span class="grp-label" style="margin-left:12px;">eps</span>
+          <button class="mini-btn ad-eps" type="button" data-v="out">√v̂ + eps（答案）</button>
+          <button class="mini-btn ad-eps" type="button" data-v="in">√(v̂ + eps)（坑 4）</button>
+          <span class="grp-label" style="margin-left:12px;">权重衰减</span>
+          <button class="mini-btn ad-wdk" type="button" data-v="adamw">AdamW：直接缩（答案）</button>
+          <button class="mini-btn ad-wdk" type="button" data-v="l2">L2：加到梯度上（坑 5）</button>
+        </div>
+        <div class="att-io"><table class="mini-table" id="ad-table"></table></div>
+        <div class="calc-grid" id="ad-calc"></div>
+        <div class="lab-note good" id="ad-note"></div>
+      </div>
+
+      <div class="lab-card lab-wide">
+        <h3>实验 C：Newton–Schulz，每个奇异值怎么变</h3>
+        <p class="desc">白板 1.4 节。G = diag(g₁, g₂) 时，迭代不改方向，两个奇异值各走各的：每一轮 s → a·s + b·s³ + c·s⁵。左图是这个多项式和“蛛网”：从横轴上的 s 往上到曲线，再横着到对角线 y = s，就是下一轮的 s。右图是迭代完以后，开头的 s（横轴，对数刻度）变成多少。页面现算；白板的 diag(3, 0.1) 和 PyTorch 实测一样。</p>
+        <div class="btn-group">
+          <span class="grp-label">G 的对角线</span>
+          <button class="mini-btn ns-pre" type="button" data-g="3,0.1">diag(3, 0.1)（白板）</button>
+          <button class="mini-btn ns-pre" type="button" data-g="1,1">diag(1, 1)</button>
+          <button class="mini-btn ns-pre" type="button" data-g="1,0.01">diag(1, 0.01)</button>
+          <button class="mini-btn ns-pre" type="button" data-g="1,0.0001">diag(1, 0.0001)</button>
+          <button class="mini-btn ns-pre" type="button" data-g="0.02,0.001">diag(0.02, 0.001)：像真的梯度</button>
+        </div>
+        <div class="ad-inputs">
+          <label>g₁ <input id="ns-g1" type="text" value="3" spellcheck="false" /></label>
+          <label>g₂ <input id="ns-g2" type="text" value="0.1" spellcheck="false" /></label>
+        </div>
+        <div class="btn-group">
+          <span class="grp-label">第一步</span>
+          <button class="mini-btn ns-norm" type="button" data-v="on">先除以长度（答案）</button>
+          <button class="mini-btn ns-norm" type="button" data-v="off">不除（坑 6）</button>
+        </div>
+        <div class="slider-row">
+          <label for="ns-steps"><strong>迭代几轮</strong></label>
+          <input id="ns-steps" type="range" min="0" max="10" step="1" value="5" />
+          <span class="temp-badge" id="ns-steps-val"></span>
+        </div>
+        <div class="ns-charts">
+          <div class="chart-wrap"><svg class="chart-svg" id="ns-cob" viewBox="0 0 360 330" role="img" aria-label="多项式 a·s + b·s³ + c·s⁵ 和两个奇异值的迭代"></svg></div>
+          <div class="chart-wrap"><svg class="chart-svg" id="ns-map" viewBox="0 0 360 330" role="img" aria-label="开头的奇异值和迭代以后的奇异值"></svg></div>
+        </div>
+        <div class="att-io"><table class="mini-table" id="ns-table"></table></div>
+        <div class="calc-grid" id="ns-calc"></div>
+        <div class="lab-note good" id="ns-note"></div>
+      </div>
+
+      <div class="lab-card lab-wide">
+        <h3>实验 D：学习率表：余弦和 WSD</h3>
+        <p class="desc">白板 1.5 节的设置：max_lr = 3e-3，total = 1000 步。蓝线是 Day 6 的 <code>lr_at</code>（预热 + 余弦），橙线是今天的 <code>wsd_lr</code>。页面用和答案一样的公式现算，和 PyTorch 跑的 Python 函数逐步对过。最后一个滑块演示 WSD 的好处：提前要一个第 N 步的模型。</p>
+        <div class="slider-row">
+          <label for="lr-warm"><strong>预热几步</strong></label>
+          <input id="lr-warm" type="range" min="0" max="300" step="10" value="100" />
+          <span class="temp-badge" id="lr-warm-val"></span>
+        </div>
+        <div class="slider-row">
+          <label for="lr-dec"><strong>WSD 最后降几成</strong></label>
+          <input id="lr-dec" type="range" min="0" max="50" step="5" value="20" />
+          <span class="temp-badge" id="lr-dec-val"></span>
+        </div>
+        <div class="slider-row">
+          <label for="lr-min"><strong>最后降到</strong></label>
+          <input id="lr-min" type="range" min="0" max="50" step="5" value="10" />
+          <span class="temp-badge" id="lr-min-val"></span>
+        </div>
+        <div class="slider-row">
+          <label for="lr-stop"><strong>想要第几步的模型</strong></label>
+          <input id="lr-stop" type="range" min="200" max="1000" step="50" value="1000" />
+          <span class="temp-badge" id="lr-stop-val"></span>
+        </div>
+        <div class="btn-group">
+          <span class="grp-label">WSD 降的那一段</span>
+          <button class="mini-btn lr-shape" type="button" data-v="lin">直线（答案）</button>
+          <button class="mini-btn lr-shape" type="button" data-v="cos">余弦（坑 9）</button>
+        </div>
+        <div class="tr-legend" id="lr-legend"></div>
+        <div class="chart-wrap tr-chart" id="lr-wrap">
+          <svg class="chart-svg" id="lr-svg" viewBox="0 0 720 280" role="img" aria-label="余弦和 WSD 两种学习率表"></svg>
+          <div class="tr-tip" id="lr-svg-tip"></div>
+        </div>
+        <div class="att-io"><table class="mini-table" id="lr-table"></table></div>
+        <div class="calc-grid" id="lr-calc"></div>
+        <div class="lab-note good" id="lr-note"></div>
+      </div>
+
+      <div class="lab-card lab-wide">
+        <h3>实验 E：训练结果</h3>
+        <p class="desc">数据来源：<code>python train_optim.py --impl solutions.optim_solution</code> 的输出（实验 2 – 4）。每一次训练都从同一个 Day 6 模型、同样的初始化开始，batch 的顺序也一样，只换优化器、学习率或学习率表。</p>
+        <div id="te-body"></div>
+        <div id="te-main">
+          <h4 class="d-h">① 四个优化器：1000 步以后</h4>
+          <div class="att-io"><table class="mini-table" id="te-final"></table></div>
+          <div class="lab-note info" id="te-final-note"></div>
+
+          <h4 class="d-h">② 训练曲线</h4>
+          <div class="btn-group">
+            <span class="grp-label">看哪个 loss</span>
+            <button class="mini-btn te-mode" type="button" data-mode="val">验证集</button>
+            <button class="mini-btn te-mode" type="button" data-mode="train">训练集</button>
+          </div>
+          <div class="tr-legend" id="te-legend"></div>
+          <div class="chart-wrap tr-chart">
+            <svg class="chart-svg" id="te-svg" viewBox="0 0 720 300" role="img" aria-label="四个优化器的 loss 随训练步数的变化"></svg>
+            <div class="tr-tip" id="te-svg-tip"></div>
+          </div>
+          <div class="att-io"><table class="mini-table" id="te-curve-table"></table></div>
+          <div class="lab-note info" id="te-curve-note"></div>
+
+          <h4 class="d-h">③ 一个梯度矩阵的奇异值：Muon 把它们推到差不多大</h4>
+          <div class="ns-charts">
+            <div class="chart-wrap tr-chart"><svg class="chart-svg" id="te-sv-g" viewBox="0 0 360 260" role="img" aria-label="梯度的奇异值，从大到小，纵轴是对数刻度"></svg><div class="tr-tip" id="te-sv-g-tip"></div></div>
+            <div class="chart-wrap tr-chart"><svg class="chart-svg" id="te-sv-u" viewBox="0 0 360 260" role="img" aria-label="Muon 的更新的奇异值，从大到小"></svg><div class="tr-tip" id="te-sv-u-tip"></div></div>
+          </div>
+          <div class="att-io"><table class="mini-table" id="te-sv-table"></table></div>
+          <div class="lab-note good" id="te-sv-note"></div>
+
+          <h4 class="d-h">④ AdamW 的学习率扫一遍（300 步）</h4>
+          <div class="chart-wrap tr-chart">
+            <svg class="chart-svg" id="te-sw" viewBox="0 0 720 260" role="img" aria-label="最大学习率和 300 步以后的验证集 loss，横轴是对数刻度"></svg>
+            <div class="tr-tip" id="te-sw-tip"></div>
+          </div>
+          <div class="att-io"><table class="mini-table" id="te-sw-table"></table></div>
+          <div class="lab-note good" id="te-sw-note"></div>
+
+          <h4 class="d-h">⑤ WSD 和余弦（AdamW，1000 步）</h4>
+          <div class="tr-legend" id="te-wsd-legend"></div>
+          <div class="chart-wrap tr-chart">
+            <svg class="chart-svg" id="te-wsd" viewBox="0 0 720 280" role="img" aria-label="WSD 和余弦两种学习率表下的验证集 loss"></svg>
+            <div class="tr-tip" id="te-wsd-tip"></div>
+          </div>
+          <div class="chart-wrap">
+            <svg class="chart-svg" id="te-wsd-lr" viewBox="0 0 720 144" role="img" aria-label="两种学习率表的比例"></svg>
+          </div>
+          <div class="att-io"><table class="mini-table" id="te-wsd-table"></table></div>
+          <div class="lab-note info" id="te-wsd-note"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-card" style="margin-top:20px;">
+      <div class="section-head">
+        <h2>加餐 优化器与学习率：一页纸</h2>
+        <span class="range">核心直觉</span>
+      </div>
+      <div style="padding:16px 22px;font-size:14px;color:var(--text);" id="sum-body">
+        <p style="margin-top:0;"><strong>学习率被最陡的方向卡住：</strong>梯度下降 w ← w − lr·g，所有方向共用一个 lr。山谷 f = (x² + 50y²) / 2 里，y 每步乘 1 − 50·lr，lr 超过 2/50 = 0.04 就越跳越远；x 每步只乘 1 − lr，最多缩 4%。真的模型有上百万个方向，陡缓差几千、几万倍。</p>
+        <p class="mono-box">SGD + 动量：m ← μ·m + g；w ← w − lr·m　　　μ = 0.9：方向一致时 m 涨到 10 倍，来回翻时互相抵消</p>
+        <p><strong>动量：</strong>把梯度攒起来。lr = 0.1、梯度一直是 1：w = −0.1、−0.29、−0.561；梯度 1、−1、1：w = −0.1、−0.09、−0.181。m 要原地改（<code>m.mul_(μ).add_(g)</code>），写成 <code>m = μ * m + g</code> 动量就丢了。</p>
+        <p class="mono-box">AdamW：w ← w × (1 − lr·wd)；m ← β1·m + (1 − β1)·g；v ← β2·v + (1 − β2)·g²；m̂ = m / (1 − β1ᵗ)，v̂ = v / (1 − β2ᵗ)；w ← w − lr·m̂ / (√v̂ + eps)</p>
+        <p><strong>Adam 每个参数自己定步长：</strong>除以 √v̂，梯度大的步子缩、小的放大。梯度 [0.5, −0.001, 20] 差 2 万倍，第一步每个参数都正好走 0.01。偏差修正补的是“m、v 从 0 开始”：不修，第一步走 0.0316。eps 在开方以后加。AdamW 的权重衰减直接缩参数（[4, −0.2] → [3.8, −0.19]）；L2 把它加到梯度上，被 Adam 除掉了（[3.9, −0.1]）。代价：m、v 多存两份。</p>
+        <p class="mono-box">Muon：m ← μ·m + g；u = g + μ·m；w ← w − lr·√max(1, 行/列)·NS(u)　　NS：X = G / ‖G‖；5 轮 X ← a·X + (b·A + c·A·A)·X，A = X·Xᵀ</p>
+        <p><strong>Muon 给整个矩阵定步长：</strong>梯度矩阵“偏科”：刚初始化的模型，第 3 层 up_proj 的梯度前 3 个奇异值占 83%。Newton–Schulz 只用矩阵乘法，把奇异值都推到 0.7 到 1.2：diag(3, 0.1) → diag(0.697, 1.129)。先除以长度，迭代才收得住；高的矩阵先转置，每轮的乘法少 5.5 倍，结果一样。Muon 只管 Block 里的 42 个矩阵（99% 的参数），embedding 和 RMSNorm 还用 AdamW。</p>
+        <p><strong>WSD：</strong>预热 → 平台 → 最后 20% 直线降到 min_lr。第 900 步 1.65e-3，正好在 3e-3 和 3e-4 中间。平台上随时可以分叉：存一份，接着降一小段，就是一个更短的训练。</p>
+        <p><strong>训练结果</strong>（<code>train_optim.py</code>，Day 6 的模型，1,000 步，MPS）：验证集 loss SGD 1.851、SGD + 动量 1.684、AdamW 1.554、Muon 1.524。Muon 比 AdamW 低 0.030，一共跑了三次，低 0.030 到 0.052，每步多花一些时间（71 秒对 60 秒）。AdamW 学习率扫一遍（300 步）：0.003 最低，1 炸了。WSD 1.546，余弦 1.554：三次 WSD 低 0.008 到 0.017，差得很少，只能说 WSD 不比余弦差。</p>
+        <p style="margin-bottom:0;"><strong>常见坑：</strong>动量、m、v 换成新张量没原地改；没有偏差修正；eps 放进开方里；权重衰减写成 L2 或没乘 lr；Newton–Schulz 没先除以长度、乘反了；WSD 的边界差一、降的那段用了余弦。58 种改法里 43 种测试会挂，15 种是等价写法（全过），错误写法全都测得出来。</p>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    Mini-Transformer 加餐 优化器与学习率 逐行精讲（带具体举例）· 源码路径：<code>solutions/optim_solution.py</code> &amp; <code>optim_skeleton.py</code> · 教程：<code>docs/optim.md</code> · 测试：<code>test_optim.py</code> · 训练：<code>train_optim.py</code>
+  </footer>
+</div>
+
+<script>
+// Tuple format: [lineNumber, sourceCode, explanationHtml, optionalExampleHtml]
+
+const SOL_SECTIONS = [
+ {
+  "title": "1. 模块说明与导入",
+  "range": "L1 – L9",
+  "summary": "模型、交叉熵、梯度裁剪、余弦学习率表都从 Day 6 的参考答案导入。今天只换两样东西：优化器和学习率表。",
+  "lines": [
+   [
+    1,
+    "\"\"\"加餐：优化器与学习率 参考答案。先自己写，写完或卡住再看。\"\"\"",
+    "模块 docstring。和前几天一样：先自己写，写完或卡住再看。"
+   ],
+   [
+    2,
+    "import math",
+    "导入 <code>math<\/code>：L93 用 <code>math.sqrt<\/code> 算 Muon 的放大系数。"
+   ],
+   [
+    3,
+    "",
+    ""
+   ],
+   [
+    4,
+    "import torch",
+    "导入 PyTorch。三个优化器的父类 <code>torch.optim.Optimizer<\/code>，还有 <code>torch.zeros_like<\/code>（L24、L46、L89）、<code>torch.no_grad<\/code>（L16、L37、L80）都在里面。"
+   ],
+   [
+    5,
+    "",
+    ""
+   ],
+   [
+    6,
+    "from solutions.day1_solution import CharTokenizer  # noqa: F401",
+    "从 Day 1 导入 <code>CharTokenizer<\/code>：给 <code>train_optim.py<\/code> 用（它写的是 <code>m.CharTokenizer<\/code>）。<code># noqa: F401<\/code> 告诉代码检查工具“导入了没用到”是故意的。"
+   ],
+   [
+    7,
+    "from solutions.day6_solution import MinimalLM, cross_entropy, lr_at, clip_grad_norm  # noqa: F401",
+    "从 Day 6 导入：<code>MinimalLM<\/code> 是模型；<code>cross_entropy<\/code> 在 L125 用；<code>clip_grad_norm<\/code> 在 L129 用；<code>lr_at<\/code> 是 Day 6 的余弦学习率表，<code>train_optim.py<\/code> 拿它和 WSD 比。",
+    "模型就是 Day 6 那个：6 层、d_model 128、8 个 Q 头、2 个 KV 头，1,067,712 个参数（标签页 4 第 8 节实测）。"
+   ],
+   [
+    8,
+    "",
+    ""
+   ],
+   [
+    9,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "2. SGDMomentum：带动量的梯度下降",
+  "range": "L10 – L29",
+  "summary": "白板 1.2 节。TODO 1 是最后两行（L26 – L27）。前面是三个优化器共用的套路：一组一组、一个参数一个参数地走，每个参数有自己的小本子 <code>self.state[p]<\/code>。",
+  "lines": [
+   [
+    10,
+    "class SGDMomentum(torch.optim.Optimizer):",
+    "<code>SGDMomentum<\/code> 继承 <code>torch.optim.Optimizer<\/code>。父类只管三件事：<code>self.param_groups<\/code>（参数分组和设置）、<code>self.state<\/code>（每个参数的小本子）、<code>zero_grad()<\/code>。<code>step()<\/code> 要自己写。",
+    "<code>SGDMomentum([w]).param_groups[0]<\/code> 的键实测是 <code>['params', 'lr', 'momentum']<\/code>：L14 给的默认值，每组复制一份。"
+   ],
+   [
+    11,
+    "    \"\"\"带动量的梯度下降：m ← μ·m + g；w ← w − lr·m。μ = 0 就是最普通的梯度下降。\"\"\"",
+    "docstring：两行公式。μ = 0 就是最普通的梯度下降。",
+    "<code>train_optim.py<\/code> 实验 2 的“SGD”就是 <code>SGDMomentum(..., momentum=0.0)<\/code>，“SGD + 动量”是 <code>momentum=0.9<\/code>。"
+   ],
+   [
+    12,
+    "",
+    ""
+   ],
+   [
+    13,
+    "    def __init__(self, params, lr: float = 0.1, momentum: float = 0.9):",
+    "两个设置：<code>lr<\/code> 默认 0.1，<code>momentum<\/code>（μ）默认 0.9。",
+    "<code>train_optim.py<\/code> 实验 2：SGD 的最大学习率 0.3，SGD + 动量 0.1。动量把步子放大了约 10 倍，学习率就要小一些。"
+   ],
+   [
+    14,
+    "        super().__init__(params, dict(lr=lr, momentum=momentum))",
+    "交给父类：<code>params<\/code>（参数，或者参数组的列表）和默认设置。父类把它们整理成 <code>self.param_groups<\/code>。"
+   ],
+   [
+    15,
+    "",
+    ""
+   ],
+   [
+    16,
+    "    @torch.no_grad()",
+    "更新参数这一步不用求导：里面的运算不进计算图。",
+    "去掉这一行，L27 的 <code>p.add_<\/code> 实测报 <code>a leaf Variable that requires grad is being used in an in-place operation.<\/code>：p 是要求导的叶子张量，不能在计算图里原地改。"
+   ],
+   [
+    17,
+    "    def step(self):",
+    "<code>step<\/code> 不带参数。<code>torch.optim<\/code> 自带的 <code>step(closure=None)<\/code> 可以传一个函数重算 loss，今天用不上。"
+   ],
+   [
+    18,
+    "        for group in self.param_groups:",
+    "一组一组来。<code>train_optim.py<\/code> 里每个优化器只有一组；测试 <code>test_adamw_matches_torch<\/code> 给 AdamW 传了两组（weight_decay 0.1 和 0）。"
+   ],
+   [
+    19,
+    "            for p in group[\"params\"]:",
+    "组里的每个参数（一个张量）。"
+   ],
+   [
+    20,
+    "                if p.grad is None:",
+    "没有梯度的参数跳过：这一步没用到它，或者 <code>zero_grad(set_to_none=True)<\/code> 以后还没 backward。"
+   ],
+   [
+    21,
+    "                    continue",
+    "跳到下一个参数。"
+   ],
+   [
+    22,
+    "                state = self.state[p]",
+    "<code>self.state[p]<\/code>：这个参数自己的小本子（一个字典），下一步还在。第一次拿到的是空字典。"
+   ],
+   [
+    23,
+    "                if \"m\" not in state:",
+    "第一步：本子里还没有 m。"
+   ],
+   [
+    24,
+    "                    state[\"m\"] = torch.zeros_like(p)",
+    "m 从 0 开始，形状、类型、设备都和 p 一样。",
+    "写成 <code>torch.zeros(p.shape)<\/code>，m 就在 CPU 上。参数在 MPS 上时，L26 实测报 <code>Expected all tensors to be on the same device, but found at least two devices, mps:0 and cpu!<\/code>"
+   ],
+   [
+    25,
+    "                m = state[\"m\"]",
+    "<code>m<\/code> 这个名字指向本子里的那个张量（不是复制一份）。下面原地改 m，本子里的也跟着变。"
+   ],
+   [
+    26,
+    "                m.mul_(group[\"momentum\"]).add_(p.grad)",
+    "TODO 1 第一行：m ← μ·m + g。<code>mul_<\/code>、<code>add_<\/code> 带下划线：原地改。",
+    "梯度一直是 1：m = 1、1.9、2.71，一直走下去涨到 1 / (1 − 0.9) = 10（63 步以后实测 9.987）。梯度 1、−1、1：m = 1、−0.1、0.91。写成 <code>m = μ * m + g<\/code> 只是让名字 m 指向一个新张量，本子里还是 0：测试报“第二步 w = −0.2：m 没有记下来”（坑 1）。"
+   ],
+   [
+    27,
+    "                p.add_(m, alpha=-group[\"lr\"])",
+    "TODO 1 第二行：w ← w − lr·m。<code>add_(m, alpha=-lr)<\/code> 是“先乘再加”：p += (−lr)·m。",
+    "lr = 0.1：w = −0.1、−0.29、−0.561。和 <code>torch.optim.SGD(momentum=0.9)<\/code> 一样：测试的小模型先走 10 步，再走 10 步、学习率每步都变，两次实测都差 0。lr 在这一行才乘，所以学习率变了也对（坑 2）。"
+   ],
+   [
+    28,
+    "",
+    ""
+   ],
+   [
+    29,
+    "",
+    ""
+   ]
+  ],
+  "callout": {
+   "type": "info",
+   "html": "<strong>白板 1.2 节的手算<\/strong>（lr = 0.1，μ = 0.9，w 从 0 开始，实测）：<table class='mini-table'><tr><th>步<\/th><th>梯度一直是 1：m<\/th><th>w<\/th><th>梯度 1、−1、1：m<\/th><th>w<\/th><\/tr><tr><td class='mono'>1<\/td><td class='mono'>1<\/td><td class='mono'>−0.1<\/td><td class='mono'>1<\/td><td class='mono'>−0.1<\/td><\/tr><tr><td class='mono'>2<\/td><td class='mono'>0.9 × 1 + 1 = 1.9<\/td><td class='mono'>−0.29<\/td><td class='mono'>0.9 × 1 − 1 = −0.1<\/td><td class='mono'>−0.09<\/td><\/tr><tr><td class='mono'>3<\/td><td class='mono'>0.9 × 1.9 + 1 = 2.71<\/td><td class='mono'>−0.561<\/td><td class='mono'>0.9 × (−0.1) + 1 = 0.91<\/td><td class='mono'>−0.181<\/td><\/tr><\/table>方向一致越走越快（m 往 10 涨）；来回翻就互相抵消（m 一直在 1 以内）。标签页 5 的实验 A 可以在山谷里看动量怎么走。"
+  }
+ },
+ {
+  "title": "3. AdamW：每个参数自己定步长",
+  "range": "L30 – L56",
+  "summary": "白板 1.3 节。TODO 2 是最后六行（L49 – L54）：先衰减，再攒 m、v，修正，更新。每个参数的本子里记三样：t、m、v。",
+  "lines": [
+   [
+    30,
+    "class AdamW(torch.optim.Optimizer):",
+    "<code>AdamW<\/code> 也继承 <code>torch.optim.Optimizer<\/code>。"
+   ],
+   [
+    31,
+    "    \"\"\"m：梯度的平均（动量）；v：梯度平方的平均。每个参数的步长 = lr × m̂ / (√v̂ + eps)。",
+    "docstring 第一行：m、v 是什么，步长公式。"
+   ],
+   [
+    32,
+    "    权重衰减和梯度分开：每一步先把参数缩小一点，w ← w × (1 − lr × weight_decay)。\"\"\"",
+    "docstring 第二行：W 是 weight decay（权重衰减），和梯度分开算。"
+   ],
+   [
+    33,
+    "",
+    ""
+   ],
+   [
+    34,
+    "    def __init__(self, params, lr: float = 1e-3, betas=(0.9, 0.999), eps: float = 1e-8, weight_decay: float = 0.01):",
+    "默认值和 <code>torch.optim.AdamW<\/code> 一样：lr 1e-3，β1 0.9，β2 0.999，eps 1e-8，weight_decay 0.01。",
+    "<code>train_optim.py<\/code> 写的是 <code>AdamW(model.parameters(), lr=3e-3)<\/code>，其余默认：所有参数（包括 RMSNorm 的 g）都衰减 0.01。Day 6 用的 <code>torch.optim.AdamW<\/code> 也是这样。"
+   ],
+   [
+    35,
+    "        super().__init__(params, dict(lr=lr, betas=betas, eps=eps, weight_decay=weight_decay))",
+    "交给父类。<code>betas<\/code> 是一对数，存成一个元组。"
+   ],
+   [
+    36,
+    "",
+    ""
+   ],
+   [
+    37,
+    "    @torch.no_grad()",
+    "同 L16：更新参数不用求导。"
+   ],
+   [
+    38,
+    "    def step(self):",
+    "同 L17。"
+   ],
+   [
+    39,
+    "        for group in self.param_groups:",
+    "一组一组来。"
+   ],
+   [
+    40,
+    "            lr, (b1, b2), eps, wd = group[\"lr\"], group[\"betas\"], group[\"eps\"], group[\"weight_decay\"]",
+    "这一组的设置取出来，下面用短名字。<code>(b1, b2)<\/code> 顺手把 betas 拆开。"
+   ],
+   [
+    41,
+    "            for p in group[\"params\"]:",
+    "组里的每个参数。"
+   ],
+   [
+    42,
+    "                if p.grad is None:",
+    "没有梯度的跳过。"
+   ],
+   [
+    43,
+    "                    continue",
+    "（接上一行）"
+   ],
+   [
+    44,
+    "                state = self.state[p]",
+    "这个参数的小本子。"
+   ],
+   [
+    45,
+    "                if not state:",
+    "本子是空的：第一次见到这个参数。"
+   ],
+   [
+    46,
+    "                    state[\"t\"], state[\"m\"], state[\"v\"] = 0, torch.zeros_like(p), torch.zeros_like(p)",
+    "t、m、v 都从 0 开始。t 是一个普通的整数；m、v 是和 p 一样大的张量。",
+    "Adam 要为每个参数多存两份（m 和 v）：Day 6 的模型 1,067,712 个参数，m、v 一共 2,135,424 个数，用 32 位存是 8.5 MB（标签页 4 第 8 节）。"
+   ],
+   [
+    47,
+    "                state[\"t\"] += 1",
+    "步数加一。第一步用到的 t 是 1。",
+    "放到更新之后（先用 t = 0）：偏差修正除以 1 − β1⁰ = 0，第一步实测就是 [nan, nan, nan]，挂 6 个测试（坑 3）。"
+   ],
+   [
+    48,
+    "                t, m, v, g = state[\"t\"], state[\"m\"], state[\"v\"], p.grad",
+    "取出来，下面用短名字。m、v 是本子里的张量本身，原地改它们就是改本子。"
+   ],
+   [
+    49,
+    "                p.mul_(1 - lr * wd)",
+    "TODO 2 第 1 步：权重衰减。直接把参数缩小一点：w ← w × (1 − lr × wd)。和梯度无关。",
+    "白板 1.3 节：lr = 0.1，wd = 0.5，梯度是 0：w = [4, −0.2] 乘 0.95，实测 [3.8, −0.19]。<code>train_optim.py<\/code>：lr 3e-3、wd 0.01，每步乘 0.99997。"
+   ],
+   [
+    50,
+    "                m.mul_(b1).add_(g, alpha=1 - b1)",
+    "TODO 2 第 2 步：m ← β1·m + (1 − β1)·g。梯度的平均，大约是最近 10 步。和 SGD 的动量不同：多乘了 (1 − β1)，所以 m 不会涨到 10 倍。",
+    "第一步 m = 0.1 g = [0.05, −0.0001, 2]。第二步参数 2 的梯度反了号：0.9 × (−0.0001) + 0.1 × 0.001 = 0.00001，几乎抵消。"
+   ],
+   [
+    51,
+    "                v.mul_(b2).add_(g * g, alpha=1 - b2)",
+    "TODO 2 第 3 步：v ← β2·v + (1 − β2)·g²。梯度平方的平均，大约是最近 1000 步。<code>g * g<\/code> 是一个元素一个元素地平方。",
+    "第一步 v = 0.001 g² = [0.00025, 1e-9, 0.4]（实测）。写成攒 g（不平方）：v 有负数，开方得 nan，挂 5 个测试（坑 4）。"
+   ],
+   [
+    52,
+    "                m_hat = m / (1 - b1 ** t)",
+    "TODO 2 第 4 步：偏差修正。m 从 0 开始，开头偏小；除以 (1 − β1ᵗ) 补回来。<code>m_hat<\/code> 是新张量，不存回本子。",
+    "t = 1 除以 0.1：m̂ = g。t = 2 除以 0.19。t = 50 除以 0.995，几乎不修了。写成 <code>m.div_(...)<\/code> 会把本子里的 m 也改了：第一步以后 m 实测是 [0.5, −0.001, 20]，不是 [0.05, −0.0001, 2]（坑 3）。"
+   ],
+   [
+    53,
+    "                v_hat = v / (1 - b2 ** t)",
+    "v 也修，除以 (1 − β2ᵗ)。β2 = 0.999，要修很久。",
+    "t = 1 除以 0.001：v̂ = g²。t = 1000 时还要除以 0.632。"
+   ],
+   [
+    54,
+    "                p.sub_(lr * m_hat / (v_hat.sqrt() + eps))",
+    "TODO 2 第 5 步：w ← w − lr · m̂ / (√v̂ + eps)。eps 在开方以后加，只是防止除以 0。",
+    "第一步 m̂ / √v̂ = g / |g| = ±1：三个参数都走 0.01，实测 [−0.01, +0.01, −0.01]。第二步参数 2 只往回走 0.00053，到 0.009474。和 <code>torch.optim.AdamW<\/code> 比：测试的小模型（两组参数）走 10 步，实测最多差 4.1e-07。"
+   ],
+   [
+    55,
+    "",
+    ""
+   ],
+   [
+    56,
+    "",
+    ""
+   ]
+  ],
+  "callout": {
+   "type": "info",
+   "html": "<strong>白板 1.3 节的手算<\/strong>（lr = 0.01，weight_decay = 0，三个参数从 0 开始，实测）：<table class='mini-table'><tr><th><\/th><th>参数 1<\/th><th>参数 2<\/th><th>参数 3<\/th><\/tr><tr><td>第 1 步的梯度 g<\/td><td class='mono'>0.5<\/td><td class='mono'>−0.001<\/td><td class='mono'>20<\/td><\/tr><tr><td>m = 0.1 g<\/td><td class='mono'>0.05<\/td><td class='mono'>−0.0001<\/td><td class='mono'>2<\/td><\/tr><tr><td>v = 0.001 g²<\/td><td class='mono'>0.00025<\/td><td class='mono'>1e-9<\/td><td class='mono'>0.4<\/td><\/tr><tr><td>m̂ = m / 0.1，√v̂ = √(v / 0.001)<\/td><td class='mono'>0.5，0.5<\/td><td class='mono'>−0.001，0.001<\/td><td class='mono'>20，20<\/td><\/tr><tr class='hit'><td>第 1 步以后的 w<\/td><td class='mono'>−0.01<\/td><td class='mono'>+0.01<\/td><td class='mono'>−0.01<\/td><\/tr><tr><td>第 2 步的梯度<\/td><td class='mono'>0.5<\/td><td class='mono'>+0.001（反了号）<\/td><td class='mono'>20<\/td><\/tr><tr><td>m（第 2 步）<\/td><td class='mono'>0.095<\/td><td class='mono'>0.00001<\/td><td class='mono'>3.8<\/td><\/tr><tr><td>m̂ = m / 0.19<\/td><td class='mono'>0.5<\/td><td class='mono'>5.26e-5<\/td><td class='mono'>20<\/td><\/tr><tr class='hit'><td>第 2 步以后的 w<\/td><td class='mono'>−0.02<\/td><td class='mono'>+0.009474<\/td><td class='mono'>−0.02<\/td><\/tr><\/table>梯度差了 2 万倍，第一步每个参数都正好走 0.01。第二步参数 2 的梯度反了号，m 几乎抵消，只往回走 0.00053。标签页 5 的实验 B 可以自己填梯度，一步一步看 m、v、m̂、v̂。"
+  }
+ },
+ {
+  "title": "4. newton_schulz：把奇异值推到 1 附近",
+  "range": "L57 – L72",
+  "summary": "白板 1.4 节。TODO 3 是 L63 – L70：先除以长度，高的转成宽的，迭代 5 轮，再转回来。只用矩阵乘法。",
+  "lines": [
+   [
+    57,
+    "NS_COEF = (3.4445, -4.7750, 2.0315)",
+    "Newton–Schulz 的三个系数 a、b、c。<code>torch.optim.Muon<\/code> 的 <code>ns_coefficients<\/code> 默认也是这三个（看它的函数签名）。",
+    "每一轮，每个奇异值 s 变成 a·s + b·s³ + c·s⁵。s = 1 时是 3.4445 − 4.7750 + 2.0315 = 0.701；这个多项式在 0 到 1 之间最大 1.202（在 s ≈ 0.555）。所以结果在 0.7 和 1.2 之间晃，不是正好 1。"
+   ],
+   [
+    58,
+    "",
+    ""
+   ],
+   [
+    59,
+    "",
+    ""
+   ],
+   [
+    60,
+    "def newton_schulz(G: torch.Tensor, steps: int = 5, eps: float = 1e-7) -> torch.Tensor:",
+    "参数：<code>steps<\/code> 默认 5 轮；<code>eps<\/code> 防止除以 0。返回和 G 形状一样的矩阵。"
+   ],
+   [
+    61,
+    "    \"\"\"把矩阵 G 的奇异值都推到 1 附近，方向不变：近似 U·Vᵀ（G = U·S·Vᵀ）。只用矩阵乘法，不做 SVD。\"\"\"",
+    "docstring：G = U·S·Vᵀ（奇异值分解），结果近似 U·Vᵀ：方向（U、V）不变，奇异值 S 全换成差不多 1。"
+   ],
+   [
+    62,
+    "    a, b, c = NS_COEF",
+    "三个系数拆出来。"
+   ],
+   [
+    63,
+    "    X = G / G.norm().clamp(min=eps)",
+    "TODO 3 第 1 步：除以长度（所有元素平方和开方）。长度不小于最大的奇异值，除完所有奇异值都 ≤ 1，迭代才收得住。<code>clamp(min=eps)<\/code>：G 全是 0 时，不至于 0 / 0。写成 <code>X = G / …<\/code> 是新张量，传进来的 G 不变。这两点测试都查（坑 6）。",
+    "diag(3, 0.1)：长度 √9.01 = 3.0017，除完 diag(0.9994, 0.0333)。G 乘 5 结果不变：实测差 5.7e-07。不除：s = 3 时 c·s⁵ = 494，第一轮就炸了（坑 6）。"
+   ],
+   [
+    64,
+    "    tall = G.shape[0] > G.shape[1]",
+    "行比列多，叫“高”的。",
+    "Day 6 的模型里 gate_proj、up_proj 是 [352, 128]，高的；down_proj [128, 352] 是宽的；q_proj、o_proj [128, 128] 和 k_proj、v_proj [32, 128] 不是高的。"
+   ],
+   [
+    65,
+    "    if tall:",
+    "高的先转置。"
+   ],
+   [
+    66,
+    "        X = X.T",
+    "转置成宽的。A = X·Xᵀ 的大小是“行数 × 行数”，转置以后 A 小很多。结果一样：最后再转回来。",
+    "[352, 128] 不转置：A 是 352 × 352，每轮乘法 7,533 万次；转置以后 A 是 128 × 128，每轮 1,363 万次，少 5.5 倍。这台 Mac 的 CPU 上 5 轮实测 5.3 ms 对 2.1 ms，结果差 6.9e-07。不转置也对，测试查不出来，只是慢（坑 7）。"
+   ],
+   [
+    67,
+    "    for _ in range(steps):",
+    "迭代 steps 轮。"
+   ],
+   [
+    68,
+    "        A = X @ X.T",
+    "A = X·Xᵀ：方的，[行数, 行数]。",
+    "第一轮：X = diag(0.9994, 0.0333)，A = diag(0.9989, 0.0011)：对角线是奇异值的平方。"
+   ],
+   [
+    69,
+    "        X = a * X + (b * A + c * A @ A) @ X",
+    "X ← a·X + (b·A + c·A·A)·X。A 是 [行, 行]，X 是 [行, 列]，(b·A + c·A·A) 只能乘在 X 的左边。",
+    "每个奇异值 s → a·s + b·s³ + c·s⁵：第一轮 diag(0.9994, 0.0333) → diag(0.7014, 0.1146)。一轮手算：s = 0.03331，a·s = 0.11475，b·s³ = −0.00018，c·s⁵ ≈ 0，加起来 0.1146。乘反了（X 在左）：宽的矩阵实测报 <code>mat1 and mat2 shapes cannot be multiplied (24x64 and 24x24)<\/code>（坑 7）。"
+   ],
+   [
+    70,
+    "    return X.T if tall else X",
+    "高的转回来，形状和 G 一样。",
+    "diag(3, 0.1) 5 轮以后实测 diag(0.6970, 1.1288)。[24, 64] 的随机矩阵：奇异值从 12.59 到 3.17，变成 1.130 到 0.695。"
+   ],
+   [
+    71,
+    "",
+    ""
+   ],
+   [
+    72,
+    "",
+    ""
+   ]
+  ],
+  "callout": {
+   "type": "info",
+   "html": "<strong>白板 1.4 节的手算<\/strong>：G = diag(3, 0.1)，除以长度 3.0017 以后，两个奇异值每一轮都变成 a·s + b·s³ + c·s⁵（实测）：<table class='mini-table'><tr><th>轮<\/th><th>0<\/th><th>1<\/th><th>2<\/th><th>3<\/th><th>4<\/th><th>5<\/th><\/tr><tr><td>s1<\/td><td class='mono'>0.9994<\/td><td class='mono'>0.7014<\/td><td class='mono'>1.1132<\/td><td class='mono'>0.7201<\/td><td class='mono'>1.0907<\/td><td class='mono'><strong>0.6970<\/strong><\/td><\/tr><tr><td>s2<\/td><td class='mono'>0.0333<\/td><td class='mono'>0.1146<\/td><td class='mono'>0.3875<\/td><td class='mono'>1.0747<\/td><td class='mono'>0.6872<\/td><td class='mono'><strong>1.1288<\/strong><\/td><\/tr><\/table>原来差 30 倍，5 轮以后 0.697 和 1.129，差不多大。标签页 5 的实验 C 可以换别的奇异值、换轮数。"
+  }
+ },
+ {
+  "title": "5. Muon：动量 → 正交化 → 更新（现成的）",
+  "range": "L73 – L97",
+  "summary": "整个类是现成的。和 SGDMomentum 比，只多了三行：Nesterov（L92）、放大系数（L93）、正交化（L95 里的 <code>newton_schulz<\/code>）。",
+  "lines": [
+   [
+    73,
+    "class Muon(torch.optim.Optimizer):",
+    "<code>Muon<\/code> 也继承 <code>torch.optim.Optimizer<\/code>。只给它二维的矩阵（L98 的 <code>split_params<\/code> 挑出来的）。"
+   ],
+   [
+    74,
+    "    \"\"\"只管二维的矩阵参数。动量（和 SGDMomentum 一样）→ 正交化 → 按形状放大一点 → 更新。\"\"\"",
+    "docstring：四步。"
+   ],
+   [
+    75,
+    "",
+    ""
+   ],
+   [
+    76,
+    "    def __init__(self, params, lr: float = 0.02, momentum: float = 0.95, weight_decay: float = 0.0,",
+    "默认 lr 0.02，μ 0.95，不衰减，用 Nesterov。",
+    "<code>torch.optim.Muon<\/code> 的默认是 lr 1e-3、weight_decay 0.1（看它的函数签名）。<code>train_optim.py<\/code> 用 lr 0.02，其余默认。"
+   ],
+   [
+    77,
+    "                 nesterov: bool = True):",
+    "（接上一行）"
+   ],
+   [
+    78,
+    "        super().__init__(params, dict(lr=lr, momentum=momentum, weight_decay=weight_decay, nesterov=nesterov))",
+    "交给父类。"
+   ],
+   [
+    79,
+    "",
+    ""
+   ],
+   [
+    80,
+    "    @torch.no_grad()",
+    "同 L16。"
+   ],
+   [
+    81,
+    "    def step(self):",
+    "同 L17。"
+   ],
+   [
+    82,
+    "        for group in self.param_groups:",
+    "一组一组来。"
+   ],
+   [
+    83,
+    "            lr, mu, wd = group[\"lr\"], group[\"momentum\"], group[\"weight_decay\"]",
+    "这一组的设置。"
+   ],
+   [
+    84,
+    "            for p in group[\"params\"]:",
+    "组里的每个参数（都是矩阵）。"
+   ],
+   [
+    85,
+    "                if p.grad is None:",
+    "没有梯度的跳过。"
+   ],
+   [
+    86,
+    "                    continue",
+    "（接上一行）"
+   ],
+   [
+    87,
+    "                state = self.state[p]",
+    "小本子。"
+   ],
+   [
+    88,
+    "                if \"m\" not in state:",
+    "同 L23 – L25：只记一个 m。"
+   ],
+   [
+    89,
+    "                    state[\"m\"] = torch.zeros_like(p)",
+    "（接上一行）"
+   ],
+   [
+    90,
+    "                m = state[\"m\"]",
+    "（接上一行）"
+   ],
+   [
+    91,
+    "                m.mul_(mu).add_(p.grad)",
+    "动量：和 SGDMomentum 的 L26 一字不差，不乘 (1 − μ)。",
+    "<code>torch.optim.Muon<\/code> 写的是 m ← μ·m + (1 − μ)·g，比这里小 20 倍（1 − 0.95 = 0.05）。可 L63 第一步就除以长度，大小不影响结果。测试里和它走 3 步，实测差 1.1%（测试的说明：它在 bfloat16 下算）。"
+   ],
+   [
+    92,
+    "                u = p.grad + mu * m if group[\"nesterov\"] else m   # Nesterov：再往前看一步",
+    "u 是要正交化的矩阵。Nesterov：g + μ·m，“再往前看一步”；不用 Nesterov 就是 m 本身。"
+   ],
+   [
+    93,
+    "                scale = math.sqrt(max(1.0, p.shape[0] / p.shape[1]))",
+    "放大系数 √max(1, 行数 / 列数)：高的矩阵步子大一点。",
+    "gate_proj、up_proj [352, 128]：√(352 / 128) = 1.658；另外三种形状都是 1（实测）。"
+   ],
+   [
+    94,
+    "                p.mul_(1 - lr * wd)",
+    "先衰减，和 AdamW 的 L49 一样。默认 wd = 0，这一行什么也不做。"
+   ],
+   [
+    95,
+    "                p.add_(newton_schulz(u), alpha=-lr * scale)",
+    "更新：w ← w − lr · scale · NS(u)。",
+    "刚初始化的模型，第 3 层 up_proj 的梯度：NS 以后乘 1.658、再乘 lr 0.02，每个元素一步平均（均方根）动 0.0017（标签页 4 第 5 节）。AdamW lr 3e-3 时，每个元素一步最多动 0.003 左右。"
+   ],
+   [
+    96,
+    "",
+    ""
+   ],
+   [
+    97,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "6. split_params：谁归 Muon、谁归 AdamW（现成的）",
+  "range": "L98 – L105",
+  "summary": "Block 里的二维矩阵给 Muon；embedding 和所有 RMSNorm 的 g 给 AdamW。",
+  "lines": [
+   [
+    98,
+    "def split_params(model):",
+    "<code>split_params<\/code>：把模型的参数分成两份，一份给 Muon，一份给 AdamW。"
+   ],
+   [
+    99,
+    "    \"\"\"Muon 管 Block 里的矩阵（q、k、v、o、gate、up、down）；AdamW 管 embedding（也当 LM head）和 RMSNorm 的 g。\"\"\"",
+    "docstring。"
+   ],
+   [
+    100,
+    "    muon, rest = [], []",
+    "两个空列表。"
+   ],
+   [
+    101,
+    "    for name, p in model.named_parameters():",
+    "<code>named_parameters()<\/code>：名字和参数一起拿。",
+    "名字长这样：<code>embed.weight<\/code>、<code>blocks.0.attn.q_proj.weight<\/code>、<code>blocks.0.attn_norm.weight<\/code>、<code>norm_f.weight<\/code>。"
+   ],
+   [
+    102,
+    "        (muon if p.ndim == 2 and name.startswith(\"blocks.\") else rest).append(p)",
+    "二维、名字以 <code>blocks.<\/code> 开头 → Muon；其余（embedding、各处 RMSNorm 的 g）→ AdamW。一行写完：先用条件选一个列表，再 <code>append<\/code>。",
+    "Day 6 的模型实测：Muon 管 42 个矩阵（6 层 × 7 个），1,056,768 个参数，占 99%；AdamW 管 26 个，10,944 个参数（embedding 65 × 128 = 8,320，加 25 个 RMSNorm 的 g）。"
+   ],
+   [
+    103,
+    "    return muon, rest",
+    "返回两个列表。"
+   ],
+   [
+    104,
+    "",
+    ""
+   ],
+   [
+    105,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "7. wsd_lr：预热 → 平台 → 降",
+  "range": "L106 – L117",
+  "summary": "白板 1.5 节。TODO 4 是 L108 – L115：四段，每段一个 <code>return<\/code>。",
+  "lines": [
+   [
+    106,
+    "def wsd_lr(step: int, max_lr: float, warmup: int, total: int, decay_steps: int, min_lr: float = 0.0) -> float:",
+    "签名：比 Day 6 的 <code>lr_at<\/code> 多一个 <code>decay_steps<\/code>（最后降几步）。返回这一步的学习率。"
+   ],
+   [
+    107,
+    "    \"\"\"WSD：预热（和 Day 6 一样）→ 平台（一直是 max_lr）→ 最后 decay_steps 步线性降到 min_lr。\"\"\"",
+    "docstring：三段。"
+   ],
+   [
+    108,
+    "    if step < warmup:",
+    "第一段：预热，和 <code>lr_at<\/code> 一样。"
+   ],
+   [
+    109,
+    "        return max_lr * (step + 1) / warmup",
+    "max_lr × (step + 1) / warmup：第 0 步就不是 0，第 warmup − 1 步正好到 max_lr。",
+    "白板的设置：第 0 步 3e-5，第 50 步 1.53e-3，第 99 步 3e-3。写成 <code>step / warmup<\/code>：第 0 步是 0，测试报“第 0 步应该是 3.0000e-05，得到 0.0000e+00”（坑 8）。"
+   ],
+   [
+    110,
+    "    if step >= total:",
+    "第二段的出口：训练完了（step ≥ total）。"
+   ],
+   [
+    111,
+    "        return min_lr",
+    "一直是 min_lr。"
+   ],
+   [
+    112,
+    "    start = total - decay_steps",
+    "start：开始降的那一步。",
+    "total = 1000、decay_steps = 200：start = 800。decay_steps = 0：start = 1000，一直是平台，测试专门查这种情况：第 150、999 步是 max_lr，第 1000 步是 min_lr（L110 先拦住，不会走到 L115 除以 0）。"
+   ],
+   [
+    113,
+    "    if step < start:",
+    "还没到 start：平台。"
+   ],
+   [
+    114,
+    "        return max_lr",
+    "一直是 max_lr。"
+   ],
+   [
+    115,
+    "    return max_lr + (min_lr - max_lr) * (step - start) / decay_steps",
+    "第三段：最后 decay_steps 步，走了 (step − start) / decay_steps 成，就从 max_lr 往 min_lr 走几成。直线。",
+    "第 800 步走了 0 成：3e-3。第 900 步一半：1.65e-3。第 950 步 3/4：9.75e-4。第 999 步 199/200：3.135e-4，下一步（1000）由 L110 给 min_lr。"
+   ],
+   [
+    116,
+    "",
+    ""
+   ],
+   [
+    117,
+    "",
+    ""
+   ]
+  ],
+  "callout": {
+   "type": "info",
+   "html": "<strong>白板 1.5 节的表<\/strong>（max_lr = 3e-3，warmup = 100，total = 1000，最后降到 3e-4；WSD 最后 200 步降。实测）：<table class='mini-table'><tr><th>步<\/th><th>0<\/th><th>50<\/th><th>100<\/th><th>500<\/th><th>800<\/th><th>900<\/th><th>950<\/th><th>999<\/th><th>1000<\/th><\/tr><tr><td>余弦（Day 6 的 lr_at）<\/td><td class='mono'>3.00e-5<\/td><td class='mono'>1.53e-3<\/td><td class='mono'>3.00e-3<\/td><td class='mono'>1.88e-3<\/td><td class='mono'>6.16e-4<\/td><td class='mono'>3.81e-4<\/td><td class='mono'>3.21e-4<\/td><td class='mono'>3.00e-4<\/td><td class='mono'>3.00e-4<\/td><\/tr><tr class='hit'><td>WSD（wsd_lr）<\/td><td class='mono'>3.00e-5<\/td><td class='mono'>1.53e-3<\/td><td class='mono'>3.00e-3<\/td><td class='mono'>3.00e-3<\/td><td class='mono'>3.00e-3<\/td><td class='mono'>1.65e-3<\/td><td class='mono'>9.75e-4<\/td><td class='mono'>3.13e-4<\/td><td class='mono'>3.00e-4<\/td><\/tr><\/table>WSD 一直是 3e-3 到第 800 步，最后 200 步直线降下来；余弦从第 100 步就开始降。标签页 5 的实验 D 可以拖滑块画这两条线。"
+  }
+ },
+ {
+  "title": "8. train_step：好几个优化器一起走一步（现成的）",
+  "range": "L118 – L132",
+  "summary": "和 Day 6 的 <code>train_step<\/code> 一样的五步，只是优化器从一个变成一个列表（Muon + AdamW），学习率从“直接给”变成“最大学习率 × 比例”。",
+  "lines": [
+   [
+    118,
+    "def train_step(model, opts, x, y, lr_scale: float, max_norm: float = 1.0) -> tuple[float, float]:",
+    "签名：<code>opts<\/code> 是优化器的列表；<code>lr_scale<\/code> 是学习率表给的比例（0 到 1）。返回 (loss, 裁剪前的梯度长度)。"
+   ],
+   [
+    119,
+    "    \"\"\"和 Day 6 的一样，只是可以有好几个优化器（Muon + AdamW）。每组参数第一次进来时记下自己的最大学习率，",
+    "docstring 第一行。"
+   ],
+   [
+    120,
+    "    以后每一步的学习率 = 最大学习率 × lr_scale（学习率表给的比例，0 到 1）。\"\"\"",
+    "docstring 第二行。"
+   ],
+   [
+    121,
+    "    for opt in opts:",
+    "每个优化器……"
+   ],
+   [
+    122,
+    "        for group in opt.param_groups:",
+    "……的每一组参数。"
+   ],
+   [
+    123,
+    "            group.setdefault(\"max_lr\", group[\"lr\"])",
+    "<code>setdefault<\/code>：没有 <code>\"max_lr\"<\/code> 才写进去，所以只在第一次记下最初的 lr。以后 <code>group[\"lr\"]<\/code> 每步都在变，<code>max_lr<\/code> 不变。",
+    "<code>[Muon(mats, lr=0.02), AdamW(rest, lr=3e-3)]<\/code>：第一次进来记下 0.02 和 0.003。"
+   ],
+   [
+    124,
+    "            group[\"lr\"] = group[\"max_lr\"] * lr_scale",
+    "这一步的学习率 = 最大学习率 × 比例。两个优化器的学习率按同一个比例变。",
+    "lr_scale = 0.5：实测两组的 lr 是 0.01、0.0015；lr_scale = 1：0.02、0.003。<code>train_optim.py<\/code> 的比例来自 <code>lr_at(s, 1.0, ...)<\/code> 或 <code>wsd_lr(s, 1.0, ...)<\/code>：max_lr 写 1.0，算出来就是比例。"
+   ],
+   [
+    125,
+    "    loss = cross_entropy(model(x), y)",
+    "前向，算交叉熵（Day 6）。"
+   ],
+   [
+    126,
+    "    for opt in opts:",
+    "每个优化器……"
+   ],
+   [
+    127,
+    "        opt.zero_grad(set_to_none=True)",
+    "……清掉自己管的参数的梯度。两个优化器管的参数不重叠，各清各的。"
+   ],
+   [
+    128,
+    "    loss.backward()",
+    "反向传播。"
+   ],
+   [
+    129,
+    "    gnorm = clip_grad_norm(model.parameters(), max_norm)",
+    "梯度裁剪（Day 6）：所有参数一起算长度，超过 1 就整体缩小。返回裁剪前的长度。",
+    "测试那个 2 层小模型，第一步实测长度 1.812，被缩成 1。"
+   ],
+   [
+    130,
+    "    for opt in opts:",
+    "每个优化器……"
+   ],
+   [
+    131,
+    "        opt.step()",
+    "……走一步。Muon 只动矩阵，AdamW 只动其余的。"
+   ],
+   [
+    132,
+    "    return loss.item(), gnorm.item()",
+    "返回两个普通的数。",
+    "测试小模型第一步实测 (4.192, 1.812)：交叉熵接近 ln 65 = 4.174（65 个字平均猜）。"
+   ]
+  ]
+ }
+];
+
+const TODO_SECTIONS = [
+ {
+  "title": "0. 文件头：规则与导入",
+  "range": "骨架 L1 – L16",
+  "summary": "今天四件事：带动量的梯度下降、AdamW、Newton–Schulz 正交化、WSD 学习率表。Muon、<code>split_params<\/code>、<code>train_step<\/code> 是现成的。导入和答案一模一样。",
+  "lines": [
+   [
+    1,
+    "\"\"\"加餐：优化器与学习率。带动量的梯度下降、AdamW、Muon 的正交化、WSD 学习率表。",
+    "今天的四件事。"
+   ],
+   [
+    2,
+    "",
+    ""
+   ],
+   [
+    3,
+    "规则：优化器自己写，不能用 torch.optim 里现成的 SGD、Adam、AdamW、Muon 和 lr_scheduler；",
+    "规则一：优化器自己写。<code>torch.optim<\/code> 里现成的 SGD、Adam、AdamW、Muon 和学习率表（<code>lr_scheduler<\/code>）都不能用。<code>test_no_forbidden_apis<\/code> 会读源码检查。"
+   ],
+   [
+    4,
+    "正交化用 Newton–Schulz 迭代，不能用 SVD、QR。可以继承 torch.optim.Optimizer（它只管参数分组和 zero_grad）。",
+    "规则二：正交化不能用 SVD、QR。可以继承 <code>torch.optim.Optimizer<\/code>：它只管参数分组、小本子和 <code>zero_grad<\/code>，不管怎么更新。",
+    "<code>newton_schulz<\/code> 里写 <code>torch.linalg.svd<\/code> 直接算 U·Vᵀ：实测挂 3 个，<code>test_no_forbidden_apis<\/code> 报“今天要自己写，不能用现成的实现：newton_schulz 里用了 torch.linalg.svd”。另外两个也挂：SVD 给的奇异值正好是 1，不是白板表里的 0.697、1.129（坑 7）。"
+   ],
+   [
+    5,
+    "把 4 个 TODO 填完（记得删掉 raise）。",
+    "4 个 TODO，每写完一个，删掉那一行 <code>raise NotImplementedError<\/code>。"
+   ],
+   [
+    6,
+    "验收：pytest -v test_optim.py，然后 python train_optim.py",
+    "验收：先 <code>pytest -v test_optim.py<\/code>，再 <code>python train_optim.py<\/code>。用参考答案跑测试：<code>IMPL=solutions.optim_solution pytest -v test_optim.py<\/code>，这台 Mac（有 MPS）上实测 13 个全过，用时约 3 秒。"
+   ],
+   [
+    7,
+    "\"\"\"",
+    "docstring 结束。"
+   ],
+   [
+    8,
+    "import math",
+    "= 答案 L2。"
+   ],
+   [
+    9,
+    "",
+    ""
+   ],
+   [
+    10,
+    "import torch",
+    "= 答案 L4。"
+   ],
+   [
+    11,
+    "",
+    ""
+   ],
+   [
+    12,
+    "# Day 1–6 的部件直接用参考答案，保证今天的结果不受前几天代码的影响。",
+    "Day 1–6 的部件直接用参考答案，今天的结果不受你前几天代码的影响。"
+   ],
+   [
+    13,
+    "from solutions.day1_solution import CharTokenizer  # noqa: F401",
+    "= 答案 L6。"
+   ],
+   [
+    14,
+    "from solutions.day6_solution import MinimalLM, cross_entropy, lr_at, clip_grad_norm  # noqa: F401",
+    "= 答案 L7。"
+   ],
+   [
+    15,
+    "",
+    ""
+   ],
+   [
+    16,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "TODO 1：SGDMomentum.step",
+  "range": "骨架 L17 – L39 → 答案 L10 – L27",
+  "summary": "两行。循环、跳过没梯度的、建 m 都是现成的。对应测试 <code>test_sgd_momentum_hand_example<\/code>（白板 1.2 节的三组手算）和 <code>test_sgd_momentum_matches_torch<\/code>（和 <code>torch.optim.SGD<\/code> 比：先走 10 步；再走 10 步，学习率每步都变，0.01、0.02……0.1）。",
+  "lines": [
+   [
+    17,
+    "class SGDMomentum(torch.optim.Optimizer):",
+    "= 答案 L10。"
+   ],
+   [
+    18,
+    "    \"\"\"带动量的梯度下降：m ← μ·m + g；w ← w − lr·m。μ = 0 就是最普通的梯度下降。__init__ 是现成的。\"\"\"",
+    "和答案 L11 一样，多一句：<code>__init__<\/code> 是现成的。"
+   ],
+   [
+    19,
+    "",
+    ""
+   ],
+   [
+    20,
+    "    def __init__(self, params, lr: float = 0.1, momentum: float = 0.9):",
+    "= 答案 L13。"
+   ],
+   [
+    21,
+    "        super().__init__(params, dict(lr=lr, momentum=momentum))",
+    "= 答案 L14。"
+   ],
+   [
+    22,
+    "",
+    ""
+   ],
+   [
+    23,
+    "    @torch.no_grad()",
+    "= 答案 L16。"
+   ],
+   [
+    24,
+    "    def step(self):",
+    "= 答案 L17。"
+   ],
+   [
+    25,
+    "        \"\"\"例子（白板 1.2 节）：lr = 0.1，μ = 0.9，梯度一直是 1：m = 1、1.9、2.71，w = −0.1、−0.29、−0.561。\"\"\"",
+    "白板 1.2 节的例子，写完拿来对。"
+   ],
+   [
+    26,
+    "        for group in self.param_groups:",
+    "= 答案 L18。"
+   ],
+   [
+    27,
+    "            for p in group[\"params\"]:",
+    "= 答案 L19。"
+   ],
+   [
+    28,
+    "                if p.grad is None:",
+    "= 答案 L20。"
+   ],
+   [
+    29,
+    "                    continue",
+    "= 答案 L21。"
+   ],
+   [
+    30,
+    "                state = self.state[p]          # 每个参数自己的小本子，下一步还在",
+    "和答案 L22 一样，多一句注释：小本子下一步还在。"
+   ],
+   [
+    31,
+    "                if \"m\" not in state:",
+    "= 答案 L23。"
+   ],
+   [
+    32,
+    "                    state[\"m\"] = torch.zeros_like(p)",
+    "= 答案 L24。"
+   ],
+   [
+    33,
+    "                m = state[\"m\"]",
+    "= 答案 L25。"
+   ],
+   [
+    34,
+    "                # TODO 1: 两行，都要原地改（带下划线的 mul_、add_），self.state 里的 m 才会跟着变：",
+    "要点：原地改。<code>m<\/code> 是本子里那个张量本身，<code>mul_<\/code>、<code>add_<\/code> 改的就是它。"
+   ],
+   [
+    35,
+    "                # 1) m ← μ·m + g          μ 是 group[\"momentum\"]，g 是 p.grad",
+    "第一行 → 答案 L26：<code>m.mul_(group[\"momentum\"]).add_(p.grad)<\/code>。",
+    "写成 <code>m = group[\"momentum\"] * m + p.grad<\/code>：第一步对（m 本来是 0），第二步本子里还是 0。测试报“第二步 w = −0.2：m 没有记下来。要原地改 self.state 里的 m（m.mul_(μ).add_(g)），写成 m = μ * m + g 只是换了一个新张量，下一步拿到的还是旧的”（坑 1）。"
+   ],
+   [
+    36,
+    "                # 2) w ← w − lr·m         lr 是 group[\"lr\"]；p.add_(m, alpha=-lr)",
+    "第二行 → 答案 L27：<code>p.add_(m, alpha=-group[\"lr\"])<\/code>。",
+    "alpha 忘了负号：测试报“第一步 w 变成了 +0.1：方向反了，梯度下降是 w ← w − lr·m”，挂 3 个（同一个 batch 训练 100 步，交叉熵实测涨到 421,623）。"
+   ],
+   [
+    37,
+    "                raise NotImplementedError",
+    "换成答案 L26 – L27。"
+   ],
+   [
+    38,
+    "",
+    ""
+   ],
+   [
+    39,
+    "",
+    ""
+   ]
+  ],
+  "callout": {
+   "type": "info",
+   "html": "<strong>写完对一下：<\/strong>lr = 0.1，μ = 0.9，梯度一直是 1：w = −0.1、−0.29、−0.561；梯度 1、−1、1：w = −0.1、−0.09、−0.181；μ = 0：每步 −0.1。标签页 4 第 1 节有一步一步的实测。"
+  }
+ },
+ {
+  "title": "TODO 2：AdamW.step",
+  "range": "骨架 L40 – L69 → 答案 L30 – L54",
+  "summary": "六行，今天最长的 TODO。t 加一是现成的。对应 3 个测试：白板 1.3 节的两步手算（还查 m、v 存得对不对）；梯度是 0 时的权重衰减；和 <code>torch.optim.AdamW<\/code> 比 10 步。",
+  "lines": [
+   [
+    40,
+    "class AdamW(torch.optim.Optimizer):",
+    "= 答案 L30。"
+   ],
+   [
+    41,
+    "    \"\"\"m：梯度的平均（动量）；v：梯度平方的平均。每个参数的步长 = lr × m̂ / (√v̂ + eps)。",
+    "= 答案 L31。"
+   ],
+   [
+    42,
+    "    权重衰减和梯度分开：每一步先把参数缩小一点，w ← w × (1 − lr × weight_decay)。__init__ 是现成的。\"\"\"",
+    "和答案 L32 一样，多一句：<code>__init__<\/code> 是现成的。"
+   ],
+   [
+    43,
+    "",
+    ""
+   ],
+   [
+    44,
+    "    def __init__(self, params, lr: float = 1e-3, betas=(0.9, 0.999), eps: float = 1e-8, weight_decay: float = 0.01):",
+    "= 答案 L34。"
+   ],
+   [
+    45,
+    "        super().__init__(params, dict(lr=lr, betas=betas, eps=eps, weight_decay=weight_decay))",
+    "= 答案 L35。"
+   ],
+   [
+    46,
+    "",
+    ""
+   ],
+   [
+    47,
+    "    @torch.no_grad()",
+    "= 答案 L37。"
+   ],
+   [
+    48,
+    "    def step(self):",
+    "= 答案 L38。"
+   ],
+   [
+    49,
+    "        \"\"\"例子（白板 1.3 节）：lr = 0.01，第一步梯度 [0.5, −0.001, 20]，参数变成 [−0.01, +0.01, −0.01]：",
+    "白板 1.3 节的例子。"
+   ],
+   [
+    50,
+    "        梯度差了 2 万倍，每个参数却都正好走 lr。\"\"\"",
+    "（接上一行）写完拿来对。"
+   ],
+   [
+    51,
+    "        for group in self.param_groups:",
+    "= 答案 L39。"
+   ],
+   [
+    52,
+    "            lr, (b1, b2), eps, wd = group[\"lr\"], group[\"betas\"], group[\"eps\"], group[\"weight_decay\"]",
+    "= 答案 L40。"
+   ],
+   [
+    53,
+    "            for p in group[\"params\"]:",
+    "= 答案 L41。"
+   ],
+   [
+    54,
+    "                if p.grad is None:",
+    "= 答案 L42。"
+   ],
+   [
+    55,
+    "                    continue",
+    "= 答案 L43。"
+   ],
+   [
+    56,
+    "                state = self.state[p]",
+    "= 答案 L44。"
+   ],
+   [
+    57,
+    "                if not state:",
+    "= 答案 L45。"
+   ],
+   [
+    58,
+    "                    state[\"t\"], state[\"m\"], state[\"v\"] = 0, torch.zeros_like(p), torch.zeros_like(p)",
+    "= 答案 L46。"
+   ],
+   [
+    59,
+    "                state[\"t\"] += 1",
+    "= 答案 L47。t 已经加过 1 了：下面算 m̂、v̂ 时第一步 t = 1。"
+   ],
+   [
+    60,
+    "                t, m, v, g = state[\"t\"], state[\"m\"], state[\"v\"], p.grad",
+    "= 答案 L48。"
+   ],
+   [
+    61,
+    "                # TODO 2: 五步（白板 1.3 节），m、v、p 都要原地改：",
+    "五步，m、v、p 都要原地改。"
+   ],
+   [
+    62,
+    "                # 1) 权重衰减：w ← w × (1 − lr × wd)                    p.mul_(...)",
+    "→ 答案 L49：<code>p.mul_(1 - lr * wd)<\/code>。",
+    "写成 <code>p.mul_(1 - wd)<\/code>：测试报“w 缩小了一半：比例是 1 − lr × weight_decay，不是 1 − weight_decay”。整行忘了：报“梯度是 0，参数一点没变：忘了权重衰减”（坑 5）。"
+   ],
+   [
+    63,
+    "                # 2) m ← β1·m + (1 − β1)·g                               m.mul_(b1).add_(g, alpha=1 - b1)",
+    "→ 答案 L50。",
+    "写成 <code>m = b1 * m + (1 - b1) * g<\/code>：本子里的 m 一直是 0，测试报“m = 0.9 × 0 + 0.1 × g = [0.05, −0.0001, 2.0]，得到 [0.0, 0.0, 0.0]”（坑 4）。"
+   ],
+   [
+    64,
+    "                # 3) v ← β2·v + (1 − β2)·g²",
+    "→ 答案 L51：<code>v.mul_(b2).add_(g * g, alpha=1 - b2)<\/code>。"
+   ],
+   [
+    65,
+    "                # 4) 偏差修正：m̂ = m / (1 − β1^t)，v̂ = v / (1 − β2^t)   （新张量，不用存）",
+    "→ 答案 L52 – L53。<code>m_hat<\/code>、<code>v_hat<\/code> 是新张量，不存回本子。",
+    "两行都不写（m̂ = m，v̂ = v）：测试报“第一步走了 0.0316 = 0.01 × 0.1 / √0.001：少了偏差修正”（坑 3）。"
+   ],
+   [
+    66,
+    "                # 5) w ← w − lr × m̂ / (√v̂ + eps)",
+    "→ 答案 L54：<code>p.sub_(lr * m_hat / (v_hat.sqrt() + eps))<\/code>。",
+    "写成 <code>(v_hat + eps).sqrt()<\/code>：测试报“梯度小的那个参数只走了 0.00995：eps 加错了地方”（坑 4）。"
+   ],
+   [
+    67,
+    "                raise NotImplementedError",
+    "换成答案 L49 – L54。"
+   ],
+   [
+    68,
+    "",
+    ""
+   ],
+   [
+    69,
+    "",
+    ""
+   ]
+  ],
+  "callout": {
+   "type": "warn",
+   "html": "<strong>测试认得出来的 5 种写法：<\/strong>没有偏差修正（第一步走 0.0316）；eps 放进开方里（梯度小的参数只走 0.00995）；权重衰减写成 L2（[3.9, −0.1]）；衰减没乘 lr（缩了一半）；忘了衰减（一点没变）。每一种都有专门的报错，见标签页 3 的坑 3 – 5。"
+  }
+ },
+ {
+  "title": "TODO 3：newton_schulz",
+  "range": "骨架 L70 – L87 → 答案 L57 – L70",
+  "summary": "七行。对应测试 <code>test_newton_schulz<\/code>（白板 1.4 节的 diag(3, 0.1)；宽的、高的、方的随机矩阵和 float64 的参考写法比；G 乘 5 结果不变；传进来的 G 不能被改；全 0 的 G 得到全 0）和 <code>test_muon_matches_torch<\/code>（Muon 用它走 3 步，和 <code>torch.optim.Muon<\/code> 比）。",
+  "lines": [
+   [
+    70,
+    "NS_COEF = (3.4445, -4.7750, 2.0315)",
+    "= 答案 L57。"
+   ],
+   [
+    71,
+    "",
+    ""
+   ],
+   [
+    72,
+    "",
+    ""
+   ],
+   [
+    73,
+    "def newton_schulz(G: torch.Tensor, steps: int = 5, eps: float = 1e-7) -> torch.Tensor:",
+    "= 答案 L60。"
+   ],
+   [
+    74,
+    "    \"\"\"把矩阵 G 的奇异值都推到 1 附近，方向不变：近似 U·Vᵀ（G = U·S·Vᵀ）。只用矩阵乘法，不做 SVD。",
+    "和答案 L61 一样。"
+   ],
+   [
+    75,
+    "",
+    ""
+   ],
+   [
+    76,
+    "    例子（白板 1.4 节）：G = diag(3, 0.1)，除以长度以后是 diag(0.9994, 0.0333)，",
+    "白板 1.4 节的例子。"
+   ],
+   [
+    77,
+    "    迭代 5 轮变成 diag(0.697, 1.129)：原来差 30 倍，现在差不多大。",
+    "（接上一行）写完拿来对。"
+   ],
+   [
+    78,
+    "    \"\"\"",
+    "docstring 结束。"
+   ],
+   [
+    79,
+    "    a, b, c = NS_COEF",
+    "= 答案 L62。"
+   ],
+   [
+    80,
+    "    # TODO 3: 三步：",
+    "三步，七行。"
+   ],
+   [
+    81,
+    "    # 1) X = G / G.norm().clamp(min=eps)：先缩到长度 1，奇异值都不超过 1，迭代才收得住",
+    "→ 答案 L63。",
+    "不除（<code>X = G<\/code>）：diag(3, 0.1) 实测得 nan，测试报“结果炸了：迭代之前要先除以 G.norm()，奇异值都小于等于 1，迭代才收得住”（坑 6）。"
+   ],
+   [
+    82,
+    "    # 2) 如果 G 是\"高\"的（行比列多），先转置成\"宽\"的：A = X·Xᵀ 就小一些，算得快；最后再转回来",
+    "→ 答案 L64 – L66 和 L70。",
+    "转置了忘了转回来：[64, 24] 的矩阵实测得 [24, 64]，测试报“形状不变，应该是 (64, 24)，得到 (24, 64)”。完全不转置倒是对的：结果一样，只是慢（坑 7）。"
+   ],
+   [
+    83,
+    "    # 3) 迭代 steps 轮：A = X·Xᵀ；X ← a·X + (b·A + c·A·A)·X",
+    "→ 答案 L67 – L69。",
+    "乘反了（<code>X @ (b * A + c * A @ A)<\/code>）：方的 diag 矩阵碰巧对，宽的矩阵当场报错，测试报“(24, 64) 的矩阵算不下去（…）：A = X·Xᵀ 是方的，(b·A + c·A·A) 要乘在 X 的左边”（坑 7）。"
+   ],
+   [
+    84,
+    "    #    每个奇异值 s 都变成 a·s + b·s³ + c·s⁵：小的放大约 3.4 倍，大的压回 1 附近",
+    "小的放大约 3.4 倍（a·s 是主要的），大的压回 1 附近。"
+   ],
+   [
+    85,
+    "    raise NotImplementedError",
+    "换成答案 L63 – L70。"
+   ],
+   [
+    86,
+    "",
+    ""
+   ],
+   [
+    87,
+    "",
+    ""
+   ]
+  ],
+  "callout": {
+   "type": "info",
+   "html": "<strong>为什么 Muon 的测试也算 TODO 3 的：<\/strong>Muon 类是现成的，它和 <code>torch.optim.Muon<\/code> 差多少，全看 <code>newton_schulz<\/code> 写得对不对。参考答案实测差 1.1%，门槛是 3%。"
+  }
+ },
+ {
+  "title": "现成的：Muon、split_params",
+  "range": "骨架 L88 – L120 = 答案 L73 – L103",
+  "summary": "和答案一模一样，只有两个 docstring 多了一句“是现成的”。对应测试 <code>test_train_one_batch[Muon]<\/code>：Muon + AdamW 训练同一个 batch 100 步。",
+  "lines": [
+   [
+    88,
+    "class Muon(torch.optim.Optimizer):",
+    "= 答案 L73。"
+   ],
+   [
+    89,
+    "    \"\"\"只管二维的矩阵参数。动量（和 SGDMomentum 一样）→ 正交化 → 按形状放大一点 → 更新。整个类是现成的。\"\"\"",
+    "和答案 L74 一样，多一句：整个类是现成的。"
+   ],
+   [
+    90,
+    "",
+    ""
+   ],
+   [
+    91,
+    "    def __init__(self, params, lr: float = 0.02, momentum: float = 0.95, weight_decay: float = 0.0,",
+    "= 答案 L76。"
+   ],
+   [
+    92,
+    "                 nesterov: bool = True):",
+    "= 答案 L77。"
+   ],
+   [
+    93,
+    "        super().__init__(params, dict(lr=lr, momentum=momentum, weight_decay=weight_decay, nesterov=nesterov))",
+    "= 答案 L78。"
+   ],
+   [
+    94,
+    "",
+    ""
+   ],
+   [
+    95,
+    "    @torch.no_grad()",
+    "= 答案 L80。"
+   ],
+   [
+    96,
+    "    def step(self):",
+    "= 答案 L81。"
+   ],
+   [
+    97,
+    "        for group in self.param_groups:",
+    "= 答案 L82。"
+   ],
+   [
+    98,
+    "            lr, mu, wd = group[\"lr\"], group[\"momentum\"], group[\"weight_decay\"]",
+    "= 答案 L83。"
+   ],
+   [
+    99,
+    "            for p in group[\"params\"]:",
+    "= 答案 L84。"
+   ],
+   [
+    100,
+    "                if p.grad is None:",
+    "= 答案 L85。"
+   ],
+   [
+    101,
+    "                    continue",
+    "= 答案 L86。"
+   ],
+   [
+    102,
+    "                state = self.state[p]",
+    "= 答案 L87。"
+   ],
+   [
+    103,
+    "                if \"m\" not in state:",
+    "= 答案 L88。"
+   ],
+   [
+    104,
+    "                    state[\"m\"] = torch.zeros_like(p)",
+    "= 答案 L89。"
+   ],
+   [
+    105,
+    "                m = state[\"m\"]",
+    "= 答案 L90。"
+   ],
+   [
+    106,
+    "                m.mul_(mu).add_(p.grad)",
+    "= 答案 L91。和 TODO 1 的第一行一样。"
+   ],
+   [
+    107,
+    "                u = p.grad + mu * m if group[\"nesterov\"] else m   # Nesterov：再往前看一步",
+    "= 答案 L92。"
+   ],
+   [
+    108,
+    "                scale = math.sqrt(max(1.0, p.shape[0] / p.shape[1]))",
+    "= 答案 L93。"
+   ],
+   [
+    109,
+    "                p.mul_(1 - lr * wd)",
+    "= 答案 L94。"
+   ],
+   [
+    110,
+    "                p.add_(newton_schulz(u), alpha=-lr * scale)",
+    "= 答案 L95。这里调用你写的 <code>newton_schulz<\/code>。"
+   ],
+   [
+    111,
+    "",
+    ""
+   ],
+   [
+    112,
+    "",
+    ""
+   ],
+   [
+    113,
+    "def split_params(model):",
+    "= 答案 L98。"
+   ],
+   [
+    114,
+    "    \"\"\"Muon 管 Block 里的矩阵（q、k、v、o、gate、up、down）；AdamW 管 embedding（也当 LM head）和 RMSNorm 的 g。\"\"\"",
+    "= 答案 L99。"
+   ],
+   [
+    115,
+    "    muon, rest = [], []",
+    "= 答案 L100。"
+   ],
+   [
+    116,
+    "    for name, p in model.named_parameters():",
+    "= 答案 L101。"
+   ],
+   [
+    117,
+    "        (muon if p.ndim == 2 and name.startswith(\"blocks.\") else rest).append(p)",
+    "= 答案 L102。"
+   ],
+   [
+    118,
+    "    return muon, rest",
+    "= 答案 L103。"
+   ],
+   [
+    119,
+    "",
+    ""
+   ],
+   [
+    120,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "TODO 4：wsd_lr",
+  "range": "骨架 L121 – L134 → 答案 L106 – L115",
+  "summary": "四段，八行。对应测试 <code>test_wsd_lr<\/code>：白板 1.5 节的设置，查 12 个步数；再查 decay_steps = 0 时一直是平台，第 1000 步（训练完）是 min_lr。",
+  "lines": [
+   [
+    121,
+    "def wsd_lr(step: int, max_lr: float, warmup: int, total: int, decay_steps: int, min_lr: float = 0.0) -> float:",
+    "= 答案 L106。"
+   ],
+   [
+    122,
+    "    \"\"\"WSD：预热（和 Day 6 一样）→ 平台（一直是 max_lr）→ 最后 decay_steps 步线性降到 min_lr。",
+    "和答案 L107 一样。"
+   ],
+   [
+    123,
+    "",
+    ""
+   ],
+   [
+    124,
+    "    例子（白板 1.5 节）：max_lr = 3e-3，warmup = 100，total = 1000，decay_steps = 200，min_lr = 3e-4：",
+    "白板 1.5 节的例子。"
+   ],
+   [
+    125,
+    "    第 50 步 1.53e-3，第 500 步 3e-3，第 800 步 3e-3，第 900 步 1.65e-3，第 999 步 3.135e-4，第 1000 步以后 3e-4。",
+    "（接上一行）写完拿来对。第 999 步是 3.135e-4：还差一步才到 min_lr。"
+   ],
+   [
+    126,
+    "    \"\"\"",
+    "docstring 结束。"
+   ],
+   [
+    127,
+    "    # TODO 4: 四段：",
+    "四段，每段一个 <code>return<\/code>。"
+   ],
+   [
+    128,
+    "    # 1) step < warmup：max_lr × (step + 1) / warmup（和 Day 6 的 lr_at 一样）",
+    "→ 答案 L108 – L109。",
+    "写成 <code>step <= warmup<\/code>：第 100 步变成 3e-3 × 101/100，测试报“第 100 步（平台开始）应该是 3.0000e-03，得到 3.0300e-03”（坑 8）。"
+   ],
+   [
+    129,
+    "    # 2) step >= total：min_lr",
+    "→ 答案 L110 – L111。"
+   ],
+   [
+    130,
+    "    # 3) 开始降之前（step < total − decay_steps）：max_lr",
+    "→ 答案 L112 – L114。",
+    "start 写成 <code>total - decay_steps + 1<\/code>：测试报“第 900 步（降到一半：3e-3 和 3e-4 的正中间）应该是 1.6500e-03，得到 1.6635e-03”（坑 8）。"
+   ],
+   [
+    131,
+    "    # 4) 最后 decay_steps 步：从 max_lr 线性降到 min_lr，走了几成就降几成",
+    "→ 答案 L115。",
+    "降的那段用余弦：第 900 步碰巧对，测试报“第 950 步（降了 3/4）应该是 9.7500e-04，得到 6.9541e-04”。忘了 min_lr（降到 0）：报“第 900 步……应该是 1.6500e-03，得到 1.5000e-03”（坑 9）。"
+   ],
+   [
+    132,
+    "    raise NotImplementedError",
+    "换成答案 L108 – L115。"
+   ],
+   [
+    133,
+    "",
+    ""
+   ],
+   [
+    134,
+    "",
+    ""
+   ]
+  ],
+  "callout": {
+   "type": "info",
+   "html": "<strong>测试挑的 12 个步数：<\/strong>0、50、99（预热的头、中、尾），100、500、799（平台），800、900、950、999（降的那段），1000、5000（训练完）。差一的写法几乎都卡在 0、100、800、900 这几个边界上；950 专门认“降的那段用了余弦”（余弦在正中间 900 和直线一样）。"
+  }
+ },
+ {
+  "title": "现成的：train_step",
+  "range": "骨架 L135 – L149 = 答案 L118 – L132",
+  "summary": "和答案一模一样，docstring 多了一句“整个函数是现成的”。三个优化器都靠它训练：<code>test_train_one_batch<\/code>、<code>test_runs_on_accelerator<\/code>。",
+  "lines": [
+   [
+    135,
+    "def train_step(model, opts, x, y, lr_scale: float, max_norm: float = 1.0) -> tuple[float, float]:",
+    "= 答案 L118。"
+   ],
+   [
+    136,
+    "    \"\"\"和 Day 6 的一样，只是可以有好几个优化器（Muon + AdamW）。每组参数第一次进来时记下自己的最大学习率，",
+    "= 答案 L119。"
+   ],
+   [
+    137,
+    "    以后每一步的学习率 = 最大学习率 × lr_scale（学习率表给的比例，0 到 1）。整个函数是现成的。\"\"\"",
+    "和答案 L120 一样，多一句：整个函数是现成的。"
+   ],
+   [
+    138,
+    "    for opt in opts:",
+    "= 答案 L121。"
+   ],
+   [
+    139,
+    "        for group in opt.param_groups:",
+    "= 答案 L122。"
+   ],
+   [
+    140,
+    "            group.setdefault(\"max_lr\", group[\"lr\"])",
+    "= 答案 L123。"
+   ],
+   [
+    141,
+    "            group[\"lr\"] = group[\"max_lr\"] * lr_scale",
+    "= 答案 L124。"
+   ],
+   [
+    142,
+    "    loss = cross_entropy(model(x), y)",
+    "= 答案 L125。"
+   ],
+   [
+    143,
+    "    for opt in opts:",
+    "= 答案 L126。"
+   ],
+   [
+    144,
+    "        opt.zero_grad(set_to_none=True)",
+    "= 答案 L127。"
+   ],
+   [
+    145,
+    "    loss.backward()",
+    "= 答案 L128。"
+   ],
+   [
+    146,
+    "    gnorm = clip_grad_norm(model.parameters(), max_norm)",
+    "= 答案 L129。"
+   ],
+   [
+    147,
+    "    for opt in opts:",
+    "= 答案 L130。"
+   ],
+   [
+    148,
+    "        opt.step()",
+    "= 答案 L131。"
+   ],
+   [
+    149,
+    "    return loss.item(), gnorm.item()",
+    "= 答案 L132。"
+   ]
+  ]
+ }
+];
+
+const PIT_SECTIONS = [
+ {
+  "title": "坑 1：SGD 的动量没记下来、方向反了、先后弄反",
+  "range": "答案 L26 – L27",
+  "summary": "两行代码，三种常见错。最隐蔽的是第一种：第一步完全对，第二步才露出来。✗ 是错误写法，≈ 是结果一样的另一种写法，✓ 是参考答案。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong><code>m = μ * m + g<\/code>：<\/strong>挂 2 个。第一步 m 本来是 0，算出来对；可本子里的 m 一直是 0，第二步又从 0 开始。<code>test_sgd_momentum_hand_example<\/code> 专门认出来：“第二步 w = −0.2：m 没有记下来。要原地改 self.state 里的 m（m.mul_(μ).add_(g)），写成 m = μ * m + g 只是换了一个新张量，下一步拿到的还是旧的”。和 <code>torch.optim.SGD<\/code> 走 10 步，差了 2.63e-01。可它还是在下降（就是没有动量的梯度下降），同一个 batch 训练 100 步那个测试过了。<br><strong><code>p = p - lr * m<\/code>：<\/strong>挂 3 个。参数也换成了新张量，模型里的参数一点没动：第一步“得到 0.0000”，同一个 batch 训练 100 步，交叉熵实测还是 4.192。<br><strong>符号反了：<\/strong>挂 3 个。“第一步 w 变成了 +0.1：方向反了，梯度下降是 w ← w − lr·m”。往上坡走，同一个 batch 训练 100 步，交叉熵实测 421,623。<br><strong>先更新、再攒动量：<\/strong>挂 3 个。第一步用的是还没加梯度的 m = 0，“得到 0.0000”；以后每一步都晚一拍。训练 100 步交叉熵 1.233，没到 0.5。"
+  },
+  "lines": [
+   [
+    "✗",
+    "m = group[\"momentum\"] * m + p.grad",
+    "名字 m 指向一个新张量，本子里的还是旧的。",
+    "标签页 4 第 1 节实测：<code>m = state['m']; m = 0.9 * m + 1<\/code> 以后，m 是 [1.]，<code>state['m']<\/code> 还是 [0.]；<code>m.mul_(0.9).add_(1)<\/code> 以后，<code>state['m']<\/code> 也是 [1.]，<code>m is state['m']<\/code> 是 True。"
+   ],
+   [
+    "✗",
+    "p = p - group[\"lr\"] * m",
+    "参数也一样：名字 p 换了一个新张量，模型里的参数没变。",
+    null
+   ],
+   [
+    "✗",
+    "p.add_(m, alpha=group[\"lr\"])",
+    "alpha 少了负号：往梯度的方向走，loss 越来越大。",
+    null
+   ],
+   [
+    "✗",
+    "p.add_(m, alpha=-group[\"lr\"])",
+    "这一行放到攒动量之前：用的是上一步的 m。",
+    null
+   ],
+   [
+    "≈",
+    "m = state[\"m\"] = group[\"momentum\"] * m + p.grad",
+    "换成新张量，再存回本子。13 个测试全过，只是每步多建一个张量。",
+    null
+   ],
+   [
+    "≈",
+    "p.sub_(group[\"lr\"] * m)",
+    "<code>sub_<\/code> 减去：和 <code>add_(m, alpha=-lr)<\/code> 一样。13 个全过。",
+    null
+   ],
+   [
+    "✓",
+    "m.mul_(group[\"momentum\"]).add_(p.grad)",
+    "原地改本子里的 m。",
+    null
+   ],
+   [
+    "✓",
+    "p.add_(m, alpha=-group[\"lr\"])",
+    "原地改参数，减号。",
+    null
+   ]
+  ]
+ },
+ {
+  "title": "坑 2：动量的几种“差不多”的公式",
+  "range": "答案 L26 – L27",
+  "summary": "动量有好几种写法，书上、论文里都见得到。今天要和 <code>torch.optim.SGD<\/code> 一样：m ← μ·m + g，w ← w − lr·m。最后一种学习率不变时一点不差，测试要让学习率每步都变才认得出来。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong>m 乘了 (1 − μ)：<\/strong>挂 2 个。这是 Adam 的 m 的写法，m 小了 10 倍：第一步“得到 −0.0100”（应该是 −0.1）。等于学习率小了 10 倍，所以同一个 batch 训练 100 步还是过了。<br><strong>先加再乘 m ← μ·(m + g)：<\/strong>挂 2 个，第一步“得到 −0.0900”。<br><strong>Nesterov：<\/strong>挂 2 个，第一步“得到 −0.1900”（g + μ·m = 1 + 0.9）。Muon 用 Nesterov，今天的 SGD 不用。<br><strong>学习率乘进动量：<\/strong>挂 1 个。学习率不变时，这种 m 正好是参考答案的 lr 倍，每一步走的一样：<code>test_sgd_momentum_matches_torch<\/code> 的前 10 步学习率不变，实测只差 1.2e-07（舍入误差），测得过。可 m 里存的是“已经乘过学习率的步子”，学习率一变，旧的步子不会跟着变。测试的后 10 步让学习率每步都变，就认出来了：“学习率每步在变（0.01、0.02……0.1）时，和 torch.optim.SGD 差了 9.67e-02。m 里只攒梯度（m ← μ·m + g），lr 在更新 w 时才乘；把 lr 乘进 m，学习率一变就不对了”。实测：梯度一直是 1，学习率第 2 步起从 0.1 降到 0.05，参考答案 w = −0.1、−0.195、−0.3305，这种写法 −0.1、−0.24、−0.416。<code>train_step<\/code> 每一步都改学习率（预热、余弦），测试那个 2 层小模型用预热 + 余弦训练 30 步，参数实测最多差 0.62。"
+  },
+  "lines": [
+   [
+    "✗",
+    "m.mul_(group[\"momentum\"]).add_(p.grad, alpha=1 - group[\"momentum\"])",
+    "m ← μ·m + (1 − μ)·g：梯度的平均，不是累加。",
+    "梯度一直是 1 时，m 最多到 1，不会涨到 10。"
+   ],
+   [
+    "✗",
+    "m.add_(p.grad).mul_(group[\"momentum\"])",
+    "m ← μ·(m + g)：这一步的梯度也被打了九折。",
+    null
+   ],
+   [
+    "✗",
+    "p.add_(p.grad + group[\"momentum\"] * m, alpha=-group[\"lr\"])",
+    "Nesterov：w ← w − lr·(g + μ·m)。",
+    null
+   ],
+   [
+    "✗",
+    "m.mul_(group[\"momentum\"]).add_(p.grad, alpha=group[\"lr\"])",
+    "m ← μ·m + lr·g……",
+    "学习率不变时，这种 m 正好是参考答案的 lr 倍，两边每一步走的一样。"
+   ],
+   [
+    "✗",
+    "p.sub_(m)",
+    "……w ← w − m。学习率一变就不一样了。",
+    "预热：学习率 10 步从 0.01 涨到 0.1，梯度一直是 1。第 2 步参考答案走 0.038，这种写法走 0.029；第 10 步 0.651 对 0.414：前面小学习率的步子还留在 m 里。"
+   ],
+   [
+    "✓",
+    "m.mul_(group[\"momentum\"]).add_(p.grad)",
+    "m 只攒梯度。",
+    null
+   ],
+   [
+    "✓",
+    "p.add_(m, alpha=-group[\"lr\"])",
+    "学习率在这里乘：用的是这一步的学习率。",
+    null
+   ]
+  ]
+ },
+ {
+  "title": "坑 3：偏差修正和步数 t",
+  "range": "答案 L46 – L53",
+  "summary": "m、v 从 0 开始，开头偏小，所以要除以 (1 − βᵗ)。t 从 1 开始，每个参数自己数。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong>没有偏差修正：<\/strong>挂 2 个。<code>test_adamw_hand_example<\/code> 报“第一步走了 0.0316 = 0.01 × 0.1 / √0.001：少了偏差修正。m̂ = m / (1 − β1^t)，v̂ = v / (1 − β2^t)，t 从 1 开始”。和 <code>torch.optim.AdamW<\/code> 走 10 步差了 5.46e-01。<br><strong>v̂ 也除以 (1 − β1ᵗ)：<\/strong>挂 2 个。v̂ = 0.001 g² / 0.1 = 0.01 g²，第一步每个参数走 0.1，实测“得到 [−0.1, 0.09999, −0.1]”，大了 10 倍。<br><strong><code>m.div_(…)<\/code> 原地除：<\/strong>挂 4 个。本子里的 m 也被改了，下一步在改过的 m 上再攒。测试报“m = 0.9 × 0 + 0.1 × g = [0.05, −0.0001, 2.0]，得到 [0.5, −0.001…, 20.0]”；10 步以后和 <code>torch.optim.AdamW<\/code> 差了 77。<br><strong>t 从 0 开始（先用、后加一）：<\/strong>挂 6 个。第一步除以 1 − β⁰ = 0，m̂、v̂ 都是 0 / 0：“得到 [nan, nan, nan]”。连 Muon 那几个测试也挂了：Muon 训练时 embedding 和 RMSNorm 归 AdamW 管。<br><strong>t 从 1 开始又加一（第一步 t = 2）：<\/strong>挂 2 个，第一步“得到 [−0.00744, 0.00744, −0.00744]”：修正不够，步子小了。<br><strong>t 存在 <code>group<\/code> 里：<\/strong>挂 2 个。一组参数共用一个 t，每个参数都加一次。手算的例子只有一个参数，步子是对的，可测试还查了本子：“第一步以后 self.state[p][\"t\"] 应该是 1”。小模型几十个参数，第 k 个参数第一步就用 t = k，和 <code>torch.optim.AdamW<\/code> 差了 1.59e-01。"
+  },
+  "lines": [
+   [
+    "✗",
+    "m_hat = m",
+    "不修正……",
+    null
+   ],
+   [
+    "✗",
+    "v_hat = v",
+    "……第一步 m = 0.1 g、√v = 0.0316 |g|，走 0.01 × 0.1 / 0.0316 = 0.0316。",
+    "白板 1.3 节：开头的步子大了 3 倍多。"
+   ],
+   [
+    "✗",
+    "v_hat = v / (1 - b1 ** t)",
+    "v̂ 用了 β1。",
+    null
+   ],
+   [
+    "✗",
+    "m_hat = m.div_(1 - b1 ** t)",
+    "原地除：本子里的 m 被放大了 10 倍。",
+    null
+   ],
+   [
+    "✗",
+    "state[\"t\"] += 1   # 放到 L54 后面",
+    "先用 t = 0，再加一。",
+    null
+   ],
+   [
+    "✗",
+    "state[\"t\"], state[\"m\"], state[\"v\"] = 1, torch.zeros_like(p), torch.zeros_like(p)",
+    "从 1 开始，L47 又加一：第一步 t = 2。",
+    null
+   ],
+   [
+    "✗",
+    "group[\"t\"] = group.get(\"t\", 0) + 1",
+    "t 存在组里：每个参数都加一次。",
+    null
+   ],
+   [
+    "✓",
+    "m_hat = m / (1 - b1 ** t)",
+    "新张量，本子里的 m 不变。",
+    null
+   ],
+   [
+    "✓",
+    "v_hat = v / (1 - b2 ** t)",
+    "v̂ 用 β2。",
+    null
+   ]
+  ]
+ },
+ {
+  "title": "坑 4：一步更新：eps 的位置、g²、符号、原地",
+  "range": "答案 L50 – L54",
+  "summary": "公式里每一项都能写错。eps 那两种最难看出来：只差一点点，或者只在梯度是 0 时才出事。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong>eps 放进开方里 √(v̂ + eps)：<\/strong>挂 2 个。参数 2 的梯度是 0.001，v̂ = 1e-6，√(1e-6 + 1e-8) 比 √1e-6 大 0.5%，第一步只走 0.00995。测试专门认出来：“梯度小的那个参数只走了 0.00995：eps 加错了地方。是 √v̂ + eps（开方以后再加），不是 √(v̂ + eps)”。和 <code>torch.optim.AdamW<\/code> 走 10 步差了 5.23e-02。<br><strong>忘了 eps：<\/strong>挂 2 个。梯度不是 0 时几乎一样（10 步只差 2.87e-03）；梯度是 0 时 m̂ / √v̂ = 0 / 0：<code>test_adamw_weight_decay<\/code> 报“应该是 [3.8, −0.19]，得到 [nan, nan]”。从来没收到过梯度的元素（m、v 都还是 0），一更新就是 0 / 0。<br><strong>v 攒 g 不攒 g²：<\/strong>挂 5 个。v 有负数，开方是 nan：“得到 [−0.00707, nan, −0.04472]”。<br><strong>符号反了：<\/strong>挂 4 个。“方向和梯度相反：应该是 [−0.01, +0.01, −0.01]，得到 [0.0099…, −0.0099…, 0.0099…]”；同一个 batch 训练 100 步，交叉熵实测 124.5。<br><strong><code>m = b1 * m + (1 - b1) * g<\/code>：<\/strong>挂 3 个。本子里的 m 一直是 0：“得到 [0.0, 0.0, 0.0]”。每一步的 m 都是 0.1 g，只看这一步的梯度；修正以后第一步是 g，以后越来越接近 0.1 g，步子慢慢变成十分之一。所以第一步的步子对，同一个 batch 训练 100 步只差一点（0.504，门槛 0.5）。"
+  },
+  "lines": [
+   [
+    "✗",
+    "p.sub_(lr * m_hat / (v_hat + eps).sqrt())",
+    "eps 在开方里面。",
+    "v̂ = 1e-6 时实测 0.01 × 1e-3 / √(1e-6 + 1e-8) = 0.00995。梯度越小，差得越多。"
+   ],
+   [
+    "✗",
+    "p.sub_(lr * m_hat / v_hat.sqrt())",
+    "没有 eps。",
+    null
+   ],
+   [
+    "✗",
+    "v.mul_(b2).add_(g, alpha=1 - b2)",
+    "攒的是 g。",
+    null
+   ],
+   [
+    "✗",
+    "p.add_(lr * m_hat / (v_hat.sqrt() + eps))",
+    "加号：往上坡走。",
+    null
+   ],
+   [
+    "✗",
+    "m = b1 * m + (1 - b1) * g",
+    "换成新张量，本子里的 m 没变。",
+    null
+   ],
+   [
+    "≈",
+    "p.addcdiv_(m_hat, v_hat.sqrt().add_(eps), value=-lr)",
+    "<code>addcdiv_<\/code>：p += value × m̂ / 分母，一个函数做完。13 个全过。",
+    null
+   ],
+   [
+    "≈",
+    "v.mul_(b2).addcmul_(g, g, value=1 - b2)",
+    "<code>addcmul_<\/code>：v += value × g × g，不用先建 g * g。13 个全过。",
+    null
+   ],
+   [
+    "≈",
+    "m.lerp_(g, 1 - b1)",
+    "<code>lerp_<\/code>（线性插值）：m ← m + (1 − β1)·(g − m) = β1·m + (1 − β1)·g。13 个全过。",
+    null
+   ],
+   [
+    "≈",
+    "step_size = lr / (1 - b1 ** t)",
+    "<code>torch.optim.AdamW<\/code> 的写法：m 的修正并进步长……",
+    null
+   ],
+   [
+    "≈",
+    "denom = v.sqrt() / math.sqrt(1 - b2 ** t) + eps",
+    "……v 的修正放在开方以后……",
+    null
+   ],
+   [
+    "≈",
+    "p.addcdiv_(m, denom, value=-step_size)",
+    "……一次更新。数学上一样，13 个全过。",
+    null
+   ],
+   [
+    "✓",
+    "p.sub_(lr * m_hat / (v_hat.sqrt() + eps))",
+    "开方以后再加 eps；减号。",
+    null
+   ]
+  ]
+ },
+ {
+  "title": "坑 5：权重衰减：L2、没乘 lr、忘了、先后",
+  "range": "答案 L49",
+  "summary": "AdamW 的“W”只有一行，测试用一个很干净的例子查它：梯度是 0，lr = 0.1，wd = 0.5，w = [4, −0.2] 应该变成 [3.8, −0.19]。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong>写成 L2（加到梯度上）：<\/strong>挂 2 个。λ·w = [2, −0.1] 被 Adam 除成 ±1，每个参数都走 0.1：测试报“w 变成了 [3.9, −0.1]：weight_decay × w 被当成了梯度（L2），又被 Adam 除成了 ±lr。AdamW 是直接缩小参数：w ← w × (1 − lr × weight_decay)”。−0.2 一步缩了一半，4 只缩了 2.5%：小的参数反而缩得狠。<br><strong>没乘 lr：<\/strong>挂 2 个。“w 缩小了一半：比例是 1 − lr × weight_decay，不是 1 − weight_decay”。<code>train_optim.py<\/code> 里 wd = 0.01，每步缩 1%，100 步就缩到 0.37 倍。<br><strong>忘了衰减：<\/strong>挂 2 个。“梯度是 0，参数一点没变：忘了权重衰减 w ← w × (1 − lr × weight_decay)”。<br><strong>先更新、后衰减：<\/strong>只挂 1 个（<code>test_adamw_matches_torch<\/code>，10 步差了 1.09e-03）。梯度是 0 时先后一样，所以 <code>test_adamw_weight_decay<\/code> 过了。差别是衰减乘在“更新以后”的参数上，<code>torch.optim.AdamW<\/code> 是先衰减。"
+  },
+  "lines": [
+   [
+    "✗",
+    "g = g + wd * p",
+    "L2：衰减加到梯度上，再交给 Adam。",
+    "标签页 4 第 3 节实测：梯度 [2, −0.1] 交给 Adam，第一步 w = [3.9, −0.1]。"
+   ],
+   [
+    "✗",
+    "p.mul_(1 - wd)",
+    "没乘 lr：wd = 0.5 一步缩掉一半。",
+    null
+   ],
+   [
+    "✗",
+    "p.mul_(1 - lr * wd)   # 放到 L54 后面",
+    "先更新、后衰减。",
+    null
+   ],
+   [
+    "≈",
+    "p.sub_(lr * wd * p)",
+    "w ← w − lr·wd·w，就是乘 (1 − lr·wd)。13 个全过。",
+    null
+   ],
+   [
+    "✓",
+    "p.mul_(1 - lr * wd)",
+    "第一件事：先缩小。",
+    "连着 10 步梯度都是 0：实测 [2.3949, −0.1197]，正好是 0.95¹⁰ = 0.599 倍。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 6：Newton–Schulz 的第一步：除以长度",
+  "range": "答案 L63",
+  "summary": "除以长度是为了让所有奇异值都 ≤ 1：多项式 a·s + b·s³ + c·s⁵ 只在 0 到 1 附近好用，s 一大，s⁵ 就炸了。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong>不除：<\/strong>挂 2 个。diag(3, 0.1) 实测得 nan，测试报“结果炸了：迭代之前要先除以 G.norm()，奇异值都小于等于 1，迭代才收得住”。Muon 的测试差了 19.3%：真的梯度本来就小（测试的小模型第 1 层，最大的奇异值实测 0.02 到 0.14），不除也炸不了；可也就没有被“除以长度”放大，小的奇异值 5 轮拉不上来。q_proj 最小的那个，参考答案拉到 0.158，不除只有 0.023。<br><strong>除以最大的元素：<\/strong>挂 4 个。diag(3, 0.1) 碰巧和除以长度差不多（实测 diag(0.6964, 1.1286)），手算那一关过了。随机的 [24, 64] 矩阵：最大的元素 4.10，长度 40.3，最大的奇异值 12.6；除以 4.10 以后最大的奇异值还有 3.07，炸成 nan：“(24, 64) 的矩阵和参考写法差了 nan”。<br><strong>不写 clamp：<\/strong>挂 1 个。只有 G 全是 0 时不一样：参考答案得 0，这种写法 0 / 0 得 nan（实测）。<code>test_newton_schulz<\/code> 专门喂了一个全 0 的矩阵：“G 全是 0 时应该得到全 0，得到了 nan：除以长度时要 clamp(min=eps)，不然是 0 / 0”。<br><strong>原地除 <code>G /= …<\/code>：<\/strong>挂 1 个。算出来的结果是对的，可它把调用者的矩阵改了：实测 G 的长度从 4.99 变成 1.0。<code>test_newton_schulz<\/code> 调用前先 clone 一份，调用后比一比：“newton_schulz 改掉了传进来的 G：第一步要写 X = G / ……，得到一个新张量，不能原地除（G /= ……）”。为什么要紧：Muon 用 Nesterov 时传进来的 u 是新算的（L92），改了也没事；<code>Muon(..., nesterov=False)<\/code> 时传进来的就是本子里的动量 m，每一步都被缩成长度 1：测试那个小模型走 3 步，更新实测差 29%，动量的长度 3.74 对 1.27。"
+  },
+  "lines": [
+   [
+    "✗",
+    "X = G",
+    "不除。",
+    "s = 3 时 c·s⁵ = 2.0315 × 243 = 494，一轮就离谱了。"
+   ],
+   [
+    "✗",
+    "X = G / G.abs().max().clamp(min=eps)",
+    "除以最大的元素：它可能比最大的奇异值小很多。",
+    null
+   ],
+   [
+    "✗",
+    "X = G / G.norm()",
+    "不写 clamp：G 全是 0 时 0 / 0。",
+    null
+   ],
+   [
+    "✗",
+    "G /= G.norm().clamp(min=eps)",
+    "原地除：把传进来的矩阵改了……",
+    null
+   ],
+   [
+    "✗",
+    "X = G",
+    "……再拿它迭代。",
+    null
+   ],
+   [
+    "≈",
+    "X = G / (G.norm() + eps)",
+    "加 eps 代替 clamp。13 个全过：长度很少小到 1e-7。",
+    null
+   ],
+   [
+    "✓",
+    "X = G / G.norm().clamp(min=eps)",
+    "新张量，G 不变；全是 0 时得 0。",
+    "长度（Frobenius 范数）= √(所有奇异值的平方和) ≥ 最大的奇异值。diag(3, 0.1)：3.0017。"
+   ]
+  ]
+ },
+ {
+  "title": "坑 7：Newton–Schulz 的迭代：乘的顺序、转置、系数、轮数",
+  "range": "答案 L64 – L70",
+  "summary": "形状写错的当场报错；系数、轮数写错的，白板那张表就对不上。转置那几种是等价的：只影响快慢。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong>乘反了 <code>X @ (b·A + c·A·A)<\/code>：<\/strong>挂 4 个。方的矩阵碰巧对（diag 矩阵乘法可以交换），宽的当场报错：“(24, 64) 的矩阵算不下去（mm: mat1 and mat2 shapes cannot be multiplied (24x64 and 24x…）：A = X·Xᵀ 是方的，(b·A + c·A·A) 要乘在 X 的左边”。<br><strong>A = Xᵀ·X：<\/strong>挂 4 个，报错和上一种一样（实测是 (64x64 and 24x64)）：A 变成 [列, 列]，还是乘在左边，形状对不上。注意测试的提示说的是“要乘在 X 的左边”，这里其实是 A 写反了。<br><strong>b、c 用反了：<\/strong>挂 4 个。多项式变成 a·s + c·s³ + b·s⁵，s = 1 时 3.4445 + 2.0315 − 4.775 = 0.70，看着还行，可中间会冲到很大：diag(3, 0.1) 实测出了 −inf 和 1.4e7，测试报“结果炸了”。<br><strong>多迭代一轮：<\/strong>挂 2 个。“应该是 diag(0.697, 1.129)（白板 1.4 节的表），得到 [[1.1181, 0.0], [0.0, 0.7433]]”。奇异值在 0.7 和 1.1 之间来回跳，多一轮就跳到另一边。Muon 的测试差了 31.4%。<br><strong>转置了忘了转回来：<\/strong>挂 4 个。“形状不变，应该是 (64, 24)，得到 (24, 64)”。<br><strong>用 SVD 直接算 U·Vᵀ：<\/strong>挂 3 个。违反规则（“newton_schulz 里用了 torch.linalg.svd”）；而且奇异值正好是 1，测试的 diag(0.697, 1.129) 对不上（“得到 [[1.0, 0.0], [0.0, 1.0]]”），和 <code>torch.optim.Muon<\/code> 差 20.6%。<br><strong>在函数里 <code>from torch.linalg import svd<\/code>，再调用 <code>svd(G)<\/code>：<\/strong>一样挂这 3 个。代码里看不到 <code>torch.linalg.svd<\/code> 这几个字，可 <code>test_no_forbidden_apis<\/code> 连函数里的 import 也查，报“newton_schulz 里导入了 torch.linalg.svd”。"
+  },
+  "lines": [
+   [
+    "✗",
+    "X = a * X + X @ (b * A + c * A @ A)",
+    "乘在右边。",
+    null
+   ],
+   [
+    "✗",
+    "A = X.T @ X",
+    "A 写成 Xᵀ·X，乘法还在左边。",
+    null
+   ],
+   [
+    "✗",
+    "X = a * X + (c * A + b * A @ A) @ X",
+    "b、c 换了位置。",
+    null
+   ],
+   [
+    "✗",
+    "for _ in range(steps + 1):",
+    "多一轮。",
+    "标签页 4 第 4 节：10 轮实测 diag(1.1246, 0.7514)，也不是 1：这些系数是为“5 轮”挑的。"
+   ],
+   [
+    "✗",
+    "return X",
+    "高的转置了，没转回来。",
+    null
+   ],
+   [
+    "✗",
+    "U, S, Vh = torch.linalg.svd(G, full_matrices=False)",
+    "用 SVD……",
+    null
+   ],
+   [
+    "✗",
+    "return U @ Vh",
+    "……直接得到 U·Vᵀ。规则不许，而且 GPU 上 SVD 很慢。",
+    null
+   ],
+   [
+    "✗",
+    "from torch.linalg import svd",
+    "换个写法：在函数里导入……",
+    null
+   ],
+   [
+    "✗",
+    "U, S, Vh = svd(G, full_matrices=False)",
+    "……再调用。测试连函数里的 import 也查，照样认出来。",
+    null
+   ],
+   [
+    "≈",
+    "tall = False",
+    "不转置：高的矩阵也直接算。13 个全过，只是 A 大：[352, 128] 时每轮乘法多 5.5 倍。",
+    null
+   ],
+   [
+    "≈",
+    "tall = G.shape[0] < G.shape[1]",
+    "条件写反：宽的反而转成高的。13 个全过，宽的那些变慢了。",
+    null
+   ],
+   [
+    "≈",
+    "A = X.T @ X",
+    "A 写成 Xᵀ·X……",
+    null
+   ],
+   [
+    "≈",
+    "X = a * X + X @ (b * A + c * A @ A)",
+    "……多项式就乘在右边。两处一起改，数学上一样，13 个全过。",
+    null
+   ],
+   [
+    "≈",
+    "X = a * X + b * A @ X + c * A @ A @ X",
+    "拆开写。13 个全过。",
+    null
+   ],
+   [
+    "✓",
+    "X = a * X + (b * A + c * A @ A) @ X",
+    "A = X·Xᵀ，乘在左边。",
+    null
+   ]
+  ]
+ },
+ {
+  "title": "坑 8：WSD 的边界：差一",
+  "range": "答案 L108 – L115",
+  "summary": "四段之间有三个边界：预热到平台（100）、平台到降（800）、降到训练完（1000）。测试在每个边界两边都放了一个步数。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong>预热少了 +1：<\/strong>“第 0 步（预热第一步：3e-3 × 1/100）应该是 3.0000e-05，得到 0.0000e+00”。第 0 步学习率是 0，白走一步。<br><strong><code>step <= warmup<\/code>：<\/strong>“第 100 步（平台开始）应该是 3.0000e-03，得到 3.0300e-03”。<br><strong>start 多了 1：<\/strong>“第 900 步（降到一半：3e-3 和 3e-4 的正中间）应该是 1.6500e-03，得到 1.6635e-03”。<br><strong>多走一步 (step − start + 1)：<\/strong>“第 800 步（开始降：第 800 步还是 max_lr）应该是 3.0000e-03，得到 2.9865e-03”。<br><strong>除以 decay_steps − 1：<\/strong>想让第 999 步正好到 min_lr，“第 900 步……得到 1.6432e-03”。<br><strong>先算比例、再判断：<\/strong>decay_steps = 0 时除以 0，实测报 <code>ZeroDivisionError: division by zero<\/code>。<br><strong><code>step > total<\/code>：<\/strong>第 1000 步没被 L110 拦住，走到 L115：(1000 − 800) / 200 = 1，正好是 min_lr，碰巧对。只有 decay_steps = 0 且 step = total 时不一样：start = 1000，L115 除以 0。测试专门查了 <code>wsd_lr(1000, 1.0, 100, 1000, 0, 0.1)<\/code>：“decay_steps = 0、第 1000 步（训练完）时除以了 0：step >= total 就该直接返回 min_lr，这个判断要放在算降的那一段之前，而且是 >=”。<br>以上每一种都只挂 <code>test_wsd_lr<\/code> 这 1 个。"
+  },
+  "lines": [
+   [
+    "✗",
+    "return max_lr * step / warmup",
+    "第 0 步是 0。",
+    null
+   ],
+   [
+    "✗",
+    "if step <= warmup:",
+    "第 warmup 步还算预热：多涨了一格。",
+    null
+   ],
+   [
+    "✗",
+    "start = total - decay_steps + 1",
+    "晚一步开始降。",
+    null
+   ],
+   [
+    "✗",
+    "return max_lr + (min_lr - max_lr) * (step - start + 1) / decay_steps",
+    "第 start 步就开始降了。",
+    null
+   ],
+   [
+    "✗",
+    "return max_lr + (min_lr - max_lr) * (step - start) / (decay_steps - 1)",
+    "第 999 步正好到 min_lr，可每一步都降快了一点。",
+    null
+   ],
+   [
+    "✗",
+    "frac = (step - start) / decay_steps",
+    "先算比例：decay_steps = 0 时当场除以 0。",
+    null
+   ],
+   [
+    "✗",
+    "if step > total:",
+    "第 total 步交给 L115 算。",
+    null
+   ],
+   [
+    "≈",
+    "if step <= start:",
+    "第 800 步走平台，返回 max_lr；L115 在第 800 步算出来也是 max_lr。13 个全过。",
+    null
+   ],
+   [
+    "≈",
+    "if step >= total: return min_lr   # 放到预热前面",
+    "先判断训练完，再判断预热。warmup ≤ total 时一样，13 个全过。",
+    null
+   ],
+   [
+    "✓",
+    "return max_lr * (step + 1) / warmup",
+    "第 0 步就是 max_lr / warmup。",
+    null
+   ],
+   [
+    "✓",
+    "if step >= total:",
+    "第 total 步起是 min_lr。",
+    null
+   ],
+   [
+    "✓",
+    "start = total - decay_steps",
+    "第 800 步开始降。",
+    null
+   ]
+  ]
+ },
+ {
+  "title": "坑 9：WSD 降的那一段：余弦、忘了 min_lr",
+  "range": "答案 L115",
+  "summary": "降的那段是直线，从 max_lr 到 min_lr。测试的第 950 步专门认余弦：在正中间（第 900 步）余弦和直线一样。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong>降的那段用余弦：<\/strong>挂 1 个。第 900 步碰巧对，测试报“第 950 步（降了 3/4）应该是 9.7500e-04，得到 6.9541e-04”。余弦也是一种合理的降法（白板说差别不大），只是今天约定用直线。<br><strong>降到 0：<\/strong>挂 1 个。“第 900 步（降到一半：3e-3 和 3e-4 的正中间）应该是 1.6500e-03，得到 1.5000e-03”。"
+  },
+  "lines": [
+   [
+    "✗",
+    "return min_lr + (max_lr - min_lr) * 0.5 * (1 + math.cos(math.pi * (step - start) / decay_steps))",
+    "余弦降。",
+    "标签页 5 的实验 D 可以切换“直线 / 余弦”看两条线差在哪。"
+   ],
+   [
+    "✗",
+    "return max_lr * (1 - (step - start) / decay_steps)",
+    "忘了 min_lr，降到 0。",
+    null
+   ],
+   [
+    "≈",
+    "return min_lr + (max_lr - min_lr) * (total - step) / decay_steps",
+    "从 min_lr 往回算：还剩几成，就比 min_lr 高几成。13 个全过。",
+    null
+   ],
+   [
+    "✓",
+    "return max_lr + (min_lr - max_lr) * (step - start) / decay_steps",
+    "走了几成，就降几成。",
+    null
+   ]
+  ]
+ },
+ {
+  "title": "58 种改法一览",
+  "range": "全部实测",
+  "summary": "每一种都是把参考答案改一处（或者换一种写法），放到临时目录，再跑 <code>pytest test_optim.py<\/code>（这台 Mac 有 MPS，13 个测试都跑）。“挂的测试”一栏省略了 <code>test_<\/code> 前缀和后半截名字。参考答案 13 个全过。<strong>58 种改法里 43 种测试会挂<\/strong>；15 种是等价写法（蓝底），全过；错误写法全都测得出来：没有一种是错的却全过。",
+  "callout": {
+   "type": "info",
+   "html": "<table class='mini-table'><tr><th>改法<\/th><th style='white-space:nowrap'>答案的行<\/th><th>坑<\/th><th style='white-space:nowrap'>挂几个<\/th><th>挂的测试<\/th><\/tr><tr><td>m = μ·m + g：换了新张量，没原地改<\/td><td style='white-space:nowrap'>L26<\/td><td class='mono'>1<\/td><td class='mono'>2<\/td><td>sgd_hand、sgd_torch<\/td><\/tr><tr><td>符号反了：w ← w + lr·m<\/td><td style='white-space:nowrap'>L27<\/td><td class='mono'>1<\/td><td class='mono'>3<\/td><td>sgd_hand、sgd_torch、batch[SGD]<\/td><\/tr><tr><td>先更新参数、再攒动量（用的是上一步的 m）<\/td><td style='white-space:nowrap'>L26–L27<\/td><td class='mono'>1<\/td><td class='mono'>3<\/td><td>sgd_hand、sgd_torch、batch[SGD]<\/td><\/tr><tr><td>p = p − lr·m：参数也换成了新张量<\/td><td style='white-space:nowrap'>L27<\/td><td class='mono'>1<\/td><td class='mono'>3<\/td><td>sgd_hand、sgd_torch、batch[SGD]<\/td><\/tr><tr class='hit'><td>m 换成新张量，再存回 self.state（等价）<\/td><td style='white-space:nowrap'>L26<\/td><td class='mono'>1<\/td><td class='mono'>0<\/td><td>（全过）<\/td><\/tr><tr class='hit'><td>p.sub_(lr * m)（等价）<\/td><td style='white-space:nowrap'>L27<\/td><td class='mono'>1<\/td><td class='mono'>0<\/td><td>（全过）<\/td><\/tr><tr><td>m 乘了 (1 − μ)：m ← μ·m + (1 − μ)·g<\/td><td style='white-space:nowrap'>L26<\/td><td class='mono'>2<\/td><td class='mono'>2<\/td><td>sgd_hand、sgd_torch<\/td><\/tr><tr><td>先加再乘：m ← μ·(m + g)<\/td><td style='white-space:nowrap'>L26<\/td><td class='mono'>2<\/td><td class='mono'>2<\/td><td>sgd_hand、sgd_torch<\/td><\/tr><tr><td>用了 Nesterov：w ← w − lr·(g + μ·m)<\/td><td style='white-space:nowrap'>L27<\/td><td class='mono'>2<\/td><td class='mono'>2<\/td><td>sgd_hand、sgd_torch<\/td><\/tr><tr><td>学习率乘进动量：m ← μ·m + lr·g；w ← w − m<\/td><td style='white-space:nowrap'>L26–L27<\/td><td class='mono'>2<\/td><td class='mono'>1<\/td><td>sgd_torch<\/td><\/tr><tr><td>没有偏差修正<\/td><td style='white-space:nowrap'>L52–L53<\/td><td class='mono'>3<\/td><td class='mono'>2<\/td><td>adamw_hand、adamw_torch<\/td><\/tr><tr><td>t 从 0 开始：先用、后加一<\/td><td style='white-space:nowrap'>L47<\/td><td class='mono'>3<\/td><td class='mono'>6<\/td><td>adamw_hand、adamw_decay、adamw_torch、batch[AdamW]、batch[Muon]、accelerator<\/td><\/tr><tr><td>t 从 1 开始又加一：第一步 t = 2<\/td><td style='white-space:nowrap'>L46<\/td><td class='mono'>3<\/td><td class='mono'>2<\/td><td>adamw_hand、adamw_torch<\/td><\/tr><tr><td>t 存在 group 里：每个参数都加一次<\/td><td style='white-space:nowrap'>L47–L48<\/td><td class='mono'>3<\/td><td class='mono'>2<\/td><td>adamw_hand、adamw_torch<\/td><\/tr><tr><td>v̂ 写成除以 (1 − β1^t)<\/td><td style='white-space:nowrap'>L53<\/td><td class='mono'>3<\/td><td class='mono'>2<\/td><td>adamw_hand、adamw_torch<\/td><\/tr><tr><td>m̂ 原地除：m.div_(1 − β1^t)<\/td><td style='white-space:nowrap'>L52<\/td><td class='mono'>3<\/td><td class='mono'>4<\/td><td>adamw_hand、adamw_torch、batch[AdamW]、batch[Muon]<\/td><\/tr><tr><td>eps 放进开方里：√(v̂ + eps)<\/td><td style='white-space:nowrap'>L54<\/td><td class='mono'>4<\/td><td class='mono'>2<\/td><td>adamw_hand、adamw_torch<\/td><\/tr><tr><td>v 攒的是 g，不是 g²<\/td><td style='white-space:nowrap'>L51<\/td><td class='mono'>4<\/td><td class='mono'>5<\/td><td>adamw_hand、adamw_torch、batch[AdamW]、batch[Muon]、accelerator<\/td><\/tr><tr><td>m = β1·m + (1 − β1)·g：没原地改<\/td><td style='white-space:nowrap'>L50<\/td><td class='mono'>4<\/td><td class='mono'>3<\/td><td>adamw_hand、adamw_torch、batch[AdamW]<\/td><\/tr><tr><td>忘了 eps<\/td><td style='white-space:nowrap'>L54<\/td><td class='mono'>4<\/td><td class='mono'>2<\/td><td>adamw_decay、adamw_torch<\/td><\/tr><tr><td>符号反了：w ← w + lr·m̂ / (√v̂ + eps)<\/td><td style='white-space:nowrap'>L54<\/td><td class='mono'>4<\/td><td class='mono'>4<\/td><td>adamw_hand、adamw_torch、batch[AdamW]、batch[Muon]<\/td><\/tr><tr class='hit'><td>addcdiv_ 一行更新（等价）<\/td><td style='white-space:nowrap'>L54<\/td><td class='mono'>4<\/td><td class='mono'>0<\/td><td>（全过）<\/td><\/tr><tr class='hit'><td>addcmul_ 攒 g²（等价）<\/td><td style='white-space:nowrap'>L51<\/td><td class='mono'>4<\/td><td class='mono'>0<\/td><td>（全过）<\/td><\/tr><tr class='hit'><td>m.lerp_(g, 1 − β1)（等价）<\/td><td style='white-space:nowrap'>L50<\/td><td class='mono'>4<\/td><td class='mono'>0<\/td><td>（全过）<\/td><\/tr><tr class='hit'><td>torch 的写法：修正量并进步长（等价）<\/td><td style='white-space:nowrap'>L52–L54<\/td><td class='mono'>4<\/td><td class='mono'>0<\/td><td>（全过）<\/td><\/tr><tr><td>权重衰减写成 L2：g ← g + wd·w<\/td><td style='white-space:nowrap'>L49<\/td><td class='mono'>5<\/td><td class='mono'>2<\/td><td>adamw_decay、adamw_torch<\/td><\/tr><tr><td>衰减没乘 lr：w ← w × (1 − wd)<\/td><td style='white-space:nowrap'>L49<\/td><td class='mono'>5<\/td><td class='mono'>2<\/td><td>adamw_decay、adamw_torch<\/td><\/tr><tr><td>忘了权重衰减<\/td><td style='white-space:nowrap'>L49<\/td><td class='mono'>5<\/td><td class='mono'>2<\/td><td>adamw_decay、adamw_torch<\/td><\/tr><tr><td>先更新、后衰减<\/td><td style='white-space:nowrap'>L49、L54<\/td><td class='mono'>5<\/td><td class='mono'>1<\/td><td>adamw_torch<\/td><\/tr><tr class='hit'><td>衰减写成 p.sub_(lr * wd * p)（等价）<\/td><td style='white-space:nowrap'>L49<\/td><td class='mono'>5<\/td><td class='mono'>0<\/td><td>（全过）<\/td><\/tr><tr><td>没先除以长度<\/td><td style='white-space:nowrap'>L63<\/td><td class='mono'>6<\/td><td class='mono'>2<\/td><td>newton_schulz、muon_torch<\/td><\/tr><tr><td>除以最大的元素，不是长度<\/td><td style='white-space:nowrap'>L63<\/td><td class='mono'>6<\/td><td class='mono'>4<\/td><td>newton_schulz、muon_torch、batch[Muon]、accelerator<\/td><\/tr><tr><td>不写 clamp：G / G.norm()<\/td><td style='white-space:nowrap'>L63<\/td><td class='mono'>6<\/td><td class='mono'>1<\/td><td>newton_schulz<\/td><\/tr><tr class='hit'><td>除以 (G.norm() + eps)（等价）<\/td><td style='white-space:nowrap'>L63<\/td><td class='mono'>6<\/td><td class='mono'>0<\/td><td>（全过）<\/td><\/tr><tr><td>原地除：G /= G.norm()<\/td><td style='white-space:nowrap'>L63<\/td><td class='mono'>6<\/td><td class='mono'>1<\/td><td>newton_schulz<\/td><\/tr><tr><td>乘反了：X @ (b·A + c·A·A)<\/td><td style='white-space:nowrap'>L69<\/td><td class='mono'>7<\/td><td class='mono'>4<\/td><td>newton_schulz、muon_torch、batch[Muon]、accelerator<\/td><\/tr><tr class='hit'><td>不转置（高的矩阵也直接算）（等价）<\/td><td style='white-space:nowrap'>L64<\/td><td class='mono'>7<\/td><td class='mono'>0<\/td><td>（全过）<\/td><\/tr><tr><td>转置了，忘了转回来<\/td><td style='white-space:nowrap'>L70<\/td><td class='mono'>7<\/td><td class='mono'>4<\/td><td>newton_schulz、muon_torch、batch[Muon]、accelerator<\/td><\/tr><tr><td>A = Xᵀ·X（左右弄反）<\/td><td style='white-space:nowrap'>L68<\/td><td class='mono'>7<\/td><td class='mono'>4<\/td><td>newton_schulz、muon_torch、batch[Muon]、accelerator<\/td><\/tr><tr class='hit'><td>A = Xᵀ·X，多项式乘在右边（等价）<\/td><td style='white-space:nowrap'>L68–L69<\/td><td class='mono'>7<\/td><td class='mono'>0<\/td><td>（全过）<\/td><\/tr><tr><td>b、c 用反了<\/td><td style='white-space:nowrap'>L69<\/td><td class='mono'>7<\/td><td class='mono'>4<\/td><td>newton_schulz、muon_torch、batch[Muon]、accelerator<\/td><\/tr><tr><td>多迭代一轮：range(steps + 1)<\/td><td style='white-space:nowrap'>L67<\/td><td class='mono'>7<\/td><td class='mono'>2<\/td><td>newton_schulz、muon_torch<\/td><\/tr><tr class='hit'><td>宽的反而转置（条件写反）（等价）<\/td><td style='white-space:nowrap'>L64<\/td><td class='mono'>7<\/td><td class='mono'>0<\/td><td>（全过）<\/td><\/tr><tr class='hit'><td>拆开写：a·X + b·A·X + c·A·A·X（等价）<\/td><td style='white-space:nowrap'>L69<\/td><td class='mono'>7<\/td><td class='mono'>0<\/td><td>（全过）<\/td><\/tr><tr><td>用 SVD 直接算 U·Vᵀ<\/td><td style='white-space:nowrap'>L63–L70<\/td><td class='mono'>7<\/td><td class='mono'>3<\/td><td>newton_schulz、muon_torch、no_forbidden<\/td><\/tr><tr><td>函数里导入 svd：from torch.linalg import svd<\/td><td style='white-space:nowrap'>L63–L70<\/td><td class='mono'>7<\/td><td class='mono'>3<\/td><td>newton_schulz、muon_torch、no_forbidden<\/td><\/tr><tr><td>预热少了 +1：max_lr × step / warmup<\/td><td style='white-space:nowrap'>L109<\/td><td class='mono'>8<\/td><td class='mono'>1<\/td><td>wsd<\/td><\/tr><tr><td>预热写成 step <= warmup<\/td><td style='white-space:nowrap'>L108<\/td><td class='mono'>8<\/td><td class='mono'>1<\/td><td>wsd<\/td><\/tr><tr><td>step > total（不是 >=）<\/td><td style='white-space:nowrap'>L110<\/td><td class='mono'>8<\/td><td class='mono'>1<\/td><td>wsd<\/td><\/tr><tr><td>开始降的那一步差一：start = total − decay_steps + 1<\/td><td style='white-space:nowrap'>L112<\/td><td class='mono'>8<\/td><td class='mono'>1<\/td><td>wsd<\/td><\/tr><tr><td>除以 decay_steps − 1（想让第 999 步正好到 min_lr）<\/td><td style='white-space:nowrap'>L115<\/td><td class='mono'>8<\/td><td class='mono'>1<\/td><td>wsd<\/td><\/tr><tr><td>先算比例、再判断（decay_steps = 0 时除以 0）<\/td><td style='white-space:nowrap'>L112–L115<\/td><td class='mono'>8<\/td><td class='mono'>1<\/td><td>wsd<\/td><\/tr><tr><td>多走一步：(step − start + 1) / decay_steps<\/td><td style='white-space:nowrap'>L115<\/td><td class='mono'>8<\/td><td class='mono'>1<\/td><td>wsd<\/td><\/tr><tr class='hit'><td>平台写成 step <= start（等价）<\/td><td style='white-space:nowrap'>L113<\/td><td class='mono'>8<\/td><td class='mono'>0<\/td><td>（全过）<\/td><\/tr><tr class='hit'><td>先判断 step >= total，再判断预热（等价）<\/td><td style='white-space:nowrap'>L108–L111<\/td><td class='mono'>8<\/td><td class='mono'>0<\/td><td>（全过）<\/td><\/tr><tr><td>降的那段用余弦，不是直线<\/td><td style='white-space:nowrap'>L115<\/td><td class='mono'>9<\/td><td class='mono'>1<\/td><td>wsd<\/td><\/tr><tr><td>降到 0，忘了 min_lr<\/td><td style='white-space:nowrap'>L115<\/td><td class='mono'>9<\/td><td class='mono'>1<\/td><td>wsd<\/td><\/tr><tr class='hit'><td>从 min_lr 往回算：min_lr + (max_lr − min_lr)·(total − step) / decay_steps（等价）<\/td><td style='white-space:nowrap'>L115<\/td><td class='mono'>9<\/td><td class='mono'>0<\/td><td>（全过）<\/td><\/tr><\/table><strong>没有 GPU、MPS 的机器上<\/strong><code>test_runs_on_accelerator<\/code> 跳过，其余 12 个照跑；上表里没有一种改法只挂这一个测试，所以结论一样。"
+  },
+  "lines": []
+ }
+];
+
+const SHAPE_SECTIONS = [
+ {
+  "title": "1. 动量走三步；原地改和换新张量",
+  "range": "白板 1.2 节",
+  "summary": "把 <code>SGDMomentum.step<\/code> 一步一步跑，每步看 w 和本子里的 m。后半段单独演示“原地改”和“换新张量”的差别。",
+  "lines": [
+   [
+    1,
+    "from solutions.optim_solution import *",
+    "导入参考答案：<code>SGDMomentum<\/code>、<code>torch<\/code> 都在里面。"
+   ],
+   [
+    2,
+    "w = torch.zeros(1, requires_grad=True)",
+    "一个参数，从 0 开始。"
+   ],
+   [
+    3,
+    "opt = SGDMomentum([w], lr=0.1, momentum=0.9)",
+    "lr = 0.1，μ = 0.9。"
+   ],
+   [
+    4,
+    "w.grad = torch.tensor([1.0]); opt.step()",
+    "第 1 步，梯度是 1。手动给 <code>w.grad<\/code> 赋值，再 <code>step()<\/code>：测试 <code>test_sgd_momentum_hand_example<\/code> 就是这样喂梯度的。"
+   ],
+   [
+    5,
+    "w.data, opt.state[w]['m']",
+    "<strong>w = [−0.1]，m = [1.]<\/strong>。"
+   ],
+   [
+    6,
+    "w.grad = torch.tensor([1.0]); opt.step()",
+    "第 2 步，梯度还是 1。"
+   ],
+   [
+    7,
+    "w.data, opt.state[w]['m']",
+    "<strong>w = [−0.29]，m = [1.9]<\/strong>：m = 0.9 × 1 + 1，这一步走 0.19。"
+   ],
+   [
+    8,
+    "w.grad = torch.tensor([1.0]); opt.step()",
+    "第 3 步。"
+   ],
+   [
+    9,
+    "w.data, opt.state[w]['m']",
+    "<strong>w = [−0.561]，m = [2.71]<\/strong>：这一步走 0.271，越走越快。"
+   ],
+   [
+    10,
+    "for _ in range(60): w.grad = torch.tensor([1.0]); opt.step()",
+    "再走 60 步，梯度一直是 1。"
+   ],
+   [
+    11,
+    "opt.state[w]['m']",
+    "<strong>m = [9.9869]<\/strong>：63 步以后，离 1 / (1 − 0.9) = 10 只差一点。相当于学习率放大了 10 倍。"
+   ],
+   [
+    12,
+    "state = {'m': torch.zeros(1)}",
+    "下面单独演示：一个字典当小本子。"
+   ],
+   [
+    13,
+    "m = state['m']",
+    "名字 m 指向本子里的张量。"
+   ],
+   [
+    14,
+    "m = 0.9 * m + 1",
+    "换新张量：右边算出一个新张量，名字 m 改指向它。"
+   ],
+   [
+    15,
+    "m, state['m']",
+    "<strong>m = [1.]，state['m'] = [0.]<\/strong>：本子里的没变。下一步再从 0 开始，动量就丢了（坑 1）。"
+   ],
+   [
+    16,
+    "m = state['m']",
+    "重新指向本子里的张量。"
+   ],
+   [
+    17,
+    "m.mul_(0.9).add_(1)",
+    "原地改：<strong>[1.]<\/strong>。"
+   ],
+   [
+    18,
+    "state['m'], m is state['m']",
+    "<strong>state['m'] = [1.]<\/strong>，<code>m is state['m']<\/code> 是 <strong>True<\/strong>：同一个张量。"
+   ]
+  ]
+ },
+ {
+  "title": "2. Adam 的头两步",
+  "range": "白板 1.3 节",
+  "summary": "三个参数，梯度差 2 万倍。第一步每个参数都正好走 lr；第二步参数 2 的梯度反了号。最后两行算两种写错的第一步。",
+  "lines": [
+   [
+    1,
+    "from solutions.optim_solution import *",
+    "导入参考答案。"
+   ],
+   [
+    2,
+    "w = torch.zeros(3, requires_grad=True)",
+    "三个参数，从 0 开始。"
+   ],
+   [
+    3,
+    "opt = AdamW([w], lr=0.01, weight_decay=0.0)",
+    "lr = 0.01，不衰减（只看 Adam 本身）。"
+   ],
+   [
+    4,
+    "w.grad = torch.tensor([0.5, -0.001, 20.0]); opt.step()",
+    "第 1 步：梯度 [0.5, −0.001, 20]，差了 2 万倍。"
+   ],
+   [
+    5,
+    "st = opt.state[w]; st['t']",
+    "<strong>t = 1<\/strong>：L47 先加了一。"
+   ],
+   [
+    6,
+    "st['m'], st['v']",
+    "<strong>m = [0.05, −0.0001, 2]<\/strong>（0.1 g），<strong>v = [0.00025, 1e-9, 0.4]<\/strong>（0.001 g²）。"
+   ],
+   [
+    7,
+    "st['m'] / (1 - 0.9 ** 1), st['v'] / (1 - 0.999 ** 1)",
+    "偏差修正：<strong>m̂ = [0.5, −0.001, 20] = g<\/strong>，<strong>v̂ = [0.25, 1e-6, 400] = g²<\/strong>。"
+   ],
+   [
+    8,
+    "w.data",
+    "<strong>w = [−0.01, +0.01, −0.01]<\/strong>：m̂ / √v̂ = g / |g| = ±1，每个参数都正好走 lr。"
+   ],
+   [
+    9,
+    "w.grad = torch.tensor([0.5, 0.001, 20.0]); opt.step()",
+    "第 2 步：参数 2 的梯度反了号（−0.001 → +0.001），另外两个不变。"
+   ],
+   [
+    10,
+    "st['t'], st['m']",
+    "<strong>t = 2<\/strong>，<strong>m = [0.095, 1e-5, 3.8]<\/strong>：参数 2 的 m = 0.9 × (−0.0001) + 0.1 × 0.001 = 0.00001，几乎抵消。"
+   ],
+   [
+    11,
+    "st['v']",
+    "<strong>v = [0.00049975, 1.999e-9, 0.7996]<\/strong>：v 只看大小，不管正负，参数 2 的 v 照样在涨。"
+   ],
+   [
+    12,
+    "m_hat = st['m'] / (1 - 0.9 ** 2); m_hat",
+    "<strong>m̂ = [0.5, 5.26e-5, 20]<\/strong>：除以 1 − 0.9² = 0.19。"
+   ],
+   [
+    13,
+    "v_hat = st['v'] / (1 - 0.999 ** 2); v_hat.sqrt()",
+    "<strong>√v̂ = [0.5, 0.001, 20]<\/strong>：除以 1 − 0.999² = 0.002 再开方，正好是 |g|。"
+   ],
+   [
+    14,
+    "0.01 * m_hat / (v_hat.sqrt() + 1e-8)",
+    "这一步每个参数走多远：<strong>[0.01, 0.00053, 0.01]<\/strong>。梯度一直不变的两个参数又走了 lr；参数 2 只往回走 0.00053。"
+   ],
+   [
+    15,
+    "w.data",
+    "<strong>w = [−0.02, 0.0095, −0.02]<\/strong>（参数 2 精确是 0.009474）。"
+   ],
+   [
+    16,
+    "g = torch.tensor([0.5, -0.001, 20.0])",
+    "再看第一步的两种错法。g 是第一步的梯度。"
+   ],
+   [
+    17,
+    "0.01 * (0.1 * g) / ((0.001 * g * g).sqrt() + 1e-8)",
+    "不做偏差修正：m = 0.1 g，√v = √0.001 · |g| = 0.0316 |g|，每个参数走 <strong>0.0316<\/strong>：大了 3 倍多（坑 3）。"
+   ],
+   [
+    18,
+    "0.01 * g / ((g * g + 1e-8).sqrt())",
+    "eps 放进开方里：大的梯度看不出来，都是 <strong>0.0100<\/strong>。",
+    "参数 2 精确算是 0.01 × 0.001 / √(1e-6 + 1e-8) = 0.00995：少走了 0.5%。测试就是盯着这个参数认出来的（坑 4）。"
+   ]
+  ]
+ },
+ {
+  "title": "3. AdamW 的权重衰减和 L2",
+  "range": "白板 1.3 节",
+  "summary": "梯度是 0，只看衰减。AdamW 直接缩参数；L2 把 wd·w 当梯度交给 Adam。",
+  "lines": [
+   [
+    1,
+    "from solutions.optim_solution import *",
+    "导入参考答案。"
+   ],
+   [
+    2,
+    "w = torch.tensor([4.0, -0.2], requires_grad=True)",
+    "白板的例子：w = [4, −0.2]。"
+   ],
+   [
+    3,
+    "opt = AdamW([w], lr=0.1, weight_decay=0.5)",
+    "lr = 0.1，weight_decay = 0.5。"
+   ],
+   [
+    4,
+    "w.grad = torch.zeros(2); opt.step()",
+    "梯度是 0：只剩衰减。"
+   ],
+   [
+    5,
+    "w.data",
+    "<strong>[3.8, −0.19]<\/strong>：每个都乘 1 − 0.1 × 0.5 = 0.95。"
+   ],
+   [
+    6,
+    "w2 = torch.tensor([4.0, -0.2], requires_grad=True)",
+    "同样的 w，用 L2 的办法：Adam 本身不衰减……"
+   ],
+   [
+    7,
+    "opt2 = AdamW([w2], lr=0.1, weight_decay=0.0)",
+    "（接上一行）"
+   ],
+   [
+    8,
+    "w2.grad = 0.5 * w2.detach(); w2.grad",
+    "……把 λ·w 当成梯度：<strong>[2, −0.1]<\/strong>。"
+   ],
+   [
+    9,
+    "opt2.step(); w2.data",
+    "<strong>[3.9, −0.1]<\/strong>：Adam 第一步把梯度除成 ±1，每个都走 0.1。4 只缩了 2.5%，−0.2 缩了一半。"
+   ],
+   [
+    10,
+    "w3 = torch.tensor([4.0, -0.2], requires_grad=True)",
+    "AdamW 连走 10 步，梯度一直是 0。"
+   ],
+   [
+    11,
+    "opt3 = AdamW([w3], lr=0.1, weight_decay=0.5)",
+    "（接上一行）"
+   ],
+   [
+    12,
+    "for _ in range(10): w3.grad = torch.zeros(2); opt3.step()",
+    "（接上一行）"
+   ],
+   [
+    13,
+    "w3.data, 0.95 ** 10",
+    "<strong>[2.3949, −0.1197]<\/strong>，正好是原来的 <strong>0.5987<\/strong> 倍 = 0.95¹⁰。"
+   ]
+  ],
+  "callout": {
+   "type": "info",
+   "html": "<strong>为什么 L2 管不住 Adam：<\/strong>Adam 把每个参数的梯度除以它自己的 √v̂。L2 的衰减项 λ·w 混在梯度里，也被除掉了：w = 4 和 w = −0.2 都只走 0.1。梯度一直很大的参数，衰减被除得更小。AdamW 把衰减拿出来单独做，每个参数都缩一样的比例（这里 5%）。"
+  }
+ },
+ {
+  "title": "4. Newton–Schulz 一轮一轮",
+  "range": "白板 1.4 节",
+  "summary": "先拿 diag(3, 0.1) 手动走一轮，再看随机矩阵。<code>torch.linalg.svdvals<\/code> 只用来看结果（奇异值），答案里不能用。",
+  "lines": [
+   [
+    1,
+    "from solutions.optim_solution import *",
+    "导入参考答案：<code>newton_schulz<\/code>、<code>NS_COEF<\/code> 都在里面。"
+   ],
+   [
+    2,
+    "a, b, c = NS_COEF",
+    "a = 3.4445，b = −4.7750，c = 2.0315。"
+   ],
+   [
+    3,
+    "G = torch.diag(torch.tensor([3.0, 0.1]))",
+    "白板的例子：两个方向差 30 倍。diag 矩阵的奇异值就是对角线。"
+   ],
+   [
+    4,
+    "G.norm()",
+    "长度 <strong>3.0017<\/strong> = √(3² + 0.1²)。"
+   ],
+   [
+    5,
+    "X = G / G.norm(); X",
+    "除以长度：<strong>diag(0.9994, 0.0333)<\/strong>。都 ≤ 1 了。"
+   ],
+   [
+    6,
+    "A = X @ X.T; A",
+    "<strong>A = diag(0.9989, 0.0011)<\/strong>：对角线是奇异值的平方。"
+   ],
+   [
+    7,
+    "X = a * X + (b * A + c * A @ A) @ X; X",
+    "第一轮：<strong>diag(0.7014, 0.1146)<\/strong>。大的被压下来，小的放大了 3.4 倍。"
+   ],
+   [
+    8,
+    "s = 0.1 / 3.0017; a * s, b * s ** 3, c * s ** 5",
+    "一轮手算（s = 0.1 / 3.0017 = 0.03331）：a·s = <strong>0.11475<\/strong>，b·s³ = <strong>−0.00018<\/strong>，c·s⁵ = <strong>8.3e-08<\/strong>。s 很小时只有 a·s 起作用。"
+   ],
+   [
+    9,
+    "newton_schulz(G)",
+    "5 轮：<strong>diag(0.6970, 1.1288)<\/strong>，白板表的最后一列。"
+   ],
+   [
+    10,
+    "newton_schulz(G, steps=10)",
+    "10 轮：<strong>diag(1.1246, 0.7514)<\/strong>。不是更接近 1，还在来回晃：系数是为 5 轮挑的。"
+   ],
+   [
+    11,
+    "torch.manual_seed(0); G = torch.randn(24, 64)",
+    "一个随机矩阵 [24, 64]（测试里也有这个形状）。"
+   ],
+   [
+    12,
+    "torch.linalg.svdvals(G)[[0, -1]]",
+    "最大、最小的奇异值：<strong>12.59、3.17<\/strong>。"
+   ],
+   [
+    13,
+    "O = newton_schulz(G); O.shape",
+    "形状不变 <span class='shape-tag'>[24, 64]<\/span>。"
+   ],
+   [
+    14,
+    "torch.linalg.svdvals(O)[[0, -1]]",
+    "最大、最小：<strong>1.130、0.695<\/strong>：都拉到 1 附近。"
+   ],
+   [
+    15,
+    "(newton_schulz(5 * G) - O).abs().max()",
+    "G 乘 5：结果只差 <strong>5.7e-07<\/strong>，第一步就把大小除掉了。"
+   ],
+   [
+    16,
+    "H = torch.randn(352, 128)",
+    "一个高的矩阵 [352, 128]，和 up_proj 一样的形状。"
+   ],
+   [
+    17,
+    "(newton_schulz(H) - newton_schulz(H.T).T).abs().max()",
+    "转置进去算，再转回来：和直接算差 <strong>0<\/strong>（输出 <code>tensor(0.)<\/code>）。高的、宽的，同一个矩阵算出来一样。"
+   ]
+  ]
+ },
+ {
+  "title": "5. Muon 管哪些矩阵；真的梯度长什么样",
+  "range": "答案 L73 – L103",
+  "summary": "<code>train_optim.py<\/code> 的模型，刚初始化，一个 [32, 128] 的 batch（训练集，随机种子 0），在 CPU 上算一次梯度。",
+  "lines": [
+   [
+    1,
+    "from solutions.optim_solution import *",
+    "导入参考答案。"
+   ],
+   [
+    2,
+    "torch.manual_seed(0); model = MinimalLM(65, 128, n_layers=6, n_heads=8, n_kv_heads=2)",
+    "<code>train_optim.py<\/code> 里的模型：6 层，d_model 128，8 个 Q 头、2 个 KV 头。"
+   ],
+   [
+    3,
+    "mats, rest = split_params(model)",
+    "分成两份。"
+   ],
+   [
+    4,
+    "len(mats), sum(p.numel() for p in mats)",
+    "Muon：<strong>42 个矩阵，1,056,768 个参数<\/strong>（6 层 × q、k、v、o、gate、up、down）。"
+   ],
+   [
+    5,
+    "len(rest), sum(p.numel() for p in rest)",
+    "AdamW：<strong>26 个，10,944 个参数<\/strong>：embedding [65, 128] 和 25 个 RMSNorm 的 g。"
+   ],
+   [
+    6,
+    "sorted({tuple(p.shape) for p in mats})",
+    "Muon 管的矩阵只有 4 种形状：<strong>[32, 128]<\/strong>（k、v）、<strong>[128, 128]<\/strong>（q、o）、<strong>[128, 352]<\/strong>（down）、<strong>[352, 128]<\/strong>（gate、up）。"
+   ],
+   [
+    7,
+    "[round(math.sqrt(max(1.0, r / c)), 3) for r, c in [(128, 128), (32, 128), (352, 128), (128, 352)]]",
+    "L93 的放大系数：<strong>[1.0, 1.0, 1.658, 1.0]<\/strong>。只有高的 [352, 128] 放大。"
+   ],
+   [
+    8,
+    "text = open('data/tinyshakespeare.txt').read(); tok = CharTokenizer(text); data = torch.tensor(tok.encode(text))",
+    "读数据，和 <code>train_optim.py<\/code> 一样。"
+   ],
+   [
+    9,
+    "torch.manual_seed(0); ix = torch.randint(len(data) - 129, (32,))",
+    "随机挑 32 段。"
+   ],
+   [
+    10,
+    "x = torch.stack([data[i:i + 128] for i in ix]); y = torch.stack([data[i + 1:i + 129] for i in ix])",
+    "每段 128 个字，y 是 x 往后错一个字。"
+   ],
+   [
+    11,
+    "cross_entropy(model(x), y).backward()",
+    "算一次梯度。"
+   ],
+   [
+    12,
+    "G = model.blocks[2].mlp.up_proj.weight.grad; G.shape",
+    "第 3 层 up_proj 的梯度 <span class='shape-tag'>[352, 128]<\/span>。"
+   ],
+   [
+    13,
+    "s = torch.linalg.svdvals(G); s[:3], s[-1]",
+    "最大的三个奇异值 <strong>0.0972、0.0308、0.0250<\/strong>，最小的 <strong>0.0002<\/strong>（精确是 0.000177）。"
+   ],
+   [
+    14,
+    "((s[:3] ** 2).sum() / (s ** 2).sum()).item()",
+    "前 3 个占了 <strong>83%<\/strong>（按平方算）。128 个方向里，梯度几乎只在 3 个方向上。"
+   ],
+   [
+    15,
+    "U = newton_schulz(G); torch.linalg.svdvals(U)[[0, -1]]",
+    "Newton–Schulz 以后：<strong>1.202 到 0.682<\/strong>。每个方向都差不多大。"
+   ],
+   [
+    16,
+    "(U * math.sqrt(352 / 128)).pow(2).mean().sqrt() * 0.02",
+    "Muon 这一步每个元素平均（均方根）动多少：NS 以后乘放大系数 1.658、再乘 lr 0.02，<strong>0.0017<\/strong>。"
+   ]
+  ],
+  "callout": {
+   "type": "info",
+   "html": "<strong>“偏科”的梯度：<\/strong>第 3 层 up_proj 的梯度 [352, 128] 有 128 个奇异值，前 3 个就占了 83%（按平方算），最小的只有 0.00018，比最大的小 550 倍。顺着它走，几乎只在前几个方向上动。Newton–Schulz 以后，128 个奇异值都在 0.68 到 1.20 之间：每个方向都走。训练到一半时的情况见实验 E ③（第 500 步，前 3 个占 27%）。"
+  }
+ },
+ {
+  "title": "6. 学习率表：余弦和 WSD",
+  "range": "白板 1.5 节",
+  "summary": "Day 6 的 <code>lr_at<\/code> 和今天的 <code>wsd_lr<\/code>，同样的设置。",
+  "lines": [
+   [
+    1,
+    "from solutions.optim_solution import *",
+    "导入参考答案（<code>lr_at<\/code> 是从 Day 6 导入的）。"
+   ],
+   [
+    2,
+    "S = [0, 50, 100, 500, 800, 900, 950, 999, 1000]",
+    "白板表里的 9 个步数。"
+   ],
+   [
+    3,
+    "[f'{lr_at(s, 3e-3, 100, 1000, 3e-4):.3e}' for s in S]",
+    "余弦：<strong>3.0e-5、1.53e-3、3.0e-3、1.88e-3、6.16e-4、3.81e-4、3.21e-4、3.0e-4、3.0e-4<\/strong>。第 100 步以后一直在降。"
+   ],
+   [
+    4,
+    "[f'{wsd_lr(s, 3e-3, 100, 1000, 200, 3e-4):.3e}' for s in S]",
+    "WSD：<strong>3.0e-5、1.53e-3、3.0e-3、3.0e-3、3.0e-3、1.65e-3、9.75e-4、3.135e-4、3.0e-4<\/strong>。第 800 步还是 3e-3。"
+   ],
+   [
+    5,
+    "wsd_lr(150, 1.0, 100, 1000, 0, 0.1), wsd_lr(999, 1.0, 100, 1000, 0, 0.1)",
+    "decay_steps = 0：<strong>(1.0, 1.0)<\/strong>，一直是平台。"
+   ],
+   [
+    6,
+    "[round(wsd_lr(s, 1.0, 100, 1000, 200, 0.1), 3) for s in [99, 799, 800, 850, 900, 950, 999]]",
+    "<code>train_optim.py<\/code> 实验 4 的比例（max_lr 写 1.0，最后到 0.1）：<strong>1.0、1.0、1.0、0.775、0.55、0.325、0.105<\/strong>。"
+   ],
+   [
+    7,
+    "sum(wsd_lr(s, 1.0, 100, 1000, 200, 0.1) for s in range(1000)), sum(lr_at(s, 1.0, 100, 1000, 0.1) for s in range(1000))",
+    "1000 步的学习率加起来：WSD <strong>860.95<\/strong>，余弦 <strong>545.95<\/strong>。",
+    "同样的最大学习率，WSD 走的“总路程”是余弦的 1.58 倍：平台上一直用最大的学习率。"
+   ]
+  ]
+ },
+ {
+  "title": "7. train_step：最大学习率 × 比例",
+  "range": "答案 L118 – L132",
+  "summary": "测试用的 2 层小模型（d_model 32），Muon + AdamW 一起训练。",
+  "lines": [
+   [
+    1,
+    "from solutions.optim_solution import *",
+    "导入参考答案。"
+   ],
+   [
+    2,
+    "torch.manual_seed(0); model = MinimalLM(65, 32, n_layers=2, n_heads=4, n_kv_heads=2)",
+    "测试里的小模型：2 层，d_model 32。"
+   ],
+   [
+    3,
+    "mats, rest = split_params(model)",
+    "分成两份。"
+   ],
+   [
+    4,
+    "opts = [Muon(mats, lr=0.02), AdamW(rest, lr=3e-3)]",
+    "两个优化器：Muon 管矩阵，AdamW 管其余。"
+   ],
+   [
+    5,
+    "torch.manual_seed(1); x, y = torch.randint(0, 65, (2, 16)), torch.randint(0, 65, (2, 16))",
+    "一个 [2, 16] 的 batch。"
+   ],
+   [
+    6,
+    "train_step(model, opts, x, y, lr_scale=0.5)",
+    "比例 0.5：返回 <strong>(4.192, 1.812)<\/strong>：交叉熵、裁剪前的梯度长度。"
+   ],
+   [
+    7,
+    "[(g['max_lr'], g['lr']) for o in opts for g in o.param_groups]",
+    "<strong>[(0.02, 0.01), (0.003, 0.0015)]<\/strong>：每组记下了 max_lr，这一步的 lr 是它的一半。"
+   ],
+   [
+    8,
+    "train_step(model, opts, x, y, lr_scale=1.0)",
+    "比例 1.0：<strong>(4.053, 1.562)<\/strong>，loss 降了一点。"
+   ],
+   [
+    9,
+    "[(g['max_lr'], g['lr']) for o in opts for g in o.param_groups]",
+    "<strong>[(0.02, 0.02), (0.003, 0.003)]<\/strong>：max_lr 没变，lr 跟着比例变。"
+   ],
+   [
+    10,
+    "len(opts[0].state), len(opts[1].state)",
+    "本子：Muon <strong>14 个<\/strong>（2 层 × 7 个矩阵），AdamW <strong>10 个<\/strong>（embedding、norm_f，加上每层 4 个 RMSNorm）。"
+   ]
+  ]
+ },
+ {
+  "title": "8. 优化器要多存多少",
+  "range": "白板 1.3 节",
+  "summary": "数一数每个优化器的本子里有多少个数。",
+  "lines": [
+   [
+    1,
+    "from solutions.optim_solution import *",
+    "导入参考答案。"
+   ],
+   [
+    2,
+    "torch.manual_seed(0); model = MinimalLM(65, 128, n_layers=6, n_heads=8, n_kv_heads=2)",
+    "Day 6 的模型。"
+   ],
+   [
+    3,
+    "n = sum(p.numel() for p in model.parameters()); n",
+    "<strong>1,067,712<\/strong> 个参数。"
+   ],
+   [
+    4,
+    "x = torch.randint(0, 65, (2, 16)); cross_entropy(model(x), x).backward()",
+    "随便算一次梯度，让优化器能走一步。"
+   ],
+   [
+    5,
+    "sgd = SGDMomentum(model.parameters()); sgd.step()",
+    "SGD + 动量走一步：本子里有了 m。"
+   ],
+   [
+    6,
+    "adam = AdamW(model.parameters()); adam.step()",
+    "AdamW 走一步：本子里有了 t、m、v。"
+   ],
+   [
+    7,
+    "count = lambda opt: sum(t.numel() for st in opt.state.values() for t in st.values() if torch.is_tensor(t))",
+    "数本子里张量的元素个数（t 是整数，不算）。"
+   ],
+   [
+    8,
+    "count(sgd), count(adam)",
+    "SGD：<strong>1,067,712<\/strong>，一份；AdamW：<strong>2,135,424<\/strong>，两份。"
+   ],
+   [
+    9,
+    "n * 4 / 1e6, count(adam) * 4 / 1e6",
+    "32 位（4 个字节）一个数：参数 <strong>4.27 MB<\/strong>，AdamW 的本子 <strong>8.54 MB<\/strong>。"
+   ],
+   [
+    10,
+    "7e9 * 2 * 4 / 1e9",
+    "70 亿参数的模型，m 和 v 用 32 位存：<strong>56 GB<\/strong>（白板 1.3 节）。"
+   ]
+  ],
+  "callout": {
+   "type": "info",
+   "html": "<strong>三个优化器各存几份：<\/strong><table class='mini-table'><tr><th><\/th><th>本子里存的<\/th><th>Day 6 的模型（1,067,712 个参数）<\/th><\/tr><tr><td>SGD + 动量<\/td><td>m<\/td><td class='mono'>1,067,712 个数，4.3 MB<\/td><\/tr><tr class='hit'><td>AdamW<\/td><td>t、m、v<\/td><td class='mono'>2,135,424 个数，8.5 MB<\/td><\/tr><tr><td>Muon（矩阵）+ AdamW（其余）<\/td><td>Muon：m；AdamW：t、m、v<\/td><td class='mono'>1,056,768 + 2 × 10,944 = 1,078,656 个数<\/td><\/tr><\/table>Muon 只存一份动量，比 AdamW 省一半。最后一行是按 <code>split_params<\/code> 的两份参数数出来的（第 5 节）。"
+  }
+ }
+];
+
+const OPT_TRAIN = {"total_sec": 425, "valley": [{"kind": "梯度下降", "lr": 0.038, "f": [25.5, 9.43, 1.84], "pos": [-1.91, 0.02]}, {"kind": "梯度下降", "lr": 0.042, "f": [396.0, 2550.0, 115000.0], "pos": [-1.62, 67.89]}, {"kind": "动量", "lr": 0.01, "f": [16.1, 5.76, 0.771], "pos": [1.24, 0.02]}, {"kind": "Adam", "lr": 0.3, "f": [27.6, 6.27, 0.279], "pos": [0.02, -0.11]}], "n_params": 1067712, "device": "mps", "B": 32, "T": 128, "steps": 1000, "warmup": 100, "lrs": {"SGD": 0.3, "SGD + 动量": 0.1, "AdamW": 0.003, "Muon": 0.02}, "curves": {"SGD": [[0, 0.01, null, 4.184, 2], [100, 1.0, 3.238, 2.87, 7], [200, 0.97, 2.579, 2.449, 13], [300, 0.89, 2.335, 2.253, 19], [400, 0.78, 2.158, 2.131, 24], [500, 0.63, 2.014, 2.023, 30], [600, 0.47, 1.903, 1.956, 35], [700, 0.33, 1.821, 1.91, 41], [800, 0.21, 1.768, 1.881, 47], [900, 0.13, 1.729, 1.861, 52], [1000, 0.1, 1.715, 1.851, 58]], "SGD + 动量": [[0, 0.01, null, 4.184, 1], [100, 1.0, 3.137, 2.54, 7], [200, 0.97, 2.309, 2.17, 12], [300, 0.89, 2.03, 2.011, 18], [400, 0.78, 1.859, 1.917, 24], [500, 0.63, 1.741, 1.862, 29], [600, 0.47, 1.654, 1.805, 35], [700, 0.33, 1.588, 1.754, 41], [800, 0.21, 1.547, 1.721, 46], [900, 0.13, 1.504, 1.696, 52], [1000, 0.1, 1.493, 1.684, 57]], "AdamW": [[0, 0.01, null, 4.184, 1], [100, 1.0, 2.734, 2.129, 7], [200, 0.97, 1.879, 1.901, 13], [300, 0.89, 1.663, 1.793, 19], [400, 0.78, 1.563, 1.732, 25], [500, 0.63, 1.495, 1.676, 31], [600, 0.47, 1.438, 1.643, 36], [700, 0.33, 1.392, 1.598, 42], [800, 0.21, 1.361, 1.582, 48], [900, 0.13, 1.321, 1.556, 54], [1000, 0.1, 1.311, 1.554, 60]], "Muon": [[0, 0.01, null, 4.184, 1], [100, 1.0, 2.714, 2.04, 8], [200, 0.97, 1.717, 1.782, 15], [300, 0.89, 1.538, 1.701, 22], [400, 0.78, 1.46, 1.641, 29], [500, 0.63, 1.403, 1.605, 36], [600, 0.47, 1.358, 1.582, 43], [700, 0.33, 1.316, 1.552, 50], [800, 0.21, 1.288, 1.536, 57], [900, 0.13, 1.25, 1.53, 64], [1000, 0.1, 1.242, 1.524, 71]]}, "final": {"SGD": [1.706, 1.851, 58], "SGD + 动量": [1.482, 1.684, 57], "AdamW": [1.297, 1.554, 60], "Muon": [1.227, 1.524, 71]}, "spec": {"step": 500, "n": 128, "top5": [0.0112, 0.00973, 0.00823, 0.00762, 0.00701], "min": 0.00018, "top3": 27, "u_max": 1.134, "u_min": 0.682, "every": 16, "pick_idx": [1, 17, 33, 49, 65, 81, 97, 113, 128], "pick_g": [0.011, 0.0044, 0.0028, 0.0018, 0.0012, 0.0008, 0.0005, 0.00032, 0.00018], "pick_u": [1.134, 1.095, 1.016, 0.938, 0.83, 0.774, 0.738, 0.699, 0.682]}, "sweep_steps": 300, "sweep_warmup": 30, "sweep": [{"lr": 0.0001, "val": 2.544, "blew": false}, {"lr": 0.001, "val": 1.847, "blew": false}, {"lr": 0.003, "val": 1.81, "blew": false}, {"lr": 0.01, "val": 1.944, "blew": false}, {"lr": 0.1, "val": 2.092, "blew": false}, {"lr": 1.0, "val": null, "blew": true}], "sweep_curves": {"0.0001": [[0, 0.03, null, 4.184, 1], [100, 0.86, 3.487, 2.982, 7], [200, 0.37, 2.761, 2.63, 13], [300, 0.1, 2.563, 2.544, 18]], "0.001": [[0, 0.03, null, 4.184, 1], [100, 0.86, 2.747, 2.164, 7], [200, 0.37, 1.949, 1.944, 13], [300, 0.1, 1.738, 1.847, 19]], "0.003": [[0, 0.03, null, 4.184, 1], [100, 0.86, 2.582, 2.092, 7], [200, 0.37, 1.899, 1.912, 13], [300, 0.1, 1.685, 1.81, 18]], "0.01": [[0, 0.03, null, 4.184, 1], [100, 0.86, 2.698, 2.264, 7], [200, 0.37, 2.095, 2.044, 13], [300, 0.1, 1.874, 1.944, 18]], "0.1": [[0, 0.03, null, 4.184, 1], [100, 0.86, 2.951, 2.49, 7], [200, 0.37, 2.347, 2.241, 13], [300, 0.1, 2.104, 2.092, 19]], "1": [[0, 0.03, null, 4.184, 1], [100, 0.86, 19.531, 24.238, 7]]}, "wsd": {"plateau_end": 800, "decay": 200, "warmup": 100, "curve": [[0, 0.01, null, 4.184, 1], [50, 0.51, 3.221, 2.494, 5], [100, 1.0, 2.246, 2.129, 8], [150, 1.0, 1.951, 1.989, 12], [200, 1.0, 1.807, 1.902, 15], [250, 1.0, 1.697, 1.871, 19], [300, 1.0, 1.635, 1.799, 22], [350, 1.0, 1.584, 1.76, 26], [400, 1.0, 1.561, 1.739, 30], [450, 1.0, 1.528, 1.729, 33], [500, 1.0, 1.5, 1.693, 37], [550, 1.0, 1.482, 1.68, 40], [600, 1.0, 1.457, 1.682, 44], [650, 1.0, 1.441, 1.66, 47], [700, 1.0, 1.428, 1.639, 51], [750, 1.0, 1.424, 1.638, 54], [800, 1.0, 1.407, 1.627, 58], [850, 0.78, 1.378, 1.604, 61], [900, 0.55, 1.351, 1.577, 65], [950, 0.32, 1.332, 1.558, 68], [1000, 0.1, 1.312, 1.546, 72]], "final": [1.29, 1.546]}};
+const OPT_PILOT = {"runs": {"seed0": {"adamw": 1.5542, "muon": 1.5212, "wsd": 1.5423}, "seed1": {"adamw": 1.5568, "muon": 1.5051, "wsd": 1.5401}}, "lrs": {"SGD": [[0.3, 1.8487], [1.0, 1.8914], [3.0, 2.2104]], "SGD + 动量": [[0.01, 2.0728], [0.03, 1.8313], [0.1, 1.6883], [0.3, 1.7619], [1.0, 1.8739]], "AdamW": [[0.003, 1.5542], [0.01, 1.556]], "Muon": [[0.01, 1.5212], [0.02, 1.5212], [0.05, 1.5118]]}};
+
+function escapeHtml(s) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+const PY_KEYWORDS = new Set([
+  "import", "from", "as", "class", "def", "return", "if", "else", "elif",
+  "for", "in", "not", "and", "or", "assert", "True", "False", "None",
+  "try", "except", "pass", "with", "lambda", "is", "raise"
+]);
+
+const PY_TOKEN_RE = /("""[\s\S]*?"""|"""[\s\S]*$|^[^"]*"""|f?"(?:\\.|[^"\\])*"|f?'(?:\\.|[^'\\])*'|#.*$|@[A-Za-z_][\w.]*|\b\d+(?:\.\d+)?(?:e[+-]?\d+)?\b|\b[A-Za-z_]\w*\b)/gm;
+
+function highlightPython(line, inDocstring) {
+  if (!line) return { html: "&nbsp;", inDocstring };
+  const tripleCount = (line.match(/"""/g) || []).length;
+  if (inDocstring) {
+    const nextState = tripleCount % 2 === 1 ? false : true;
+    return { html: `<span class="tok-str">${escapeHtml(line)}</span>`, inDocstring: nextState };
+  }
+  if (line.trimStart().startsWith('"""')) {
+    const nextState = tripleCount === 1 ? true : false;
+    return { html: `<span class="tok-str">${escapeHtml(line)}</span>`, inDocstring: nextState };
+  }
+
+  let out = "";
+  let last = 0;
+  let prevWord = "";
+  PY_TOKEN_RE.lastIndex = 0;
+  let m;
+  while ((m = PY_TOKEN_RE.exec(line)) !== null) {
+    if (m.index > last) out += escapeHtml(line.slice(last, m.index));
+    const tok = m[0];
+    const esc = escapeHtml(tok);
+    if (tok.startsWith("#")) {
+      out += `<span class="tok-cmt">${esc}</span>`;
+    } else if (tok.startsWith('"') || tok.startsWith("'") || tok.startsWith('f"') || tok.startsWith("f'")) {
+      out += `<span class="tok-str">${esc}</span>`;
+    } else if (tok.startsWith("@")) {
+      out += `<span class="tok-dec">${esc}</span>`;
+    } else if (/^\d/.test(tok)) {
+      out += `<span class="tok-num">${esc}</span>`;
+    } else if (PY_KEYWORDS.has(tok)) {
+      out += `<span class="tok-kw">${esc}</span>`;
+      prevWord = tok;
+    } else if (prevWord === "class") {
+      out += `<span class="tok-cls">${esc}</span>`;
+      prevWord = "";
+    } else if (prevWord === "def") {
+      out += `<span class="tok-fn">${esc}</span>`;
+      prevWord = "";
+    } else {
+      out += esc;
+      prevWord = "";
+    }
+    last = m.index + tok.length;
+  }
+  if (last < line.length) out += escapeHtml(line.slice(last));
+  return { html: out, inDocstring: false };
+}
+
+function renderSections(containerId, sections) {
+  const root = document.getElementById(containerId);
+  let inDoc = false;
+  root.innerHTML = sections.map(sec => {
+    const rows = sec.lines.map(([ln, code, note, example]) => {
+      const res = highlightPython(code, inDoc);
+      inDoc = res.inDocstring;
+      const isBlank = code.trim() === "";
+      const exBlock = example
+        ? `<div class="ex"><span class="ex-tag">举例</span>${example}</div>`
+        : "";
+      return `
+        <tr class="line-row ${isBlank ? "blank-row" : ""}" data-ln="${ln}">
+          <td class="code-cell"><div class="code-inner"><span class="ln">${ln}</span><span class="src">${res.html}</span></div></td>
+          <td class="note-cell">${isBlank ? "（空行）" : note + exBlock}</td>
+        </tr>
+      `;
+    }).join("");
+
+    const callout = [].concat(sec.callout || [])
+      .map(c => `<div class="callout ${c.type}">${c.html}</div>`)
+      .join("");
+
+    return `
+      <section class="section-card">
+        <div class="section-head">
+          <h2>${sec.title}</h2>
+          <span class="range">${sec.range}</span>
+        </div>
+        <div class="section-summary">${sec.summary}</div>
+        <table class="line-table"><tbody>${rows}</tbody></table>
+        ${callout}
+      </section>
+    `;
+  }).join("");
+
+  root.addEventListener("click", (e) => {
+    const row = e.target.closest(".line-row");
+    if (!row || row.classList.contains("blank-row")) return;
+    const wasSelected = row.classList.contains("selected");
+    root.querySelectorAll(".line-row.selected").forEach(r => r.classList.remove("selected"));
+    if (!wasSelected) row.classList.add("selected");
+  });
+}
+
+renderSections("tab-sol", SOL_SECTIONS);
+renderSections("tab-todo", TODO_SECTIONS);
+renderSections("tab-pit", PIT_SECTIONS);
+renderSections("tab-shape", SHAPE_SECTIONS);
+
+// Tabs
+document.querySelectorAll(".tab-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+  });
+});
+
+// Toggle Examples
+const toggleExBtn = document.getElementById("toggle-ex");
+toggleExBtn.addEventListener("click", () => {
+  const hidden = document.body.classList.toggle("hide-ex");
+  toggleExBtn.textContent = hidden ? "显示举例" : "隐藏举例";
+});
+// ---------- 优化器 互动实验 ----------
+// OPT_TRAIN（训练输出）、OPT_PILOT（挑学习率时的试跑）由生成脚本写在这段代码前面。
+const NS_A = 3.4445, NS_B = -4.7750, NS_C = 2.0315;
+const neg = s => (s.startsWith("-") ? "−" + s.slice(1) : s);
+// 有效数字：0.001 到 10 万之间写小数，其余写成 1e-9 这样
+function fs(v, n = 4) {
+  if (!Number.isFinite(v)) return Number.isNaN(v) ? "nan" : (v > 0 ? "inf" : "−inf");
+  if (v === 0) return "0";
+  const a = Math.abs(v);
+  const s = a >= 1e-3 && a < 1e5 ? String(Number(v.toPrecision(n))) : v.toExponential(n - 1).replace(/\.?0+e/, "e").replace("e+", "e");
+  return neg(s);
+}
+const flr = v => (v === 0 ? "0" : v.toExponential(2).replace("e+", "e"));
+const fx = (v, d = 3) => neg(v.toFixed(d));
+const sgn = (v, d = 3) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(d);
+// 和 Python 的 f"{v:.3g}" 一样
+function g3(v) {
+  if (!Number.isFinite(v)) return String(v);
+  if (v === 0) return "0";
+  const e = Math.floor(Math.log10(Math.abs(Number(v.toPrecision(3)))));
+  if (e < -4 || e >= 3) { const [m, ex] = v.toExponential(2).split("e"); const n = +ex; return neg(m + "e" + (n < 0 ? "-" : "+") + String(Math.abs(n)).padStart(2, "0")); }
+  return neg(String(Number(v.toPrecision(3))));
+}
+const comma = v => v.toLocaleString("en-US");
+const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const SW = (cls, dash) => `<svg width="22" height="10" aria-hidden="true"><line class="c-line ${cls}" x1="1" x2="21" y1="5" y2="5"${dash ? ' stroke-dasharray="5 3"' : ""}/>${dash ? "" : `<circle class="c-dot ${cls}" cx="11" cy="5" r="3.5"/>`}</svg>`;
+
+// ===== 通用折线图：一个纵轴，线尾直接标名字，悬停有竖线和提示 =====
+function lineChart(id, o) {
+  const svg = document.getElementById(id);
+  if (!svg) return null;
+  const W = o.W || 720, H = o.H || 300, L = o.L ?? 56, R = o.R ?? 130, T = o.T ?? (o.ylabel ? 30 : 14), B = o.B ?? 40;
+  const tx = v => (o.xlog ? Math.log10(v) : v), ty = v => (o.ylog ? Math.log10(v) : v);
+  const X = v => L + (tx(v) - tx(o.x0)) / (tx(o.x1) - tx(o.x0)) * (W - L - R);
+  const Yraw = v => T + (ty(o.y1) - ty(v)) / (ty(o.y1) - ty(o.y0)) * (H - T - B);
+  const Y = v => Math.max(T - 2000, Math.min(H + 2000, Yraw(Math.max(v, o.ylog ? 1e-300 : -1e300))));
+  let g = `<defs><clipPath id="${id}-clip"><rect x="${L}" y="${T - 1}" width="${W - L - R}" height="${H - T - B + 2}"/></clipPath></defs>`;
+  for (const v of o.yticks) g += `<line class="c-grid" x1="${L}" x2="${W - R}" y1="${Yraw(v)}" y2="${Yraw(v)}"/><text class="c-tick" x="${L - 8}" y="${Yraw(v) + 4}" text-anchor="end">${o.yfmt(v)}</text>`;
+  for (const v of o.xticks) g += `<text class="c-tick" x="${X(v)}" y="${H - B + 17}" text-anchor="middle">${o.xfmt(v)}</text>`;
+  if (o.xlabel) g += `<text class="c-lab" x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">${o.xlabel}</text>`;
+  if (o.ylabel) g += `<text class="c-lab" x="${Math.max(4, L - 46)}" y="${T - 14}" text-anchor="start">${o.ylabel}</text>`;
+  if (o.under) g += o.under(X, Yraw);
+  g += `<g clip-path="url(#${id}-clip)">`;
+  for (const s of o.series) {
+    const p = s.pts.filter(q => Number.isFinite(q[1]));
+    if (!p.length) continue;
+    if (p.length > 1) g += `<polyline class="c-line ${s.cls}" style="fill:none"${s.dash ? ' stroke-dasharray="6 4"' : ""} points="${p.map(q => X(q[0]).toFixed(1) + "," + Y(q[1]).toFixed(1)).join(" ")}"/>`;
+    if (s.dots) for (const q of p) g += `<circle class="c-dot ${s.cls}" cx="${X(q[0]).toFixed(1)}" cy="${Y(q[1]).toFixed(1)}" r="${s.r || 4}"/>`;
+  }
+  g += `</g>`;
+  if (o.over) g += o.over(X, Yraw);
+  // 线尾的名字：挨得太近就上下推开
+  const ends = o.series.filter(s => s.label).map(s => { const p = s.pts.filter(q => Number.isFinite(q[1])); const v = p.at(-1)[1]; return { t: s.label, y: Math.max(T + 4, Math.min(H - B, Yraw(Math.max(v, o.ylog ? 1e-300 : -1e300)))) }; })
+    .sort((a, b) => a.y - b.y);
+  for (let i = 1; i < ends.length; i++) ends[i].y = Math.max(ends[i].y, ends[i - 1].y + 15);
+  const over = ends.length ? ends.at(-1).y - (H - B) : 0;
+  if (over > 0) ends.forEach(e => { e.y -= over; });
+  for (const e of ends) g += `<text class="c-end" x="${W - R + 8}" y="${(e.y + 4).toFixed(1)}">${e.t}</text>`;
+  if (o.hover) {
+    g += `<line class="c-cross" id="${id}-cross" x1="0" x2="0" y1="${T}" y2="${H - B}" style="display:none"/>`;
+    g += `<rect id="${id}-hit" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent"/>`;
+  }
+  svg.innerHTML = g;
+  if (o.hover) {
+    const hit = document.getElementById(id + "-hit"), tip = document.getElementById(id + "-tip"), cross = document.getElementById(id + "-cross");
+    if (hit && tip && cross && hit.addEventListener && svg.getBoundingClientRect) {
+      hit.addEventListener("mousemove", ev => {
+        const r = svg.getBoundingClientRect(), sx = (ev.clientX - r.left) * W / r.width;
+        const frac = (sx - L) / (W - L - R), xv = o.xlog ? 10 ** (tx(o.x0) + frac * (tx(o.x1) - tx(o.x0))) : o.x0 + frac * (o.x1 - o.x0);
+        const h = o.hover(xv);
+        if (!h) return;
+        cross.setAttribute("x1", X(h.x)); cross.setAttribute("x2", X(h.x)); cross.style.display = "";
+        tip.innerHTML = h.html; tip.style.display = "block";
+        const px = X(h.x) * r.width / W;
+        tip.style.left = (px > r.width / 2 ? px - tip.offsetWidth - 12 : px + 12) + "px";
+        tip.style.top = (T * r.height / H + 4) + "px";
+      });
+      hit.addEventListener("mouseleave", () => { tip.style.display = "none"; cross.style.display = "none"; });
+    }
+  }
+  return { X, Y: Yraw };
+}
+const nearest = (xs, v) => xs.reduce((b, x) => (Math.abs(x - v) < Math.abs(b - v) ? x : b), xs[0]);
+const decades = (a, b) => { const r = []; for (let e = Math.round(Math.log10(a)); e <= Math.round(Math.log10(b)); e++) r.push(10 ** e); return r; };
+const fdec = v => { const e = Math.round(Math.log10(v)); return e === 0 ? "1" : e === 1 ? "10" : e === 2 ? "100" : "1e" + e; };
+
+// ===== 实验 A：山谷 =====
+const VA_LRS = [0.001, 0.002, 0.005, 0.01, 0.02, 0.03, 0.035, 0.038, 0.04, 0.042, 0.045, 0.05, 0.1, 0.2, 0.3, 0.5, 1, 2];
+const VA_MUS = [0, 0.5, 0.8, 0.9, 0.95, 0.99];
+const VA_START = [-9, 1.5];
+const VA_NAME = { gd: "梯度下降", mom: "动量", adam: "Adam" };
+const vaState = { kind: "gd", lr: 0.038, mu: 0.9, steps: 40 };
+const vaF = (x, y) => 0.5 * (x * x + 50 * y * y);
+// 和 train_optim.py 的 valley() 一样：梯度下降 = SGDMomentum(momentum=0)，动量 = SGDMomentum(momentum=μ)，Adam = AdamW(weight_decay=0)
+function vaRun(kind, lr, mu, steps) {
+  let x = VA_START[0], y = VA_START[1], t = 0;
+  const path = [[x, y]], f = [vaF(x, y)], m = [0, 0], v = [0, 0];
+  for (let s = 0; s < steps; s++) {
+    const g = [x, 50 * y], w = [x, y];
+    if (kind === "adam") {
+      t++;
+      for (let j = 0; j < 2; j++) {
+        m[j] = 0.9 * m[j] + 0.1 * g[j];
+        v[j] = 0.999 * v[j] + 0.001 * g[j] * g[j];
+        w[j] -= lr * (m[j] / (1 - 0.9 ** t)) / (Math.sqrt(v[j] / (1 - 0.999 ** t)) + 1e-8);
+      }
+    } else {
+      const u = kind === "mom" ? mu : 0;
+      for (let j = 0; j < 2; j++) { m[j] = u * m[j] + g[j]; w[j] -= lr * m[j]; }
+    }
+    [x, y] = w;
+    path.push([x, y]); f.push(vaF(x, y));
+  }
+  return { path, f };
+}
+function vaContour(r) {
+  const W = 720, H = 300, L = 44, R = 16, T = 12, B = 34, x0 = -10, x1 = 10, y0 = -2.5, y1 = 2.5;
+  const sx = (W - L - R) / (x1 - x0), sy = (H - T - B) / (y1 - y0);
+  const X = x => L + (x - x0) * sx, Y = y => T + (y1 - y) * sy;
+  const cl = v => Math.max(-4000, Math.min(4000, v));
+  let g = `<defs><clipPath id="va-clip"><rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}"/></clipPath></defs>`;
+  for (let x = -10; x <= 10; x += 2) g += `<line class="c-grid" x1="${X(x)}" x2="${X(x)}" y1="${T}" y2="${H - B}"/><text class="c-tick" x="${X(x)}" y="${H - B + 16}" text-anchor="middle">${neg(String(x))}</text>`;
+  for (let y = -2; y <= 2; y += 1) g += `<line class="c-grid" x1="${L}" x2="${W - R}" y1="${Y(y)}" y2="${Y(y)}"/><text class="c-tick" x="${L - 8}" y="${Y(y) + 4}" text-anchor="end">${neg(String(y))}</text>`;
+  g += `<text class="c-lab" x="${W - R}" y="${H - 4}" text-anchor="end">x（缓的方向）</text><text class="c-lab" x="${L + 4}" y="${T + 14}">y（陡的方向）</text>`;
+  g += `<g clip-path="url(#va-clip)">`;
+  for (const lv of [0.5, 2, 8, 24, 60, 120, 240]) g += `<ellipse class="va-ct" cx="${X(0)}" cy="${Y(0)}" rx="${(Math.sqrt(2 * lv) * sx).toFixed(1)}" ry="${(Math.sqrt(2 * lv / 50) * sy).toFixed(1)}"/>`;
+  const pts = r.path.map(p => [cl(X(p[0])), cl(Y(p[1]))]).filter(p => Number.isFinite(p[0]) && Number.isFinite(p[1]));
+  g += `<polyline class="va-path" points="${pts.map(p => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ")}"/>`;
+  pts.slice(1, -1).forEach(p => { g += `<circle class="va-dot" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3"/>`; });
+  const e = pts.at(-1);
+  g += `<circle class="va-end" cx="${e[0].toFixed(1)}" cy="${e[1].toFixed(1)}" r="6"/>`;
+  g += `</g><circle class="va-start" cx="${X(-9)}" cy="${Y(1.5)}" r="6"/><text class="c-end" x="${X(-9) + 9}" y="${Y(1.5) - 8}">起点 (−9, 1.5)</text>`;
+  g += `<circle class="va-goal" cx="${X(0)}" cy="${Y(0)}" r="4"/><text class="c-tick" x="${X(0) + 8}" y="${Y(0) - 7}">谷底</text>`;
+  const out = r.path.findIndex(p => !(Math.abs(p[0]) <= 10 && Math.abs(p[1]) <= 2.5));
+  if (out >= 0) g += `<text class="c-end" x="${W - R - 8}" y="${T + 16}" text-anchor="end">第 ${out} 步起跑出画面</text>`;
+  document.getElementById("va-svg").innerHTML = g;
+}
+function vaLine() {
+  const { kind, lr, mu, steps } = vaState, r = vaRun(kind, lr, mu, steps);
+  vaContour(r);
+  const pts = r.f.map((v, i) => [i, Math.min(v, 1e7)]);
+  const xt = []; const st = steps <= 20 ? 2 : steps <= 50 ? 10 : 20;
+  for (let i = 0; i <= steps; i += st) xt.push(i);
+  lineChart("va-f", {
+    W: 720, H: 220, R: 120, x0: 0, x1: steps, ylog: true, y0: 1e-2, y1: 1e6, yticks: decades(1e-2, 1e6), yfmt: fdec,
+    xticks: xt, xfmt: String, xlabel: "第几步", ylabel: "f（对数）",
+    series: [{ cls: "s0", pts, dots: steps <= 60, r: 3, label: `${VA_NAME[kind]} ${lr}` }],
+    over: (X, Y) => `<line class="c-day6" x1="${X(0)}" x2="${X(steps)}" y1="${Y(96.75)}" y2="${Y(96.75)}" stroke-dasharray="3 3"/><text class="c-tick" x="${X(steps) - 4}" y="${Y(96.75) - 5}" text-anchor="end">起点 f = 96.75</text>`,
+    hover: xv => { const i = Math.max(0, Math.min(steps, Math.round(xv))); const p = r.path[i]; return { x: i, html: `第 ${i} 步<br>f <span class="mono">${g3(r.f[i])}</span><br>(x, y) <span class="mono">(${fx(p[0], 2)}, ${fx(p[1], 2)})</span>` }; },
+  });
+  return r;
+}
+function updateVa() {
+  const { kind, lr, mu, steps } = vaState;
+  document.querySelectorAll(".va-kind").forEach(b => b.classList.toggle("on", b.dataset.k === kind));
+  document.querySelectorAll(".va-pre").forEach(b => b.classList.toggle("on", b.dataset.k === kind && +b.dataset.lr === lr && steps === 40 && (kind !== "mom" || mu === 0.9)));
+  document.getElementById("va-lr").value = String(VA_LRS.indexOf(lr));
+  document.getElementById("va-lr-val").textContent = String(lr);
+  document.getElementById("va-mu").value = String(VA_MUS.indexOf(mu));
+  document.getElementById("va-mu-val").textContent = kind === "mom" ? String(mu) : "只管动量";
+  document.getElementById("va-mu").disabled = kind !== "mom";
+  document.getElementById("va-steps").value = String(steps);
+  document.getElementById("va-steps-val").textContent = steps + " 步";
+  const r = vaLine(), last = r.path.at(-1), fEnd = r.f.at(-1);
+  const at = s => (s <= steps ? (r.f[s] < 1e6 ? g3(r.f[s]) : "炸了") : "—");
+  const blew = !(fEnd < 1e6);
+  let rule;
+  if (kind === "gd") rule = `x 每步乘 1 − lr = ${fx(1 - lr, 3)}；y 每步乘 1 − 50·lr = ${fx(1 - 50 * lr, 3)}`;
+  else if (kind === "mom") rule = `m ← ${mu}·m + g；w ← w − ${lr}·m。方向一致时步子放大到约 1 / (1 − μ) = ${mu < 1 ? fs(1 / (1 - mu), 3) : "∞"} 倍`;
+  else rule = `每一步每个方向大约走 lr = ${lr}（梯度一直同号时 |m̂| / √v̂ ≈ 1），不管那个方向陡不陡`;
+  const stab = kind === "gd" ? `|1 − 50·lr| < 1，也就是 lr < 2/50 = 0.04` : kind === "mom" ? `50·lr < 2·(1 + μ)，也就是 lr < ${fs(2 * (1 + mu) / 50, 3)}` : "Adam 没有这样一条线：步子大约是 lr，不跟着梯度变大";
+  document.getElementById("va-calc").innerHTML = `
+    <span class="k">每一步</span><span class="v">${rule}</span>
+    <span class="k">y 方向收得住</span><span class="v">${stab}</span>
+    <span class="k">f（起点 96.75）</span><span class="v">第 10 步 ${at(10)}，第 20 步 ${at(20)}，第 40 步 ${at(40)}</span>
+    <span class="k">第 ${steps} 步的位置</span><span class="v">${blew ? "炸了" : `(${fx(last[0], 2)}, ${fx(last[1], 2)})，f = ${g3(fEnd)}`}</span>`;
+  const note = document.getElementById("va-note"), msgs = [];
+  note.className = "lab-note good";
+  if (kind === "gd") {
+    const ky = 1 - 50 * lr;
+    if (Math.abs(ky) > 1 + 1e-12) { note.className = "lab-note warn"; msgs.push(`<strong>炸了：</strong>y 每步乘 ${fx(ky, 2)}，绝对值大于 1，每步跳到对面、越跳越远。x 方向其实走得好好的（每步乘 ${fx(1 - lr, 3)}）：学习率的上限是陡的 y 方向定的。`); }
+    else if (Math.abs(Math.abs(ky) - 1) < 1e-12) msgs.push(`lr 正好是 0.04：y 每步乘 −1，在 ±1.5 之间来回跳，不收也不炸。`);
+    else {
+      msgs.push(ky < 0 ? `y 每步乘 ${fx(ky, 3)}：每步跳到谷的对面，${Math.abs(ky) > 0.8 ? "慢慢" : ""}收回来。` : `y 每步乘 ${fx(ky, 3)}，很快到底。`);
+      msgs.push(`x 每步只乘 ${fx(1 - lr, 3)}：${steps} 步以后 x 还剩 ${fx((1 - lr) ** steps, 2)} 倍（${fx(-9 * (1 - lr) ** steps, 2)}）。缓的方向被 lr ≤ 0.04 拖住了。`);
+    }
+  } else if (kind === "mom") {
+    if (blew) { note.className = "lab-note warn"; msgs.push(`<strong>炸了：</strong>动量把步子放大了，学习率要小一些：μ = ${mu} 时 y 方向要 lr < ${fs(2 * (1 + mu) / 50, 3)}。`); }
+    else msgs.push(`动量：x 方向梯度一直同号，m 越攒越大，走得比梯度下降快；y 方向梯度来回翻，互相抵消。代价是会冲过头：看路径在谷底附近绕。${steps >= 40 ? `第 40 步 f = ${g3(r.f[40])}。` : ""}`);
+  } else {
+    if (blew) { note.className = "lab-note warn"; msgs.push("<strong>炸了。</strong>"); }
+    else msgs.push(`Adam：一开始两个方向都走 lr = ${lr}，路径是斜着下去的，不管 y 陡了 50 倍。到了谷底附近，梯度来回翻，m̂ 变小，步子跟着变小。${steps >= 40 ? `第 40 步 f = ${g3(r.f[40])}。` : ""}`);
+  }
+  if (kind === "gd" && lr === 0.038 && steps === 40) msgs.push("这就是 <code>train_optim.py</code> 实验 1 的第一行：不炸的学习率里差不多最大的，40 步以后 x 还在 −1.91。");
+  note.innerHTML = msgs.join("<br>");
+  // train_optim.py 实验 1 的表 + 页面现算的第 40 步
+  const tb = document.getElementById("va-table");
+  if (typeof OPT_TRAIN === "undefined" || !OPT_TRAIN || !OPT_TRAIN.valley) { tb.innerHTML = "<tr><td>（训练输出还没有）</td></tr>"; return; }
+  const kmap = { "梯度下降": "gd", "动量": "mom", "Adam": "adam" };
+  let h = "<tr><th>方法</th><th>学习率</th><th>第 10 步的 f</th><th>第 20 步</th><th>第 40 步</th><th>最后的位置</th><th>页面现算的第 40 步</th></tr>";
+  for (const row of OPT_TRAIN.valley) {
+    const k = kmap[row.kind], mine = vaRun(k, row.lr, 0.9, 40);
+    const on = k === kind && row.lr === lr && (k !== "mom" || mu === 0.9);
+    h += `<tr${on ? ' class="hit"' : ""}><td>${row.kind}</td><td class="mono">${row.lr}</td>${row.f.map(v => `<td class="mono">${v === null ? "炸了" : g3(v)}</td>`).join("")}<td class="mono">(${fx(row.pos[0], 2)}, ${fx(row.pos[1], 2)})</td><td class="mono">${mine.f[40] < 1e6 ? g3(mine.f[40]) : "炸了"}</td></tr>`;
+  }
+  tb.innerHTML = h;
+}
+document.querySelectorAll(".va-kind").forEach(b => b.addEventListener("click", () => { vaState.kind = b.dataset.k; updateVa(); }));
+document.querySelectorAll(".va-pre").forEach(b => b.addEventListener("click", () => { vaState.kind = b.dataset.k; vaState.lr = +b.dataset.lr; vaState.mu = 0.9; vaState.steps = 40; updateVa(); }));
+document.getElementById("va-lr").addEventListener("input", e => { vaState.lr = VA_LRS[+e.target.value] ?? vaState.lr; updateVa(); });
+document.getElementById("va-mu").addEventListener("input", e => { vaState.mu = VA_MUS[+e.target.value] ?? vaState.mu; updateVa(); });
+document.getElementById("va-steps").addEventListener("input", e => { vaState.steps = Math.max(1, Math.min(100, parseInt(e.target.value, 10) || 40)); updateVa(); });
+updateVa();
+
+// ===== 实验 B：Adam 一步一步 =====
+const AD_PRESETS = {
+  wb: { g: "0.5, -0.001, 20; 0.5, 0.001, 20", w0: "0, 0, 0", lr: "0.01", wd: "0" },
+  const: { g: "1, 0.01, 100; 1, 0.01, 100; 1, 0.01, 100; 1, 0.01, 100", w0: "0, 0, 0", lr: "0.01", wd: "0" },
+  flip: { g: "1; -1; 1; -1; 1; -1", w0: "0", lr: "0.01", wd: "0" },
+  tiny: { g: "0.001, 0.000001, 0.00000001; 0.001, 0.000001, 0.00000001", w0: "0, 0, 0", lr: "0.01", wd: "0" },
+  decay: { g: "0, 0", w0: "4, -0.2", lr: "0.1", wd: "0.5" },
+};
+const adState = { bc: "on", eps: "out", wdk: "adamw", preset: "wb" };
+const adNum = s => parseFloat(String(s).trim().replace(/^−/, "-"));
+function adParse() {
+  const gt = document.getElementById("ad-g").value, wt = document.getElementById("ad-w0").value;
+  const lr = adNum(document.getElementById("ad-lr").value), wd = adNum(document.getElementById("ad-wd").value);
+  const w0 = wt.split(",").map(adNum);
+  const grads = gt.split(";").map(r => r.trim()).filter(Boolean).map(r => r.split(",").map(adNum));
+  if (!w0.length || w0.length > 4 || w0.some(v => !Number.isFinite(v))) return { err: "w 的初值：1 到 4 个数，用逗号隔开。" };
+  if (!grads.length || grads.length > 10) return { err: "梯度：1 到 10 步，每步一行，用分号隔开。" };
+  if (grads.some(r => r.length !== w0.length || r.some(v => !Number.isFinite(v)))) return { err: `梯度：每一步都要有 ${w0.length} 个数（和 w 的初值一样多）。` };
+  if (!(lr > 0) || !(wd >= 0)) return { err: "lr 要大于 0，weight_decay 不能是负数。" };
+  return { grads, w0, lr, wd };
+}
+function adRun(P, o) {
+  const n = P.w0.length, m = Array(n).fill(0), v = Array(n).fill(0), rows = [];
+  let w = P.w0.slice();
+  P.grads.forEach((g0, i) => {
+    const t = i + 1, before = w.slice();
+    let g = g0.slice();
+    if (o.wdk === "adamw") w = w.map(x => x * (1 - P.lr * P.wd));
+    else g = g.map((x, j) => x + P.wd * w[j]);
+    const decayed = w.slice(), c1 = 1 - 0.9 ** t, c2 = 1 - 0.999 ** t;
+    const mh = [], vh = [], den = [], step = [];
+    for (let j = 0; j < n; j++) {
+      m[j] = 0.9 * m[j] + 0.1 * g[j];
+      v[j] = 0.999 * v[j] + 0.001 * g[j] * g[j];
+      mh[j] = o.bc === "on" ? m[j] / c1 : m[j];
+      vh[j] = o.bc === "on" ? v[j] / c2 : v[j];
+      den[j] = o.eps === "out" ? Math.sqrt(vh[j]) + 1e-8 : Math.sqrt(vh[j] + 1e-8);
+      step[j] = P.lr * mh[j] / den[j];
+      w[j] = decayed[j] - step[j];
+    }
+    rows.push({ t, g, m: m.slice(), v: v.slice(), mh, vh, den, step, before, decayed, w: w.slice(), c1, c2 });
+  });
+  return rows;
+}
+function updateAd() {
+  document.querySelectorAll(".ad-pre").forEach(b => b.classList.toggle("on", b.dataset.p === adState.preset));
+  document.querySelectorAll(".ad-bc").forEach(b => b.classList.toggle("on", b.dataset.v === adState.bc));
+  document.querySelectorAll(".ad-eps").forEach(b => b.classList.toggle("on", b.dataset.v === adState.eps));
+  document.querySelectorAll(".ad-wdk").forEach(b => b.classList.toggle("on", b.dataset.v === adState.wdk));
+  const P = adParse(), note = document.getElementById("ad-note");
+  if (P.err) {
+    document.getElementById("ad-table").innerHTML = ""; document.getElementById("ad-calc").innerHTML = "";
+    note.className = "lab-note warn"; note.innerHTML = P.err; return;
+  }
+  const rows = adRun(P, adState), n = P.w0.length;
+  let h = `<tr><th>t</th><th>参数</th><th>g${adState.wdk === "l2" && P.wd ? "（+ wd·w）" : ""}</th><th>m</th><th>v</th><th>m̂${adState.bc === "on" ? "" : "（= m）"}</th><th>√v̂${adState.eps === "in" ? "（√(v̂ + eps)）" : ""}</th><th>这一步走了</th><th>w</th></tr>`;
+  rows.forEach((r, i) => {
+    for (let j = 0; j < n; j++) {
+      const moved = r.w[j] - r.before[j];
+      h += `<tr${i === rows.length - 1 ? ' class="hit"' : ""}>${j === 0 ? `<td class="mono" rowspan="${n}">${r.t}</td>` : ""}<td class="mono">${j + 1}</td><td class="mono">${fs(r.g[j])}</td><td class="mono">${fs(r.m[j])}</td><td class="mono">${fs(r.v[j])}</td>` +
+        `<td class="mono">${fs(r.mh[j])}</td><td class="mono">${fs(adState.eps === "out" ? Math.sqrt(r.vh[j]) : r.den[j])}</td><td class="mono"><strong>${moved > 0 ? "+" : ""}${fs(moved)}</strong></td><td class="mono">${fs(r.w[j])}</td></tr>`;
+    }
+  });
+  document.getElementById("ad-table").innerHTML = h;
+  const last = rows.at(-1);
+  document.getElementById("ad-calc").innerHTML = `
+    <span class="k">修正系数</span><span class="v">${rows.map(r => `t = ${r.t}：1 − β1ᵗ = ${fs(r.c1)}，1 − β2ᵗ = ${fs(r.c2)}`).slice(0, 4).join("；")}${rows.length > 4 ? "……" : ""}</span>
+    <span class="k">第 ${last.t} 步，参数 1</span><span class="v">${adState.wdk === "adamw" && P.wd ? `先衰减 ${fs(last.before[0])} × (1 − ${P.lr} × ${P.wd}) = ${fs(last.decayed[0])}；` : ""}m̂ = ${fs(last.m[0])}${adState.bc === "on" ? ` / ${fs(last.c1)}` : ""} = ${fs(last.mh[0])}；走 ${P.lr} × ${fs(last.mh[0])} / ${fs(last.den[0])} = ${fs(last.step[0])}</span>
+    <span class="k">设置</span><span class="v">lr = ${P.lr}，weight_decay = ${P.wd}，β1 = 0.9，β2 = 0.999，eps = 1e-8</span>`;
+  const msgs = [], first = rows[0];
+  note.className = "lab-note good";
+  const mv1 = first.step.map(s => Math.abs(s));
+  const isWb = P.grads.length >= 1 && P.w0.every(v => v === 0);
+  if (adState.bc === "off") { note.className = "lab-note warn"; msgs.push(`<strong>没有偏差修正：</strong>第一步 m = 0.1 g，√v = √0.001 · |g| = 0.0316 |g|，每个参数走 lr × 3.16${isWb ? `：实测 ${mv1.map(v => fs(v, 3)).join("、")}` : ""}。开头的步子大了 3 倍多；t 大了以后 1 − βᵗ 接近 1，修不修差不多。测试报“第一步走了 0.0316”。`); }
+  if (adState.eps === "in") {
+    note.className = "lab-note warn";
+    msgs.push(`<strong>eps 在开方里：</strong>分母变成 √(v̂ + 1e-8)。|g| 大的参数看不出来；|g| = 0.001 时 √(1e-6 + 1e-8) 比 0.001 大 0.5%，只走 lr 的 99.5%；|g| 再小，差得更多。`);
+  }
+  if (adState.wdk === "l2" && P.wd > 0) {
+    note.className = "lab-note warn";
+    msgs.push(`<strong>L2：</strong>wd·w 加到了梯度上，再被 Adam 除以 √v̂。第一步每个参数还是走约 lr，不管 w 多大：${P.w0.map((w, j) => `${fs(w)} → ${fs(first.w[j])}`).join("，")}。AdamW 应该是每个都乘 ${fs(1 - P.lr * P.wd)}：${P.w0.map(w => fs(w * (1 - P.lr * P.wd))).join("，")}。`);
+  }
+  if (!msgs.length) {
+    if (adState.preset === "wb" && rows.length === 2 && n === 3) msgs.push("白板 1.3 节：梯度差 2 万倍，第一步每个参数都正好走 0.01；第二步参数 2 的梯度反了号，m 几乎抵消（0.00001），只往回走 0.00053，到 0.009474。和 PyTorch 实测一样。");
+    else if (adState.preset === "decay" && P.wd > 0) msgs.push(`梯度是 0，m、v 都是 0，Adam 本身一步也不走；只有衰减：每个参数都乘 1 − ${P.lr} × ${P.wd} = ${fs(1 - P.lr * P.wd)}。白板的 [4, −0.2] → [3.8, −0.19]。切到“L2”看另一种写法。`);
+    else if (adState.preset === "flip") { const later = Math.max(...rows.slice(1).map(r => Math.abs(r.w[0] - r.before[0]))); msgs.push(`梯度来回翻：m 一正一负，一直不大；v 只看大小，一直在涨。每一步走的：${rows.map(r => sgn(r.w[0] - r.before[0], 5)).join("、")}。第一步走满 lr，后面每一步最多走 lr 的 ${Math.round(later / P.lr * 100)}%，一来一回还抵消掉一部分：Adam 自己会在“来回晃”的方向上收步子。`); }
+    else if (adState.preset === "tiny") msgs.push(`梯度很小时 eps 就不能忽略了：第一步走了 ${mv1.map(v => fs(v, 3)).join("、")}。|g| = 1e-8 和 eps 一样大，只走 lr 的一半。真的模型里 |g| 很少小到这个地步。`);
+    else msgs.push(`梯度一直不变时，|m̂| = |g|、√v̂ = |g|，每一步每个参数都走 lr = ${P.lr}，不管梯度是 1 还是 100。`);
+  }
+  note.innerHTML = msgs.join("<br>");
+}
+function adSetPreset(k) {
+  const p = AD_PRESETS[k];
+  adState.preset = k;
+  document.getElementById("ad-g").value = p.g; document.getElementById("ad-w0").value = p.w0;
+  document.getElementById("ad-lr").value = p.lr; document.getElementById("ad-wd").value = p.wd;
+  updateAd();
+}
+document.querySelectorAll(".ad-pre").forEach(b => b.addEventListener("click", () => adSetPreset(b.dataset.p)));
+document.querySelectorAll(".ad-bc").forEach(b => b.addEventListener("click", () => { adState.bc = b.dataset.v; updateAd(); }));
+document.querySelectorAll(".ad-eps").forEach(b => b.addEventListener("click", () => { adState.eps = b.dataset.v; updateAd(); }));
+document.querySelectorAll(".ad-wdk").forEach(b => b.addEventListener("click", () => { adState.wdk = b.dataset.v; updateAd(); }));
+for (const id of ["ad-g", "ad-w0", "ad-lr", "ad-wd"]) document.getElementById(id).addEventListener("input", () => { adState.preset = ""; updateAd(); });
+adSetPreset("wb");
+
+// ===== 实验 C：Newton–Schulz =====
+const nsState = { g: [3, 0.1], steps: 5, norm: "on" };
+const nsP = s => NS_A * s + NS_B * s ** 3 + NS_C * s ** 5;
+function nsIter(s0, k) { const r = [s0]; for (let i = 0; i < k; i++) r.push(nsP(r.at(-1))); return r; }
+// 几个奇异值一起迭代：有一个溢出成 inf 以后，下一轮的矩阵乘法里 inf × 0 = nan，整个矩阵都坏了（PyTorch 实测也是这样）
+function nsIterAll(s0s, k) {
+  const seqs = s0s.map(s => [s]);
+  for (let i = 0; i < k; i++) {
+    const dead = seqs.some(q => !Number.isFinite(q.at(-1)));
+    seqs.forEach(q => q.push(dead ? NaN : nsP(q.at(-1))));
+  }
+  return seqs;
+}
+const nsBad = v => !(Math.abs(v) < 1e6);
+const nsF = v => (nsBad(v) ? "炸了" : fx(v, 4));
+function updateNs() {
+  const { g, steps, norm } = nsState;
+  document.querySelectorAll(".ns-pre").forEach(b => b.classList.toggle("on", b.dataset.g === g.join(",")));
+  document.querySelectorAll(".ns-norm").forEach(b => b.classList.toggle("on", b.dataset.v === norm));
+  document.getElementById("ns-steps").value = String(steps);
+  document.getElementById("ns-steps-val").textContent = steps + " 轮";
+  const len = Math.hypot(g[0], g[1]);
+  const s0 = norm === "on" ? g.map(v => (len > 0 ? v / Math.max(len, 1e-7) : 0)) : g.slice();
+  const it = nsIterAll(s0, steps);
+  // 左图：多项式 + 蛛网
+  const W = 360, H = 330, L = 40, R = 14, T = 12, B = 36, M = 1.3;
+  const X = s => L + s / M * (W - L - R), Y = s => T + (M - s) / M * (H - T - B);
+  const cl = v => Math.max(-3000, Math.min(3000, v));
+  let c = `<defs><clipPath id="ns-cob-clip"><rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}"/></clipPath></defs>`;
+  for (const v of [0, 0.25, 0.5, 0.75, 1, 1.25]) c += `<line class="c-grid" x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}"/><text class="c-tick" x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${v}</text><text class="c-tick" x="${X(v)}" y="${H - B + 16}" text-anchor="middle">${v}</text>`;
+  c += `<text class="c-lab" x="${W - R}" y="${H - 4}" text-anchor="end">这一轮的 s</text><text class="c-lab" x="${L + 4}" y="${T + 12}">下一轮的 s</text>`;
+  c += `<g clip-path="url(#ns-cob-clip)"><line class="c-day6" x1="${X(0)}" y1="${Y(0)}" x2="${X(M)}" y2="${Y(M)}" stroke-dasharray="4 4"/><line class="c-cross" x1="${X(0)}" x2="${X(M)}" y1="${Y(1)}" y2="${Y(1)}"/>`;
+  const curve = []; for (let i = 0; i <= 130; i++) { const s = i / 100; curve.push(`${X(s).toFixed(1)},${cl(Y(nsP(s))).toFixed(1)}`); }
+  c += `<polyline class="ns-poly" points="${curve.join(" ")}"/>`;
+  const labs = [];
+  it.forEach((seq, k) => {
+    let pts = [[seq[0], 0]];
+    for (let i = 0; i + 1 < seq.length && !nsBad(seq[i + 1]); i++) pts.push([seq[i], seq[i + 1]], [seq[i + 1], seq[i + 1]]);
+    c += `<polyline class="c-line s${k}" style="fill:none" points="${pts.map(p => cl(X(p[0])).toFixed(1) + "," + cl(Y(p[1])).toFixed(1)).join(" ")}"/>`;
+    seq.forEach((s, i) => { if (!nsBad(s) && s <= M) c += `<circle class="c-dot s${k}" cx="${X(s).toFixed(1)}" cy="${Y(i === 0 ? 0 : s).toFixed(1)}" r="${i === seq.length - 1 ? 5 : 3}"/>`; });
+    const e = seq.at(-1); if (!nsBad(e) && e <= M) labs.push([X(e), Y(seq.length === 1 ? 0 : e), `s${k + 1}`]);
+  });
+  c += nsLabels(labs);
+  c += `</g><text class="c-tick" x="${X(1.25)}" y="${Y(nsP(1.25)) < T + 10 ? T + 24 : Y(nsP(1.25)) - 6}" text-anchor="end">a·s + b·s³ + c·s⁵</text>`;
+  document.getElementById("ns-cob").innerHTML = c;
+  // 右图：开头的 s（对数）→ steps 轮以后
+  const W2 = 360, L2 = 40, X2 = s => L2 + (Math.log10(s) + 4.3) / 4.4 * (W2 - L2 - R);
+  let d = `<defs><clipPath id="ns-map-clip"><rect x="${L2}" y="${T}" width="${W2 - L2 - R}" height="${H - T - B}"/></clipPath></defs>`;
+  for (const v of [0, 0.25, 0.5, 0.75, 1, 1.25]) d += `<line class="c-grid" x1="${L2}" x2="${W2 - R}" y1="${Y(v)}" y2="${Y(v)}"/><text class="c-tick" x="${L2 - 6}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`;
+  for (const e of [-4, -3, -2, -1, 0]) d += `<text class="c-tick" x="${X2(10 ** e)}" y="${H - B + 16}" text-anchor="middle">${e === 0 ? "1" : "1e" + e}</text>`;
+  d += `<text class="c-lab" x="${W2 - R}" y="${H - 4}" text-anchor="end">开头的 s（对数）</text><text class="c-lab" x="${L2 + 4}" y="${T + 12}">${steps} 轮以后</text>`;
+  const mp = []; for (let i = 0; i <= 220; i++) { const s = 10 ** (-4.3 + 4.4 * i / 220); mp.push(`${X2(s).toFixed(1)},${cl(Y(nsIter(s, steps).at(-1))).toFixed(1)}`); }
+  d += `<g clip-path="url(#ns-map-clip)"><line class="c-cross" x1="${L2}" x2="${W2 - R}" y1="${Y(1)}" y2="${Y(1)}"/><polyline class="ns-poly" points="${mp.join(" ")}"/>`;
+  const labs2 = [];
+  it.forEach((seq, k) => { const s = seq[0], e = seq.at(-1); if (s >= 10 ** -4.3 && s <= 1 && !nsBad(e)) { d += `<circle class="c-dot s${k}" cx="${X2(s).toFixed(1)}" cy="${cl(Y(e)).toFixed(1)}" r="5"/>`; labs2.push([X2(s), cl(Y(e)), `s${k + 1}`]); } });
+  d += nsLabels(labs2) + `</g>`;
+  document.getElementById("ns-map").innerHTML = d;
+  // 表：和白板一样，一行一个奇异值
+  let h = `<tr><th>轮</th>${it[0].map((_, i) => `<th class="mono">${i}</th>`).join("")}</tr>`;
+  it.forEach((seq, k) => { h += `<tr><td><span class="xc e${k}">s${k + 1}</span></td>${seq.map((s, i) => `<td class="mono">${i === seq.length - 1 ? "<strong>" + nsF(s) + "</strong>" : nsF(s)}</td>`).join("")}</tr>`; });
+  document.getElementById("ns-table").innerHTML = h;
+  const fin = it.map(s => s.at(-1)), s2p = it[1].length > 1 ? it[1].at(-2) : it[1][0];
+  const ratio0 = Math.max(...s0) / Math.min(...s0), ratio1 = Math.max(...fin) / Math.min(...fin);
+  document.getElementById("ns-calc").innerHTML = `
+    <span class="k">长度 ‖G‖</span><span class="v">√(${fs(g[0])}² + ${fs(g[1])}²) = ${fs(len, 5)}${norm === "on" ? `，除完 s = ${s0.map(v => fx(v, 4)).join("、")}` : "（不除，直接迭代）"}</span>
+    <span class="k">最后一轮，s2</span><span class="v">${steps ? (nsBad(s2p) ? "炸了" : `s = ${fs(s2p)}：a·s = ${fs(NS_A * s2p)}，b·s³ = ${fs(NS_B * s2p ** 3)}，c·s⁵ = ${fs(NS_C * s2p ** 5)}，加起来 ${fs(nsP(s2p))}`) : "还没迭代"}</span>
+    <span class="k">两个奇异值差几倍</span><span class="v">开头 ${Number.isFinite(ratio0) ? fs(ratio0, 3) : "∞"} 倍 → ${steps} 轮以后 ${fin.some(nsBad) || !Number.isFinite(ratio1) ? "—" : fs(ratio1, 3) + " 倍"}</span>`;
+  const note = document.getElementById("ns-note"), msgs = [];
+  note.className = "lab-note good";
+  if (fin.some(nsBad)) { note.className = "lab-note warn"; msgs.push(`<strong>炸了：</strong>开头的 s 大于 1 太多，s⁵ 一轮比一轮大。所以第一步要除以长度：长度不小于最大的奇异值，除完都 ≤ 1（坑 6）。`); }
+  else {
+    if (g.join(",") === "3,0.1" && norm === "on" && steps === 5) msgs.push("白板 1.4 节：5 轮以后 diag(0.6970, 1.1288)，和 PyTorch 实测一样。原来差 30 倍，现在 1.6 倍。");
+    const small = it.map((seq, k) => [k, seq[0], seq.at(-1)]).filter(([, a, b]) => b < 0.6);
+    if (small.length) { note.className = "lab-note warn"; msgs.push(small.map(([k, a, b]) => `s${k + 1} 开头 ${fs(a)}，${steps} 轮以后才 ${fs(b)}`).join("；") + `：每一轮小的 s 最多放大 a = 3.4445 倍，${steps} 轮最多 ${fs(NS_A ** steps, 3)} 倍，开头太小的 s 拉不到 1 附近。` + (norm === "off" ? "这里没除以长度：真的梯度很小（最大的奇异值也远小于 1），不除，小的就更小，拉不上来。" : "除完长度，最大的 s 不超过 1，比它小上千倍的方向就会这样。")); }
+    if (steps === 0) msgs.push("0 轮：还没迭代，就是除完长度的 s。");
+    if (steps > 5 && !small.length) msgs.push(`${steps} 轮：不是更接近 1，还是在 0.7 到 1.2 之间来回跳。系数是为 5 轮挑的：5 轮就把很小的奇异值拉上来，差一点没关系。`);
+    if (!msgs.length) msgs.push(`${steps} 轮以后：${fin.map((v, k) => `s${k + 1} = ${fx(v, 4)}`).join("，")}。`);
+  }
+  note.innerHTML = msgs.join("<br>");
+}
+// 点旁边的名字：放在点的左上方，两个点挨得近就把第二个放到下面
+function nsLabels(labs) {
+  let h = "";
+  labs.forEach(([x, y, t], i) => {
+    const near = i > 0 && Math.abs(labs[0][0] - x) < 30 && Math.abs(labs[0][1] - y) < 18;
+    const left = x > 70;  // 太靠左就写在点的右边
+    h += `<text class="c-end" x="${(left ? x - 9 : x + 9).toFixed(1)}" y="${(near ? y + 20 : y - 9).toFixed(1)}" text-anchor="${left ? "end" : "start"}">${t}</text>`;
+  });
+  return h;
+}
+function nsReadInputs() {
+  const v = ["ns-g1", "ns-g2"].map(id => Math.abs(adNum(document.getElementById(id).value)));
+  if (v.every(Number.isFinite)) nsState.g = v;
+  updateNs();
+}
+document.querySelectorAll(".ns-pre").forEach(b => b.addEventListener("click", () => {
+  const [a, c] = b.dataset.g.split(",");
+  document.getElementById("ns-g1").value = a; document.getElementById("ns-g2").value = c;
+  nsState.norm = "on"; nsReadInputs();
+}));
+document.querySelectorAll(".ns-norm").forEach(b => b.addEventListener("click", () => { nsState.norm = b.dataset.v; updateNs(); }));
+document.getElementById("ns-steps").addEventListener("input", e => { nsState.steps = Math.max(0, Math.min(10, parseInt(e.target.value, 10) || 0)); updateNs(); });
+for (const id of ["ns-g1", "ns-g2"]) document.getElementById(id).addEventListener("input", nsReadInputs);
+updateNs();
+
+// ===== 实验 D：学习率表 =====
+// 和 Day 6 的 lr_at、今天的 wsd_lr 一字不差的公式
+function lrAt(step, max, warm, total, min) {
+  if (step < warm) return max * (step + 1) / warm;
+  if (step >= total) return min;
+  const p = (step - warm) / (total - warm);
+  return min + 0.5 * (max - min) * (1 + Math.cos(Math.PI * p));
+}
+function wsdLr(step, max, warm, total, dec, min, shape = "lin") {
+  if (step < warm) return max * (step + 1) / warm;
+  if (step >= total) return min;
+  const start = total - dec;
+  if (step < start) return max;
+  if (shape === "cos") return min + (max - min) * 0.5 * (1 + Math.cos(Math.PI * (step - start) / dec));
+  return max + (min - max) * (step - start) / dec;
+}
+const LR_MAX = 3e-3, LR_TOTAL = 1000, LR_SHOW = [0, 50, 100, 500, 800, 900, 950, 999, 1000];
+const lrState = { warm: 100, dec: 20, min: 10, stop: 1000, shape: "lin" };
+function updateLr() {
+  const { warm, dec, min, stop, shape } = lrState, D = Math.round(dec / 100 * LR_TOTAL), mn = LR_MAX * min / 100;
+  for (const [id, v, t] of [["lr-warm", warm, warm + " 步"], ["lr-dec", dec, `${dec}%（${D} 步）`], ["lr-min", min, `${min}%（${flr(mn)}）`], ["lr-stop", stop, stop === 1000 ? "1000（不提前）" : `第 ${stop} 步`]]) {
+    document.getElementById(id).value = String(v); document.getElementById(id + "-val").textContent = t;
+  }
+  document.querySelectorAll(".lr-shape").forEach(b => b.classList.toggle("on", b.dataset.v === shape));
+  const cos = [], wsd = [];
+  for (let s = 0; s <= LR_TOTAL; s++) { cos.push([s, lrAt(s, LR_MAX, warm, LR_TOTAL, mn)]); wsd.push([s, wsdLr(s, LR_MAX, warm, LR_TOTAL, D, mn, shape)]); }
+  const series = [{ cls: "s0", pts: cos, label: "余弦" }, { cls: "s1", pts: wsd, label: "WSD" }];
+  let branch = null, bD = 0, bStart = 0;
+  if (stop < LR_TOTAL) {
+    bD = Math.round(dec / 100 * stop); bStart = stop - bD;
+    branch = []; for (let s = Math.max(0, bStart); s <= stop; s++) branch.push([s, wsdLr(s, LR_MAX, warm, stop, bD, mn, shape)]);
+    series.push({ cls: "s1", pts: branch, dash: true });
+  }
+  lineChart("lr-svg", {
+    W: 720, H: 280, R: 70, x0: 0, x1: LR_TOTAL, y0: 0, y1: 3.2e-3, yticks: [0, 1e-3, 2e-3, 3e-3], yfmt: v => (v ? flr(v).replace(".00", "") : "0"),
+    xticks: [0, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000], xfmt: String, xlabel: "训练步数", ylabel: "学习率",
+    series,
+    over: (X, Y) => stop < LR_TOTAL ? `<line class="c-cross" x1="${X(stop)}" x2="${X(stop)}" y1="${Y(3.2e-3)}" y2="${Y(0)}"/><text class="c-tick" x="${X(stop) - 4}" y="${Y(3.1e-3)}" text-anchor="end">第 ${stop} 步</text>` : "",
+    hover: xv => { const s = Math.max(0, Math.min(LR_TOTAL, Math.round(xv))); return { x: s, html: `第 ${s} 步<br>余弦 <span class="mono">${flr(cos[s][1])}</span><br>WSD <span class="mono">${flr(wsd[s][1])}</span>` + (branch && s >= bStart && s <= stop ? `<br>WSD 分叉 <span class="mono">${flr(branch[s - Math.max(0, bStart)][1])}</span>` : "") }; },
+  });
+  document.getElementById("lr-legend").innerHTML = `<span>${SW("s0")}余弦（Day 6 的 lr_at）</span><span>${SW("s1")}WSD（wsd_lr）</span>` + (branch ? `<span>${SW("s1", true)}WSD 从平台分叉，第 ${stop} 步降完</span>` : "");
+  let h = `<tr><th>步</th>${LR_SHOW.map(s => `<th class="mono">${s}</th>`).join("")}</tr>`;
+  h += `<tr><td>余弦</td>${LR_SHOW.map(s => `<td class="mono">${flr(lrAt(s, LR_MAX, warm, LR_TOTAL, mn))}</td>`).join("")}</tr>`;
+  h += `<tr class="hit"><td>WSD</td>${LR_SHOW.map(s => `<td class="mono">${flr(wsdLr(s, LR_MAX, warm, LR_TOTAL, D, mn, shape))}</td>`).join("")}</tr>`;
+  document.getElementById("lr-table").innerHTML = h;
+  const sum = a => a.slice(0, LR_TOTAL).reduce((t, p) => t + p[1], 0) / LR_MAX;
+  document.getElementById("lr-calc").innerHTML = `
+    <span class="k">WSD 三段</span><span class="v">预热 0 – ${warm - 1}，平台 ${warm} – ${LR_TOTAL - D - 1}，降 ${LR_TOTAL - D} – ${LR_TOTAL - 1}（${D} 步，${shape === "lin" ? "直线" : "余弦"}降到 ${flr(mn)}）</span>
+    <span class="k">学习率加起来</span><span class="v">余弦 ${fs(sum(cos), 5)} × max_lr，WSD ${fs(sum(wsd), 5)} × max_lr（1000 步）</span>
+    <span class="k">第 900、950 步</span><span class="v">余弦 ${flr(cos[900][1])}、${flr(cos[950][1])}；WSD ${flr(wsd[900][1])}、${flr(wsd[950][1])}</span>`;
+  const note = document.getElementById("lr-note"), msgs = [];
+  note.className = "lab-note good";
+  const isWb = warm === 100 && dec === 20 && min === 10;
+  if (isWb && shape === "lin") msgs.push("白板 1.5 节的表：WSD 第 800 步还是 3e-3，第 900 步 1.65e-3（正中间），第 999 步 3.135e-4。和 <code>wsd_lr</code> 在 PyTorch 那边算的一样。");
+  if (shape === "cos") { note.className = "lab-note warn"; msgs.push(`<strong>降的那段用余弦（坑 9）：</strong>第 900 步 ${flr(wsd[900][1])}，${isWb ? "和直线一样（正中间）" : ""}；第 950 步 ${flr(wsd[950][1])}，直线是 ${flr(wsdLr(950, LR_MAX, warm, LR_TOTAL, D, mn))}。测试就是在第 950 步认出来的。`); }
+  if (dec === 0) msgs.push("降 0 成：WSD 一直是平台，到第 1000 步突然变成 min_lr。测试专门查了 decay_steps = 0。");
+  if (stop < LR_TOTAL) {
+    const c = cos[stop][1];
+    msgs.push(`<strong>想要第 ${stop} 步的模型：</strong>余弦是按 1000 步排的，第 ${stop} 步学习率还有 ${flr(c)}（最大的 ${Math.round(c / LR_MAX * 100)}%），还没降下来（学习率降下来 loss 才掉得快，见实验 E ⑤）；要一个降完的 ${stop} 步模型，得把 total 改成 ${stop} 从头训练。WSD 只要在平台上第 ${bStart} 步存一份，接着降 ${bD} 步（虚线）。原来那条线不受影响，可以接着往 1000 步走。`);
+  }
+  if (!msgs.length) msgs.push(`WSD 的平台一直是最大学习率，学习率加起来比余弦多；最后 ${D} 步直线降到 ${flr(mn)}。`);
+  note.innerHTML = msgs.join("<br>");
+}
+for (const [id, key] of [["lr-warm", "warm"], ["lr-dec", "dec"], ["lr-min", "min"], ["lr-stop", "stop"]]) {
+  document.getElementById(id).addEventListener("input", e => { const v = parseInt(e.target.value, 10); if (Number.isFinite(v)) lrState[key] = v; updateLr(); });
+}
+document.querySelectorAll(".lr-shape").forEach(b => b.addEventListener("click", () => { lrState.shape = b.dataset.v; updateLr(); }));
+updateLr();
+
+// ===== 实验 E：训练结果 =====
+const TE_NAMES = ["SGD", "SGD + 动量", "AdamW", "Muon"];
+const TE_CLS = { "SGD": "s0", "SGD + 动量": "s1", "AdamW": "s2", "Muon": "s3" };
+const teState = { mode: "val" };
+const teVal = n => OPT_TRAIN.final[n][1];
+const f3 = v => v.toFixed(3);
+const rng = a => (Math.min(...a) === Math.max(...a) ? f3(Math.min(...a)) : `${f3(Math.min(...a))} 到 ${f3(Math.max(...a))}`);
+
+function teFinal() {
+  const t = OPT_TRAIN;
+  const who = { "SGD": "全部参数，μ = 0", "SGD + 动量": "全部参数，μ = 0.9", "AdamW": "全部参数", "Muon": `Block 里的 42 个矩阵；其余用 AdamW ${t.lrs.AdamW}` };
+  let h = "<tr><th>优化器</th><th>最大学习率</th><th>管哪些参数</th><th>训练集 loss</th><th>验证集 loss</th><th>验证 − 训练</th><th>用时</th></tr>";
+  for (const n of TE_NAMES) {
+    const [tr, va, sec] = t.final[n];
+    h += `<tr${n === "Muon" ? ' class="hit"' : ""}><td><span class="xc ${TE_CLS[n].replace("s", "e")}">${n}</span></td><td class="mono">${t.lrs[n]}</td><td>${who[n]}</td><td class="mono">${f3(tr)}</td><td class="mono"><strong>${f3(va)}</strong></td><td class="mono">${f3(va - tr)}</td><td>${sec} 秒</td></tr>`;
+  }
+  document.getElementById("te-final").innerHTML = h;
+  const dev = { mps: "MPS（Apple 芯片的 GPU）", cuda: "GPU", cpu: "CPU" }[t.device] || t.device;
+  document.getElementById("te-body").innerHTML = `<p class="desc" style="margin:0;">这次在 ${dev}${dev.endsWith("）") ? "" : " "}上跑：Day 6 的模型（${comma(t.n_params)} 个参数），每步 ${t.B} 段 × ${t.T} 个字，${comma(t.steps)} 步，预热 ${t.warmup} 步 + 余弦降到 1/10，梯度裁到 1.0。表里的 loss 是训练完以后在同样的 50 个 batch 上算的。整个脚本 ${t.total_sec} 秒。</p>`;
+  const d = teVal("AdamW") - teVal("Muon"), dm = teVal("SGD") - teVal("SGD + 动量"), da = teVal("SGD + 动量") - teVal("AdamW");
+  let rep = "";
+  if (OPT_PILOT && OPT_PILOT.runs) {
+    const r0 = OPT_PILOT.runs.seed0, r1 = OPT_PILOT.runs.seed1, all = [d, r0.adamw - r0.muon, r1.adamw - r1.muon];
+    rep = `<br>同样的设置我们一共跑了三次：这一次低 ${f3(d)}；挑学习率时用同一个随机种子跑的那次，Muon ${f3(r0.muon)}、AdamW ${f3(r0.adamw)}，低 ${f3(all[1])}；换一个随机种子（初始化和 batch 顺序都换），Muon ${f3(r1.muon)}、AdamW ${f3(r1.adamw)}，低 ${f3(all[2])}。` +
+      (all.every(v => v > 0) ? `三次都是 Muon 低，低 ${rng(all)}：谁低是稳的，低多少每次不一样。` : "三次里不是每次都 Muon 低。");
+  }
+  document.getElementById("te-final-note").innerHTML =
+    `验证集 loss：SGD ${f3(teVal("SGD"))} → 加动量 ${f3(teVal("SGD + 动量"))}（低 ${f3(dm)}）→ AdamW ${f3(teVal("AdamW"))}（再低 ${f3(da)}）→ Muon ${f3(teVal("Muon"))}（再低 ${f3(d)}）。${rep}` +
+    `<br>Muon 每步多做 5 轮 Newton–Schulz：用时 ${t.final["Muon"][2]} 秒，AdamW ${t.final["AdamW"][2]} 秒。` +
+    `<br>最大学习率是每种优化器各试了几个以后挑的（下表，同样的设置、${comma(t.steps)} 步）。四种优化器“一步走多远”的算法不一样，SGD 的 0.3 和 AdamW 的 0.003 不能直接比大小。` + tePilotTable();
+}
+function tePilotTable() {
+  if (!OPT_PILOT || !OPT_PILOT.lrs) return "";
+  let h = "<table class='mini-table'><tr><th>优化器</th><th>试过的最大学习率：验证集 loss</th></tr>";
+  for (const n of TE_NAMES) {
+    const r = OPT_PILOT.lrs[n]; if (!r) continue;
+    const best = Math.min(...r.map(q => q[1]));
+    h += `<tr><td>${n}</td><td class="mono">${r.map(([lr, v]) => (v === best ? "<strong>" : "") + `${lr}：${f3(v)}` + (v === best ? "</strong>" : "") + (lr === OPT_TRAIN.lrs[n] ? "（用的）" : "")).join("　")}</td></tr>`;
+  }
+  let txt = "这些是挑学习率时的试跑，和上面那次分开跑；同样的设置跑两次，数也会差一点点（第三位小数）。";
+  const mu = OPT_PILOT.lrs["Muon"];
+  if (mu) {
+    const best = mu.reduce((b, q) => (q[1] < b[1] ? q : b)), used = mu.find(q => q[0] === OPT_TRAIN.lrs["Muon"]);
+    if (used && best[0] !== used[0] && OPT_PILOT.runs) {
+      const seedGap = Math.abs(OPT_PILOT.runs.seed0.muon - OPT_PILOT.runs.seed1.muon);
+      txt += `Muon ${best[0]} 比用的 ${used[0]} 低 ${f3(used[1] - best[1])}，比换一个随机种子带来的变化（${f3(seedGap)}）还小，算不上更好。`;
+    }
+  }
+  return h + "</table>" + txt;
+}
+function teCurves() {
+  const t = OPT_TRAIN, mode = teState.mode, col = mode === "val" ? 3 : 2, name = mode === "val" ? "验证集" : "训练集";
+  const ser = TE_NAMES.map(n => ({ n, pts: t.curves[n].filter(r => r[0] > 0 && r[col] !== null).map(r => [r[0], r[col]]) }));
+  const all = ser.flatMap(s => s.pts.map(p => p[1])), lo = Math.floor((Math.min(...all) - 0.02) * 5) / 5, hi = Math.ceil((Math.max(...all) + 0.02) * 5) / 5;
+  const xs = ser[3].pts.map(p => p[0]), yt = []; for (let v = lo; v <= hi + 1e-9; v += 0.2) yt.push(+v.toFixed(1));
+  lineChart("te-svg", {
+    W: 720, H: 300, R: 150, x0: xs[0], x1: xs.at(-1), y0: lo, y1: hi, yticks: yt, yfmt: v => v.toFixed(1), xticks: xs, xfmt: String, xlabel: "训练步数", ylabel: `${name} loss`,
+    series: ser.map(s => ({ cls: TE_CLS[s.n], pts: s.pts, dots: true, label: `${s.n} ${f3(s.pts.at(-1)[1])}` })),
+    hover: xv => { const x = nearest(xs, xv), i = xs.indexOf(x); return { x, html: `第 ${x} 步 · ${name}<br>` + ser.map(s => `${s.n} <span class="mono">${s.pts[i] ? f3(s.pts[i][1]) : "—"}</span>`).join("<br>") }; },
+  });
+  document.getElementById("te-legend").innerHTML = TE_NAMES.map(n => `<span>${SW(TE_CLS[n])}${n}（最大学习率 ${t.lrs[n]}）</span>`).join("");
+  let h = `<tr><th>${name} loss</th>${xs.map(s => `<th class="mono">${s}</th>`).join("")}</tr>`;
+  for (const s of ser) h += `<tr><td>${s.n}</td>${s.pts.map(p => `<td class="mono">${f3(p[1])}</td>`).join("")}</tr>`;
+  const mu = ser[3].pts, ad = ser[2].pts;
+  h += `<tr class="hit"><td>Muon − AdamW</td>${mu.map((p, i) => `<td class="mono">${sgn(p[1] - ad[i][1])}</td>`).join("")}</tr>`;
+  document.getElementById("te-curve-table").innerHTML = h;
+  const step = xs[1] - xs[0], diffs = mu.map((p, i) => p[1] - ad[i][1]), big = Math.min(...diffs), bigAt = xs[diffs.indexOf(big)];
+  let txt;
+  if (mode === "val") {
+    const v0 = t.curves["SGD"][0][3];
+    txt = `每 ${step} 步在验证集上算一次。第 0 步（还没训练）四个都是 ${f3(v0)}，接近瞎猜的 ln 65 = 4.174，没画进图里。`;
+    if (diffs.every(v => v < 0)) txt += `Muon 每一个点都比 AdamW 低，差得最多的是第 ${bigAt} 步（低 ${f3(-big)}），最后低 ${f3(-diffs.at(-1))}${-diffs.at(-1) < -big - 0.02 ? "：前面拉开得多，后面学习率降下来，差距缩小了" : ""}。`;
+    const sgdLast = TE_NAMES.every(n => n === "SGD" || ser[0].pts.every((p, i) => p[1] >= ser[TE_NAMES.indexOf(n)].pts[i][1]));
+    if (sgdLast) txt += "没有动量的 SGD 每一个点都最高。";
+  } else {
+    const first = ser.map(s => s.pts[0][1] - t.curves[s.n].find(r => r[0] === xs[0])[3]);
+    const gaps = TE_NAMES.map(n => { const r = t.curves[n].at(-1); return r[3] - r[2]; });
+    txt = `训练集那一列是前 ${step} 步训练时 loss 的平均（每一步的 batch 不一样，模型也在变），不是同一个模型在 50 个 batch 上算的。`;
+    if (first.every(v => v > 0)) txt += `所以第 ${xs[0]} 步那个点平均进了刚开始很差的 loss，比同一步的验证集还高。`;
+    txt += `到第 ${xs.at(-1)} 步，这一列比验证集低 ${gaps.map((g, i) => `${TE_NAMES[i]} ${f3(g)}`).join("、")}。`;
+    const ord = TE_NAMES.map((n, i) => [teVal(n), gaps[i]]).sort((a, b) => b[0] - a[0]);
+    if (ord.every((q, i) => i === 0 || q[1] > ord[i - 1][1])) txt += "四个里，验证集 loss 越低的，这个差越大。";
+  }
+  document.getElementById("te-curve-note").innerHTML = txt;
+}
+function teSpectra() {
+  const s = OPT_TRAIN.spec;
+  if (!s) { document.getElementById("te-sv-note").innerHTML = "（这次的输出里没有奇异值。）"; return; }
+  const has = !!(s.pick_g && s.pick_u && s.pick_idx);
+  const gx = has ? s.pick_idx.map((i, k) => [i, s.pick_g[k]]) : s.top5.map((v, k) => [k + 1, v]).concat([[s.n, s.min]]);
+  const ux = has ? s.pick_idx.map((i, k) => [i, s.pick_u[k]]) : [[1, s.u_max], [s.n, s.u_min]];
+  const xt = [1, 32, 64, 96, s.n];
+  lineChart("te-sv-g", {
+    W: 360, H: 260, L: 50, R: 16, x0: 1, x1: s.n, ylog: true, y0: 1e-4, y1: 1e-1, yticks: [1e-4, 1e-3, 1e-2, 1e-1], yfmt: fdec, xticks: xt, xfmt: String, xlabel: "第几个（从大到小）", ylabel: "梯度（对数）",
+    series: [{ cls: "s2", pts: gx, dots: true, r: 3.5 }],
+    hover: xv => { const x = nearest(gx.map(p => p[0]), xv), p = gx.find(q => q[0] === x); return { x, html: `第 ${x} 个<br>梯度的奇异值 <span class="mono">${fs(p[1], 3)}</span>` }; },
+  });
+  lineChart("te-sv-u", {
+    W: 360, H: 260, L: 50, R: 16, x0: 1, x1: s.n, y0: 0, y1: 1.3, yticks: [0, 0.25, 0.5, 0.75, 1, 1.25], yfmt: v => String(v), xticks: xt, xfmt: String, xlabel: "第几个（从大到小）", ylabel: "Muon 的更新",
+    series: [{ cls: "s3", pts: ux, dots: true, r: 3.5 }],
+    hover: xv => { const x = nearest(ux.map(p => p[0]), xv), p = ux.find(q => q[0] === x); return { x, html: `第 ${x} 个<br>Newton–Schulz 以后 <span class="mono">${p[1].toFixed(3)}</span>` }; },
+  });
+  let h;
+  if (has) {
+    h = `<tr><th>第几个</th>${s.pick_idx.map(i => `<th class="mono">${i}</th>`).join("")}</tr><tr><td>梯度</td>${s.pick_g.map(v => `<td class="mono">${fs(v, 3)}</td>`).join("")}</tr><tr class="hit"><td>Muon 的更新</td>${s.pick_u.map(v => `<td class="mono">${v.toFixed(3)}</td>`).join("")}</tr>`;
+  } else {
+    h = `<tr><th>第几个</th><th class="mono">1</th><th class="mono">2</th><th class="mono">3</th><th class="mono">4</th><th class="mono">5</th><th class="mono">${s.n}</th></tr><tr><td>梯度</td>${s.top5.concat([s.min]).map(v => `<td class="mono">${fs(v, 3)}</td>`).join("")}</tr><tr class="hit"><td>Muon 的更新</td><td class="mono">${s.u_max.toFixed(3)}</td><td colspan="4">……</td><td class="mono">${s.u_min.toFixed(3)}</td></tr>`;
+  }
+  document.getElementById("te-sv-table").innerHTML = h;
+  const gr = Math.round(s.top5[0] / s.min), ur = (s.u_max / s.u_min).toFixed(1);
+  const idx = has ? s.pick_idx : null;
+  document.getElementById("te-sv-note").innerHTML =
+    `第 3 层 up_proj 的梯度，形状 [352, 128]，在实验 2 的 AdamW 那一次训练到第 ${s.step} 步时取的。${s.n} 个奇异值：最大 ${fs(s.top5[0], 3)}，最小 ${fs(s.min, 2)}，差 ${gr} 倍；前 3 个占了 ${s.top3}%（按平方算）。` +
+    (has ? `图和表是从大到小每 ${s.every} 个取 1 个（第 ${idx.slice(0, 3).join("、")}……${idx.at(-2)}、${idx.at(-1)} 个）。左图纵轴是对数刻度，右图不是。` : "输出里只有最大的 5 个和最小的 1 个，图上只画了这几个点。") +
+    `<br>顺着梯度走，奇异值大的方向走得多，小的方向几乎不动；Newton–Schulz 以后最大 ${s.u_max.toFixed(3)}、最小 ${s.u_min.toFixed(3)}，只差 ${ur} 倍：每个方向都走差不多一样远。` +
+    `刚初始化时更偏科：前 3 个占 83%（标签页 4 第 5 节）。`;
+}
+function teSweep() {
+  const t = OPT_TRAIN, sw = t.sweep;
+  const ok = sw.filter(r => r.val !== null), bad = sw.filter(r => r.val === null);
+  const best = ok.reduce((b, r) => (r.val < b.val ? r : b), ok[0]);
+  const lo = Math.floor((Math.min(...ok.map(r => r.val)) - 0.15) * 10) / 10, hi = Math.ceil((Math.max(...ok.map(r => r.val)) + 0.1) * 10) / 10;
+  const yt = []; for (let v = lo; v <= hi + 1e-9; v += 0.2) yt.push(+v.toFixed(1));
+  const blowAt = r => t.sweep_curves[String(r.lr)].at(-1);
+  lineChart("te-sw", {
+    W: 720, H: 260, R: 40, xlog: true, x0: 5e-5, x1: 2, y0: lo, y1: hi, yticks: yt, yfmt: v => v.toFixed(1),
+    xticks: sw.map(r => r.lr), xfmt: v => String(v), xlabel: "最大学习率（对数刻度）", ylabel: "验证集 loss",
+    series: [{ cls: "s2", pts: ok.map(r => [r.lr, r.val]), dots: true }],
+    over: (X, Y) => bad.map(r => `<path class="c-dot s2" d="M${X(r.lr) - 6},${Y(hi) + 14} L${X(r.lr)},${Y(hi) + 3} L${X(r.lr) + 6},${Y(hi) + 14} Z"/><text class="c-end" x="${X(r.lr) - 10}" y="${Y(hi) + 14}" text-anchor="end">${r.lr}：炸了（第 ${blowAt(r)[0]} 步 ${blowAt(r)[3].toFixed(1)}）↑</text>`).join("") +
+      `<text class="c-end" x="${X(best.lr)}" y="${Y(best.val) + 22}" text-anchor="middle">${best.lr}：${f3(best.val)}</text>`,
+    hover: xv => { const r = sw.reduce((b, q) => (Math.abs(Math.log10(q.lr / xv)) < Math.abs(Math.log10(b.lr / xv)) ? q : b)); return { x: r.lr, html: `最大学习率 ${r.lr}<br>验证集 <span class="mono">${r.val === null ? `炸了（第 ${blowAt(r)[0]} 步 ${blowAt(r)[3].toFixed(1)}）` : f3(r.val)}</span>` }; },
+  });
+  const steps = t.sweep_curves[String(sw[0].lr)].map(q => q[0]).filter(s => s > 0);
+  let h = `<tr><th>最大学习率</th>${steps.map(s => `<th>第 ${s} 步</th>`).join("")}<th></th></tr>`;
+  for (const r of sw) {
+    const c = t.sweep_curves[String(r.lr)];
+    h += `<tr${r === best ? ' class="hit"' : ""}><td class="mono">${r.lr}</td>${steps.map(s => { const q = c.find(z => z[0] === s); return `<td class="mono">${q ? f3(q[3]) : "—"}</td>`; }).join("")}<td>${r.blew ? "炸了，停下" : r === best ? "最低" : ""}</td></tr>`;
+  }
+  document.getElementById("te-sw-table").innerHTML = h;
+  const i = ok.indexOf(best), lower = ok[i - 1], higher = ok[i + 1], sm = ok[0], big = ok.at(-1);
+  let txt = `AdamW 训练 ${t.sweep_steps} 步（实验 2 的 ${Math.round(t.sweep_steps / t.steps * 10)} 成），预热 ${t.sweep_warmup} 步 + 余弦。最低的是 ${best.lr}（${f3(best.val)}），就是 Day 6 用的 3e-3。`;
+  if (lower) txt += `小 ${fs(best.lr / lower.lr, 2)} 倍（${lower.lr}）高 ${f3(lower.val - best.val)}；`;
+  if (higher) txt += `大 ${fs(higher.lr / best.lr, 2)} 倍（${higher.lr}）高 ${f3(higher.val - best.val)}。`;
+  if (sm !== lower && sm !== best) txt += `太小（${sm.lr}）：${f3(sm.val)}，${t.sweep_steps} 步走不了多远。`;
+  if (big !== higher && big !== best) txt += `太大（${big.lr}）：没炸，可 loss 比 ${best.lr} 高 ${f3(big.val - best.val)}。`;
+  if (bad.length) txt += `${bad.map(r => r.lr).join("、")}：第 ${blowAt(bad[0])[0]} 步验证集 loss 就到了 ${blowAt(bad[0])[3].toFixed(1)}，比还没训练的 ${f3(t.sweep_curves[String(bad[0].lr)][0][3])} 还高，脚本停下了（图上画在最上面）。`;
+  document.getElementById("te-sw-note").innerHTML = txt;
+}
+function teWsd() {
+  const t = OPT_TRAIN, w = t.wsd;
+  const cosC = t.curves["AdamW"].filter(r => r[0] >= 100).map(r => [r[0], r[3]]), wsdC = w.curve.filter(r => r[0] >= 100).map(r => [r[0], r[3]]);
+  const all = cosC.concat(wsdC).map(p => p[1]), lo = Math.floor((Math.min(...all) - 0.02) * 10) / 10, hi = Math.ceil((Math.max(...all) + 0.02) * 10) / 10;
+  const yt = []; for (let v = lo; v <= hi + 1e-9; v += 0.1) yt.push(+v.toFixed(1));
+  const xs = wsdC.map(p => p[0]), pe = w.plateau_end, S = t.steps;
+  const xt = []; for (let s = 100; s <= S; s += 100) xt.push(s);
+  lineChart("te-wsd", {
+    W: 720, H: 280, R: 120, x0: 100, x1: S, y0: lo, y1: hi, yticks: yt, yfmt: v => v.toFixed(1), xticks: xt, xfmt: String, xlabel: "训练步数", ylabel: "验证集 loss",
+    series: [{ cls: "s0", pts: cosC, dots: true, label: `余弦 ${f3(cosC.at(-1)[1])}` }, { cls: "s1", pts: wsdC, dots: true, r: 3.5, label: `WSD ${f3(wsdC.at(-1)[1])}` }],
+    under: (X, Y) => `<rect class="te-band" x="${X(pe)}" y="${Y(hi)}" width="${X(S) - X(pe)}" height="${Y(lo) - Y(hi)}"/><text class="c-tick" x="${X(pe) + 6}" y="${Y(hi) + 14}">WSD 在降</text>`,
+    hover: xv => { const x = nearest(xs, xv), a = wsdC.find(p => p[0] === x), c = cosC.find(p => p[0] === x); return { x, html: `第 ${x} 步 · 验证集<br>WSD <span class="mono">${f3(a[1])}</span>` + (c ? `<br>余弦 <span class="mono">${f3(c[1])}</span>` : "") }; },
+  });
+  // 下面单独一张小图画两种学习率表（不和 loss 共用纵轴）
+  const W = 720, H = 144, L = 56, R = 120, T = 28, B = 28, X = s => L + (s - 100) / (S - 100) * (W - L - R), Y = v => T + (1.05 - v) / 1.05 * (H - T - B);
+  const line = f => { const p = []; for (let s = 100; s <= S; s += 5) p.push(`${X(s).toFixed(1)},${Y(f(Math.min(s, S - 1))).toFixed(1)}`); return p.join(" "); };
+  let g = "";
+  for (const v of [0, 0.5, 1]) g += `<line class="c-grid" x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}"/><text class="c-tick" x="${L - 8}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`;
+  g += `<text class="c-lab" x="${L - 46}" y="${T - 14}">学习率的比例</text>`;
+  g += `<polyline class="c-line s0" points="${line(s => lrAt(s, 1, t.warmup, S, 0.1))}"/><polyline class="c-line s1" points="${line(s => wsdLr(s, 1, w.warmup, S, w.decay, 0.1))}"/>`;
+  g += `<text class="c-end" x="${X(pe) - 6}" y="${Y(1) - 5}" text-anchor="end">WSD</text><text class="c-end" x="${X(500) + 6}" y="${Y(lrAt(500, 1, t.warmup, S, 0.1)) - 6}">余弦</text><text class="c-end" x="${W - R + 8}" y="${Y(0.1) + 4}">都降到 0.1</text>`;
+  g += `<text class="c-tick" x="${(L + W - R) / 2}" y="${H - 6}" text-anchor="middle">和上图同样的横轴（第 100 到 ${S} 步）</text>`;
+  document.getElementById("te-wsd-lr").innerHTML = g;
+  document.getElementById("te-wsd-legend").innerHTML = `<span>${SW("s0")}余弦（就是实验 2 的 AdamW，每 100 步一个点）</span><span>${SW("s1")}WSD（每 50 步一个点）</span>`;
+  const cs = cosC.map(p => p[0]), at = (c, s) => c.find(p => p[0] === s)[1];
+  let h = `<tr><th>验证集 loss</th>${cs.map(s => `<th class="mono">${s}</th>`).join("")}</tr><tr><td>余弦</td>${cosC.map(p => `<td class="mono">${f3(p[1])}</td>`).join("")}</tr>`;
+  h += `<tr><td>WSD</td>${cs.map(s => `<td class="mono">${f3(at(wsdC, s))}</td>`).join("")}</tr>`;
+  h += `<tr class="hit"><td>WSD − 余弦</td>${cs.map(s => `<td class="mono">${sgn(at(wsdC, s) - at(cosC, s))}</td>`).join("")}</tr>`;
+  document.getElementById("te-wsd-table").innerHTML = h;
+  const plat = cs.filter(s => s >= 200 && s <= pe), up = plat.map(s => at(wsdC, s) - at(cosC, s)), maxUp = Math.max(...up), upAt = plat[up.indexOf(maxUp)];
+  const dW = at(wsdC, pe) - at(wsdC, S), dC = at(cosC, pe) - at(cosC, S), fin = t.final["AdamW"][1] - w.final[1];
+  let txt = `平台上（第 200 到 ${pe} 步），WSD 的学习率一直是最大的，loss ${maxUp > 0 ? `反而比余弦高，最多高 ${f3(maxUp)}（第 ${upAt} 步）` : "和余弦差不多"}。最后 ${w.decay} 步学习率降下来，loss 掉得快：第 ${pe} 步到第 ${S} 步，WSD 降了 ${f3(dW)}，余弦同一段只降了 ${f3(dC)}。`;
+  txt += `<br>最后 WSD ${f3(w.final[1])}，余弦 ${f3(t.final["AdamW"][1])}，WSD ${fin > 0 ? "低" : "高"} ${f3(Math.abs(fin))}。`;
+  if (OPT_PILOT && OPT_PILOT.runs) {
+    const r0 = OPT_PILOT.runs.seed0, r1 = OPT_PILOT.runs.seed1, all = [fin, r0.adamw - r0.wsd, r1.adamw - r1.wsd];
+    txt += `挑学习率时同一个随机种子跑过一次：WSD ${f3(r0.wsd)}、余弦 ${f3(r0.adamw)}；换一个随机种子：WSD ${f3(r1.wsd)}、余弦 ${f3(r1.adamw)}。三次 WSD 低 ${rng(all)}。`;
+  }
+  txt += `<strong>差得很少</strong>：这么小的模型、${comma(S)} 步，只能说 WSD 不比余弦差，不能说它的 loss 更低。WSD 的好处在白板 1.5 节说的：平台上随时可以分叉，不用事先定好总步数（实验 D 的最后一个滑块）。`;
+  document.getElementById("te-wsd-note").innerHTML = txt;
+}
+function teSet() {
+  document.querySelectorAll(".te-mode").forEach(b => b.classList.toggle("on", b.dataset.mode === teState.mode));
+  teCurves();
+}
+(function renderTrain() {
+  const box = document.getElementById("te-body"), main = document.getElementById("te-main");
+  if (!box) return;
+  if (!OPT_TRAIN) {
+    if (main) main.hidden = true;
+    box.innerHTML = `<div class="placeholder"><strong>待补：</strong>训练输出还没有生成。生成方法：<code>python train_optim.py --impl solutions.optim_solution</code>。有了以后这里放：四个优化器的 loss 和用时、训练曲线、一个梯度矩阵的奇异值、AdamW 学习率扫一遍、WSD 和余弦。</div>`;
+    return;
+  }
+  teFinal(); teSet(); teSpectra(); teSweep(); teWsd();
+  document.querySelectorAll(".te-mode").forEach(b => b.addEventListener("click", () => { teState.mode = b.dataset.mode; teSet(); }));
+})();
+</script>
+</body>
+</html>

@@ -585,7 +585,7 @@ python run_day7.py
 
 一个 Llama / OLMo 2 结构的语言模型，从分词到生成，每一行都是自己写的。和真的大模型比，只是小：OLMo 2 1B 有 16 层、d_model = 2048，参数是我们的 1000 多倍，训练数据也多得多。
 
-**加餐：** MoE（混合专家，`docs/moe.md`）：每一层的 MLP 换成 4 个专家，每个字只挑一个算，和 Day 6 的模型比。以后还有一个：把 OLMo 2 1B 的权重装进自己写的模型（`norm_pos="olmo2"`），logits 和 Hugging Face 的实现对齐。
+**加餐：** MoE（混合专家，`docs/moe.md`）：每一层的 MLP 换成 4 个专家，每个字只挑一个算，和 Day 6 的模型比。优化器与学习率（`docs/optim.md`）：手写 SGD、AdamW、Muon 和 WSD 学习率表，同一个模型换着训练。以后还有一个：把 OLMo 2 1B 的权重装进自己写的模型（`norm_pos="olmo2"`），logits 和 Hugging Face 的实现对齐。
 
 ---
 

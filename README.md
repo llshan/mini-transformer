@@ -12,7 +12,7 @@
 
 ## 一周安排
 
-Day 1–7 和加餐 MoE 全部完成。
+Day 1–7 和两个加餐（MoE、优化器与学习率）全部完成。
 
 | 天 | 主题 | 手写 | 验收 |
 |---|---|---|---|
@@ -24,6 +24,7 @@ Day 1–7 和加餐 MoE 全部完成。
 | 6 | 组装与训练 | Block（Pre-Norm、Post-Norm、OLMo 2 三种归一化放法）、堆叠多层、手写交叉熵 | 单个 batch 能把 loss 压到接近 0；正式训练后看 val loss 和生成的文本 |
 | 7 | 推理与可解释性 | KV Cache 增量解码；读取和干预残差流的 hook | 有无缓存的输出逐位一致，并比较速度；注入向量后看概率分布的变化 |
 | 加餐 | 混合专家（MoE）：参数多，每个字算的不多 | 路由器（softmax + top-k）、按专家分组算的 MoE 层、负载均衡 loss | 只有 1 个专家时和 SwiGLU 一致，4 个挑 2 个时和一个字一个字算的一致；和小 dense、Day 6 比训练结果；不加负载均衡看专家挤在一起；看专家怎么分工 |
+| 加餐 | 优化器与学习率 | SGD + 动量、AdamW（偏差修正、和梯度分开的权重衰减）、Muon（Newton–Schulz 正交化）、WSD 学习率表 | SGD、AdamW 和 `torch.optim` 的一致，Muon 和 `torch.optim.Muon` 只差 bfloat16 的误差；同一个模型换四个优化器训练；AdamW 的学习率扫一遍；WSD 和余弦比 |
 | 加餐（计划中） | 对齐真模型 | 把 OLMo 2 1B 的权重装进自己写的模型 | logits 与 Hugging Face 的实现一致 |
 
 ## loss 阶梯
@@ -42,6 +43,7 @@ Day 1–7 和加餐 MoE 全部完成。
 | 5 | + RoPE | 1.82 |
 | 6 | 6 层、d_model = 128；预热 + 余弦衰减 + 梯度裁剪 | 1.55 |
 | 加餐 | 每层的 MLP 换成 4 个小专家（MoE），每个字只算 1 个 | 约 1.54（每段 128 个字，跑了三次 1.537–1.549）：和每个字算得一样多的小 dense 分不出高下；这样算，Day 6 是 1.532 |
+| 加餐 | 优化器换成 Muon（Block 里的矩阵用 Muon，其余用 AdamW），只训练 1000 步 | 约 1.52（每段 128 个字；换一个随机种子是 1.505）：同样 1000 步，AdamW 1.554；Day 6 用 AdamW 训练 2000 步是 1.532 |
 
 Day 7 不训练：用 Day 6 的模型做推理（KV 缓存）和可解释性实验。
 
@@ -56,7 +58,7 @@ pytest -v test_day7.py
 python run_day7.py
 ```
 
-在 Colab 里用：打开 colab.research.google.com，选"文件 → 上传笔记本"，上传当天的 `dayN_codelab.ipynb`。语料会自动下载。Day 1–5 不需要 GPU；Day 6 的训练有 GPU 会快很多（"运行时 → 更改运行时类型"选 GPU），只有 CPU 也能跑完，约 13 分钟。Day 7 不训练，用的模型 `data/day6_model.pt` 在 Colab 里会自动下载。加餐 MoE 要训练两个模型：有 GPU 或 MPS 约 7 分钟；只有 CPU 时 2000 步要 20 分钟以上，可以用 `python train_moe.py --steps 500`（codelab 里把 `STEPS` 改成 500）先看个大概。
+在 Colab 里用：打开 colab.research.google.com，选"文件 → 上传笔记本"，上传当天的 `dayN_codelab.ipynb`。语料会自动下载。Day 1–5 不需要 GPU；Day 6 的训练有 GPU 会快很多（"运行时 → 更改运行时类型"选 GPU），只有 CPU 也能跑完，约 13 分钟。Day 7 不训练，用的模型 `data/day6_model.pt` 在 Colab 里会自动下载。加餐 MoE 要训练两个模型：有 GPU 或 MPS 约 7 分钟；只有 CPU 时 2000 步要 20 分钟以上，可以用 `python train_moe.py --steps 500`（codelab 里把 `STEPS` 改成 500）先看个大概。加餐 优化器与学习率要训练 11 个模型：有 GPU 或 MPS 约 7 分钟；只有 CPU 约 30 分钟，可以用 `python train_optim.py --steps 300`（codelab 里把 `STEPS` 改成 300，约 11 分钟）先看个大概。
 
 在新机器上从头搭环境：
 
@@ -83,6 +85,7 @@ python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt
 | `solutions/` | 参考答案 |
 | `docs/dayN_guide.html` | 逐行代码精讲：参考答案一行一行讲，每处带一个具体的数字例子 |
 | `moe_skeleton.py`、`test_moe.py`、`train_moe.py`、`moe_codelab.ipynb`、`moe_codelab_solution.ipynb`、`docs/moe.md`、`docs/moe.html`、`docs/moe_guide.html` | 加餐 MoE 的同一套文件，用法和每天的一样 |
-| `tools/` | 生成 `docs/day2.html` 到 `docs/day7.html`、`docs/moe.html` 和各天 codelab 的脚本。改教程内容时用，见 `tools/README.md` |
+| `optim_skeleton.py`、`test_optim.py`、`train_optim.py`、`optim_codelab.ipynb`、`optim_codelab_solution.ipynb`、`docs/optim.md`、`docs/optim.html`、`docs/optim_guide.html` | 加餐 优化器与学习率的同一套文件 |
+| `tools/` | 生成 `docs/day2.html` 到 `docs/day7.html`、`docs/moe.html`、`docs/optim.html` 和各天 codelab 的脚本。改教程内容时用，见 `tools/README.md` |
 | `data/` | 语料；`day6_model.pt` 是 Day 6 的参考答案训练出来的模型（验证集 1.55），Day 7 用它做实验、加餐 MoE 拿它来比，大家拿到的是同一个 |
 | `checkpoints/` | `train_day6.py` 存下的模型 `day6.pt`。不进 git，自己跑一遍就有；Day 7 想用自己训练的：`python run_day7.py --ckpt checkpoints/day6.pt` |
