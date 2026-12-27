@@ -32,6 +32,7 @@ svg .bxn{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5}
 svg .off{fill:var(--panel);stroke:var(--border);stroke-width:1.2;stroke-dasharray:4 3}
 svg .ln{stroke:var(--muted);stroke-width:1.5;fill:none}
 svg .lnf{stroke:var(--border);stroke-width:1.2;fill:none;stroke-dasharray:3 3}
+svg .lnd{stroke:var(--muted);stroke-width:1.5;fill:none;stroke-dasharray:5 4}
 svg .ah{fill:var(--muted)}
 svg .add{fill:var(--panel);stroke:var(--muted);stroke-width:1.5}
 svg .axis{stroke:var(--border);stroke-width:1}
@@ -198,6 +199,66 @@ def dispatch_svg():
         gx += gw + 26
     s += f'<text class="tcm" x="10" y="{H - 14}">每个专家把分到的字摞成一个矩阵，一次算完；算完乘上权重，用 index_add_ 加回 out 的第 rows 行。专家 3 这一步什么都不算。</text>'
     return f'<svg viewBox="0 0 {W} {H}" role="img" aria-label="To be 5 个字按挑中的专家分组：专家 0 是 o 和 e，专家 1 是 T 和 b，专家 2 是空格，专家 3 没有字">{s}</svg>'
+
+
+# ---------------------------------------------------------------- 图 4：一层 MoE 加上 loss 的整条链路（1.4 节）
+def flow_svg():
+    """上面一条是输出：x 分给专家，乘上 weights 加回去，最后到交叉熵。下面一条是 aux：P 和 f 乘起来。
+    实线有梯度，虚线没有（idx 是挑出来的编号，f 是数出来的）。"""
+    W, H, BH = 790, 428, 44
+    s = f'<defs>{marker("am4", "ah")}</defs>'
+
+    def box(x, y, w, top, sub, cls="bx", mono=True):
+        out = f'<rect class="{cls}" x="{x}" y="{y}" width="{w}" height="{BH}" rx="6"/>'
+        out += f'<text class="{"tx" if mono else "tc"}" x="{x + w / 2}" y="{y + 19}" text-anchor="middle">{top}</text>'
+        return out + f'<text class="tm" x="{x + w / 2}" y="{y + 35}" text-anchor="middle">{sub}</text>'
+
+    def arrow(d, dashed=False):
+        return f'<path class="{"lnd" if dashed else "ln"}" d="{d}" marker-end="url(#am4)"/>'
+
+    A, B, C, D = 24, 124, 214, 294                 # 四排的上沿
+    R0, RW = 640, 140                              # 右边一列：out、交叉熵、loss
+    s += box(10, B, 70, "x", "[N, D]")
+    s += box(108, B, 120, "路由器", "W_r·x → softmax", cls="bxn", mono=False)
+    s += box(256, B, 80, "probs", "[N, E]")
+    s += box(364, B, 80, "topk", "挑 k 个")
+    s += box(472, B, 130, "weights、idx", "[N, k]")
+    s += box(472, A, 130, "专家", "只算挑中的", mono=False)
+    s += box(R0, A, RW, "out", "[N, D]")
+    s += box(R0, B, RW, "交叉熵", "过完后面几层", mono=False)
+    s += box(256, C, 80, "P", "[E]")
+    s += box(364, C, 80, "aux", "E·Σ f·P")
+    s += box(472, C, 130, "f", "[E]")
+    s += box(R0, D, RW, "loss", "CE + 0.01 × Σ aux")
+    m = BH / 2
+    # 输出这条路
+    s += arrow(f"M80,{B + m} L104,{B + m}") + arrow(f"M228,{B + m} L252,{B + m}")
+    s += arrow(f"M336,{B + m} L360,{B + m}") + arrow(f"M444,{B + m} L468,{B + m}")
+    s += arrow(f"M45,{B} L45,{A + m} L468,{A + m}")
+    s += f'<text class="tcf" x="258" y="{A + m - 7}" text-anchor="middle">x[rows]：每个专家只拿分到它的那几行</text>'
+    s += arrow(f"M537,{B} L537,{A + BH + 4}")
+    s += f'<text class="tcm" x="529" y="{B - 22}" text-anchor="end">① 按 idx 分组，输出乘上 weights</text>'
+    s += arrow(f"M602,{A + m} L636,{A + m}")
+    s += arrow(f"M{R0 + RW / 2},{A + BH} L{R0 + RW / 2},{B - 4}")
+    s += f'<text class="tcf" x="{R0 + RW / 2 + 8}" y="{B - 22}">加回残差流</text>'
+    # aux 这条路
+    s += arrow(f"M296,{B + BH} L296,{C - 4}")
+    s += f'<text class="tcm" x="288" y="{C - 14}" text-anchor="end">② 按字平均</text>'
+    s += arrow(f"M537,{B + BH} L537,{C - 4}", dashed=True)
+    s += f'<text class="tcf" x="545" y="{C - 14}">idx 数一数，÷ N·k</text>'
+    s += arrow(f"M336,{C + m} L360,{C + m}") + arrow(f"M472,{C + m} L448,{C + m}", dashed=True)
+    s += arrow(f"M404,{C + BH} L404,{D + m} L{R0 - 4},{D + m}")
+    s += f'<text class="tcf" x="522" y="{D + m - 8}" text-anchor="middle">6 层的 aux 加起来</text>'
+    s += arrow(f"M{R0 + RW / 2},{B + BH} L{R0 + RW / 2},{D - 4}")
+    # 图例和说明
+    y = D + BH + 34
+    s += f'<path class="ln" d="M10,{y - 4} L44,{y - 4}"/><text class="tcm" x="52" y="{y}">有梯度</text>'
+    s += f'<path class="lnd" d="M120,{y - 4} L154,{y - 4}"/><text class="tcm" x="162" y="{y}">没有梯度：idx 是挑出来的编号，f 是数出来的</text>'
+    s += f'<text class="tcm" x="10" y="{y + 24}">路由器的梯度有两条路：① 交叉熵经过 weights 回来，教它挑合适的专家；</text>'
+    s += f'<text class="tcm" x="10" y="{y + 44}">② aux 经过 P 回来，教它分得平均。只有 ②、没有 ①（比如 weights.detach()），路由器只会"分平均"。</text>'
+    return (f'<svg viewBox="0 0 {W} {H}" role="img" aria-label="一层 MoE 和 loss 的整条链路：x 经过路由器得到 probs，topk 挑出 weights 和 idx；'
+            f'专家只算分到的字，输出乘上 weights 加回残差流，最后算交叉熵；probs 按字平均得到 P，idx 数一数得到 f，'
+            f'aux 等于 E 乘 f 和 P 的点积；loss 等于交叉熵加 0.01 乘 6 层 aux 的和">{s}</svg>')
 
 
 # ---------------------------------------------------------------- 训练输出：tools/moe_train_output.txt
@@ -402,7 +463,7 @@ if __name__ == "__main__":
     sec, curves, final, loads, spec = parse(out)
     steps_on = curves["MoE"][-1][0]
     steps_off = int(re.search(r"训练 (\d+) 步。", sec["noaux"]).group(1))
-    figs = {"{{CHANNEL_SVG}}": channel_svg(), "{{ROUTE_SVG}}": route_svg(), "{{DISPATCH_SVG}}": dispatch_svg(),
+    figs = {"{{CHANNEL_SVG}}": channel_svg(), "{{ROUTE_SVG}}": route_svg(), "{{DISPATCH_SVG}}": dispatch_svg(), "{{FLOW_SVG}}": flow_svg(),
             "{{CURVE_SVG}}": curve_svg(curves, day6_curve()), "{{GAP_SVG}}": gap_svg(final),
             "{{LOAD_SVG}}": load_svg(loads, steps_on, steps_off), "{{SPEC_SVG}}": spec_svg(spec)}
     if not Path(body_path).exists() or "--preview" in sys.argv:   # 没有正文时：只把图拼成一页，用来看图

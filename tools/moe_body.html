@@ -164,6 +164,8 @@ for e, expert in enumerate(self.experts):
 <li><strong><span class="math">P<sub>e</sub></span>：</strong>路由器给专家 e 的概率，所有字平均。有梯度。</li>
 <li>乘起来再加：哪个专家的 f 大，它的 P 就被压得更狠。梯度只从 P 走：路由器学会少往挤的专家送。</li>
 </ul>
+<figure class="fig">{{FLOW_SVG}}</figure>
+<div class="cap" style="text-align:center">一层 MoE 加上 loss 的整条链路。6 层每层都有自己的路由器、专家、P、f 和 aux；loss 里的 aux 是 6 层加起来的。</div>
 <p><strong>"To be" 的例子：</strong></p>
 <table>
   <tr><th></th><th>专家 0</th><th>专家 1</th><th>专家 2</th><th>专家 3</th></tr>
