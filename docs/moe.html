@@ -355,10 +355,10 @@ for e, expert in enumerate(self.experts):
 <h3 id="balance">1.4 负载均衡：别让专家挤在一起 <span class="time">3 分钟</span></h3>
 <p><strong>会塌缩。</strong> 刚开始，路由器偶然多给专家 0 送了几个字。专家 0 多练了几次，变得更好用，路由器就更爱送给它……最后大部分字都挤到一两个专家，其余的闲着。参数是 4 份，用上的只有 1 份。实验 2 会看到：不加负载均衡，才训练 300 步，就有一层 73% 的字挤到了一个专家，有的专家只分到 1%。</p>
 <p><strong>办法：在 loss 里加一项负载均衡 loss（Switch Transformer）：</strong></p>
-<div class="eq"><span class="math">\text{aux} = E \cdot \sum_{e} f_e \cdot P_e</span></div>
+<div class="eq"><span class="math"><span class="up">aux</span> = E · Σ<sub>e</sub>&thinsp;f<sub>e</sub> · P<sub>e</sub></span></div>
 <ul>
-<li><strong>f_e：</strong>这个 batch 里，挑中专家 e 的字占几成（k = 2 时，按 N × k 个名额算）。是数出来的，没有梯度。</li>
-<li><strong>P_e：</strong>路由器给专家 e 的概率，所有字平均。有梯度。</li>
+<li><strong><span class="math">f<sub>e</sub></span>：</strong>这个 batch 里，挑中专家 e 的字占几成（k = 2 时，按 N × k 个名额算）。是数出来的，没有梯度。</li>
+<li><strong><span class="math">P<sub>e</sub></span>：</strong>路由器给专家 e 的概率，所有字平均。有梯度。</li>
 <li>乘起来再加：哪个专家的 f 大，它的 P 就被压得更狠。梯度只从 P 走：路由器学会少往挤的专家送。</li>
 </ul>
 <p><strong>"To be" 的例子：</strong></p>
@@ -372,8 +372,8 @@ for e, expert in enumerate(self.experts):
 <table>
   <tr><th>情况</th><th>f</th><th>P</th><th>aux</th></tr>
   <tr><td>分得完全平均</td><td>都是 1/4</td><td>都是 1/4</td><td>4 × 4 × 1/16 = <strong>1</strong></td></tr>
-  <tr><td>"To be"</td><td>[0.4, 0.4, 0.2, 0]</td><td>[0.338, 0.310, 0.209, 0.144]</td><td class="num">1.203</td></tr>
-  <tr><td>全挤到专家 0</td><td>[1, 0, 0, 0]</td><td>[1, 0, 0, 0]</td><td class="num"><strong>4</strong>（= E）</td></tr>
+  <tr><td>"To be"</td><td>[0.4, 0.4, 0.2, 0]</td><td>[0.338, 0.310, 0.209, 0.144]</td><td>1.203</td></tr>
+  <tr><td>全挤到专家 0</td><td>[1, 0, 0, 0]</td><td>[1, 0, 0, 0]</td><td><strong>4</strong>（= E）</td></tr>
 </table>
 <ul>
 <li>训练时 loss = 交叉熵 + 0.01 × (6 层的 aux 加起来)。系数 0.01 是 Switch Transformer 和 OLMoE 用的：小到不碍事，又足够把负载拉平。</li>
