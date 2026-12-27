@@ -157,7 +157,7 @@ footer{margin-top:64px;padding-top:16px;border-top:1px solid var(--border);color
 .cap{font-size:13px;color:var(--faint);margin-top:4px}
 .fig{margin:14px 0 4px;text-align:center}
 .fig svg{max-width:100%;height:auto}
-.timeline .s1{flex:14} .timeline .s2{flex:18} .timeline .s3{flex:3} .timeline .s4{flex:10}
+.timeline .s1{flex:18} .timeline .s2{flex:14} .timeline .s3{flex:3} .timeline .s4{flex:10}
 svg .ln{stroke:var(--muted);stroke-width:1.5;fill:none}
 svg .ah{fill:var(--muted)}
 svg .axis{stroke:var(--border);stroke-width:1}
@@ -187,11 +187,12 @@ svg circle.d1:hover,svg circle.d2:hover,svg circle.d3:hover,svg circle.d4:hover{
   <div class="t">目录</div>
   <a href="#prep">准备</a>
   <a href="#board">一、白板</a>
-  <a class="sub" href="#gd">1.1 梯度下降</a>
+  <a class="sub" href="#history">1.0 先看历史</a>
+  <a class="sub" href="#gd">1.1 学习率</a>
   <a class="sub" href="#momentum">1.2 动量</a>
   <a class="sub" href="#adam">1.3 Adam 和 AdamW</a>
   <a class="sub" href="#muon">1.4 Muon</a>
-  <a class="sub" href="#wsd">1.5 WSD</a>
+  <a class="sub" href="#wsd">1.5 学习率表</a>
   <a class="sub" href="#plan">1.6 今天的实验</a>
   <a class="sub" href="#quiz">1.7 快问快答</a>
   <a href="#code">二、写代码</a>
@@ -206,15 +207,15 @@ svg circle.d1:hover,svg circle.d2:hover,svg circle.d3:hover,svg circle.d4:hover{
 <header>
   <div class="kicker">MINI-TRANSFORMER · 一周手写现代 TRANSFORMER · 加餐</div>
   <h1>加餐：优化器与学习率</h1>
-  <p class="lede">Day 6 的学习率表、梯度裁剪是自己写的，优化器用的是现成的 <code>torch.optim.AdamW</code>。今天把优化器也打开：梯度下降为什么不够，动量和 Adam 各补上了什么，AdamW 的"W"是什么；再写一个这两年大模型开始用的 Muon，它不是一个数一个数地定步长，而是给整个矩阵定步长。最后换一个学习率表：WSD。先说结果：同一个 Day 6 模型训练 1000 步，只换优化器，验证集 loss 从 SGD 的 1.851 降到 SGD + 动量的 1.684、AdamW 的 1.554、Muon 的 1.524。AdamW 的学习率大 3 倍就明显变差，改成 1 就炸了。WSD 前 800 步一直落后于余弦，最后 200 步把学习率降下来，loss 一下掉了 0.08，最后和余弦差不多（1.546 对 1.554）。</p>
+  <p class="lede">Day 6 的学习率表、梯度裁剪是自己写的，优化器用的是现成的 <code>torch.optim.AdamW</code>。今天把优化器也打开，按历史顺序讲：1847 年的梯度下降为什么不够，动量（1964）和 Adam（2014）各补上了什么，AdamW（2017）的"W"是什么；再写一个这两年大模型开始用的 Muon（2024），它不是一个数一个数地定步长，而是给整个矩阵定步长。最后换一个学习率表：WSD（2024）。先说结果：同一个 Day 6 模型训练 1000 步，只换优化器，验证集 loss 从 SGD 的 1.851 降到 SGD + 动量的 1.684、AdamW 的 1.554、Muon 的 1.524。AdamW 的学习率大 3 倍就明显变差，改成 1 就炸了。WSD 前 800 步一直落后于余弦，最后 200 步把学习率降下来，loss 一下掉了 0.08，最后和余弦差不多（1.546 对 1.554）。</p>
   <div class="chips">
     <span class="chip">45 分钟</span><span class="chip">做完 Day 6 再来</span><span class="chip">纯 PyTorch 张量操作</span><span class="chip">SGD、动量、AdamW、Muon</span><span class="chip">GPU / MPS 上训练</span>
   </div>
 </header>
 
 <div class="timeline" role="list">
-  <a class="s1" href="#board" role="listitem"><b>0–14 分钟</b>白板</a>
-  <a class="s2" href="#code" role="listitem"><b>14–32 分钟</b>写代码：4 个 TODO</a>
+  <a class="s1" href="#board" role="listitem"><b>0–18 分钟</b>白板：按历史顺序讲</a>
+  <a class="s2" href="#code" role="listitem"><b>18–32 分钟</b>写代码：4 个 TODO</a>
   <a class="s3" href="#test" role="listitem"><b>32–35</b>测试</a>
   <a class="s4" href="#train" role="listitem"><b>35–45</b>训练、收尾</a>
 </div>
@@ -223,11 +224,12 @@ svg circle.d1:hover,svg circle.d2:hover,svg circle.d3:hover,svg circle.d4:hover{
 <div class="goal">
   <div style="font-weight:650;margin-bottom:4px">今天结束时</div>
   <ul>
+<li>能按时间顺序讲出优化器是怎么一步步变过来的：梯度下降（1847）→ 动量（1964）→ AdaGrad、RMSProp（2011、2012）→ Adam（2014）→ AdamW（2017）→ Muon（2024），每一个补上了前一个的什么漏洞；说得出 lr 在梯度下降、Adam、Muon 里各管什么。</li>
 <li>能说清楚"学习率被最陡的方向卡住"：会手算梯度下降在一个窄山谷里怎么走。</li>
 <li>会手算动量的三步：方向一致越走越快，来回翻就互相抵消。</li>
 <li>会手算 Adam 的头两步：第一步每个参数都正好走 lr；说得出偏差修正修的是什么，AdamW 的权重衰减和 L2 有什么不同。</li>
 <li>能说清楚 Muon 做了什么：把动量矩阵的奇异值都推到 1 附近，每个方向走得一样远；会算 Newton–Schulz 的一轮。</li>
-<li>会算 WSD 学习率表，说得出它比余弦方便在哪。</li>
+<li>说得出学习率表是怎么变过来的：越降越小 → 分段降 → 预热 + 余弦 → WSD；会算 WSD，说得出它比余弦方便在哪。</li>
 <li>亲手写出 4 个部件：<code>SGDMomentum.step</code>、<code>AdamW.step</code>、<code>newton_schulz</code>、<code>wsd_lr</code>。前三个和 <code>torch.optim</code> 里的 SGD、AdamW、Muon 对得上。</li>
 <li>训练后看到：Muon 最低、AdamW 其次、SGD + 动量再次、SGD 最差；学习率太小走得慢，太大变差，再大就炸；WSD 降学习率的那 200 步，loss 掉得飞快。</li>
 </ul>
@@ -258,10 +260,33 @@ source .venv/bin/activate</code></pre>
 
 <hr>
 
-<h2 id="board">一、白板 <span class="time">14 分钟</span></h2>
-<h3 id="gd">1.1 梯度下降：学习率被最陡的方向卡住 <span class="time">3 分钟</span></h3>
-<p><strong>梯度下降：</strong>w ← w − lr · g。g 是 loss 对 w 的梯度，指向 loss 涨得最快的方向，反着走一小步。</p>
-<p><strong>一个窄山谷：</strong>f(x, y) = (x² + 50y²) / 2。谷底在 (0, 0)，y 方向比 x 方向陡 50 倍。梯度是 (x, 50y)，所以每一步：</p>
+<h2 id="board">一、白板 <span class="time">18 分钟</span></h2>
+<h3 id="history">1.0 先看历史：优化器一直在回答"每一步走多远" <span class="time">2 分钟</span></h3>
+<p>训练就是一步一步改参数。每一步先算梯度 g，它指出往哪个方向走 loss 降得最快。<strong>往哪走</strong>，梯度已经说了；<strong>走多远</strong>，是学习率和优化器的事。从 1847 年到今天，优化器每改进一次，都是在这件事上补前一个方法的漏洞：</p>
+<table>
+  <tr><th>年份</th><th>方法</th><th>前一个方法的漏洞</th><th>它怎么补</th></tr>
+  <tr><td class="num">1847</td><td>梯度下降（Cauchy）</td><td>—</td><td>沿最陡的下坡方向走一步：w ← w − lr · g</td></tr>
+  <tr><td class="num">1951</td><td>随机梯度下降（Robbins、Monro）</td><td>每一步只看一小批数据，梯度有噪声，停不到谷底</td><td>学习率越走越小</td></tr>
+  <tr><td class="num">1964</td><td>动量（Polyak）</td><td>窄山谷里，陡的方向来回跳，缓的方向走得慢</td><td>把以前的梯度攒起来：来回翻的互相抵消，方向一致的越走越快</td></tr>
+  <tr><td class="num">2011</td><td>AdaGrad（Duchi 等）</td><td>所有参数共用一个学习率，可它们的梯度能差几千倍</td><td>每个参数除以自己梯度的大小</td></tr>
+  <tr><td class="num">2012</td><td>RMSProp（Hinton）</td><td>AdaGrad 的步子只会越来越小，最后走不动</td><td>只看最近的梯度</td></tr>
+  <tr><td class="num">2014</td><td>Adam（Kingma、Ba）</td><td>RMSProp 没有动量；开头几步步子偏大</td><td>动量 + RMSProp，再做偏差修正</td></tr>
+  <tr><td class="num">2017</td><td>AdamW（Loshchilov、Hutter）</td><td>Adam 里的权重衰减管不住梯度大的参数</td><td>衰减和梯度分开</td></tr>
+  <tr><td class="num">2018</td><td>Shampoo（Gupta 等）</td><td>Adam 一个数一个数地看，不管矩阵的结构</td><td>按整个矩阵定步长，可是太贵</td></tr>
+  <tr><td class="num">2024</td><td>Muon（Keller Jordan）</td><td>Shampoo 太贵</td><td>只用矩阵乘法，便宜地按整个矩阵定步长</td></tr>
+</table>
+<p><strong>同样叫 lr，意思变了三次：</strong></p>
+<table>
+  <tr><th>优化器</th><th>一步走多远</th><th>今天用的最大学习率</th></tr>
+  <tr><td>梯度下降、动量</td><td>lr × 梯度：梯度大的参数走得远，梯度小的几乎不动</td><td>0.3、0.1</td></tr>
+  <tr><td>Adam、AdamW</td><td>每个数都走差不多 lr，不管它的梯度多大</td><td>3e-3</td></tr>
+  <tr><td>Muon</td><td>每个矩阵的每个方向都走差不多 lr，不管这个方向的梯度多强</td><td>0.02</td></tr>
+</table>
+<p>下面按这个顺序讲：学习率本身（1.1）、动量（1.2）、Adam（1.3）、Muon（1.4），最后是学习率怎么随步数变（1.5）。</p>
+<h3 id="gd">1.1 学习率：从梯度下降说起 <span class="time">3 分钟</span></h3>
+<p><strong>1847 年，梯度下降：</strong>法国数学家 Cauchy 为了解天文计算里的方程组，把"解方程"变成"找一个函数的最低点"，再沿着最陡的下坡方向一步一步走：w ← w − lr · g。g 是梯度，指向函数涨得最快的方向，反着走就是下坡。lr 是一步走多远。</p>
+<p><strong>为什么 lr 要人来定：</strong>Cauchy 每一步都在下坡方向上找到最低点再停。训练神经网络时，参数上百万个，算一次 loss 就要过一遍数据，每一步都这样找太贵了，于是把一步走多远定成一个固定的数，叫学习率。它几乎决定了训练的成败：Bengio 2012 年总结训练经验时说，学习率往往是最重要的一个超参数，一定要调好。</p>
+<p><strong>它能定多大？看一个窄山谷：</strong>f(x, y) = (x² + 50y²) / 2。谷底在 (0, 0)，y 方向比 x 方向陡 50 倍。梯度是 (x, 50y)，所以每一步：</p>
 <ul>
 <li>x ← x − lr · x = (1 − lr) · x</li>
 <li>y ← y − lr · 50y = (1 − 50 lr) · y</li>
@@ -277,9 +302,10 @@ source .venv/bin/activate</code></pre>
 <li><strong>缓的方向只能跟着走得慢：</strong>lr 不能超过 0.04，x 每步最多缩 4%。陡缓差得越多（这里是 50 倍），越慢。</li>
 <li><strong>真的模型里：</strong>100 万个参数，就是 100 万维的山谷，有的方向陡、有的方向缓，差几千倍、几万倍很平常。一个学习率管不过来。</li>
 </ul>
-<p>实验 1 会把这几条路画出来，再和动量、Adam 比一比。</p>
-<h3 id="momentum">1.2 动量：滚下坡的球 <span class="time">3 分钟</span></h3>
-<p><strong>动量：</strong>不直接用这一步的梯度，而是把以前的梯度攒起来：</p>
+<p><strong>1951 年，随机梯度下降：</strong>Robbins 和 Monro 研究梯度有噪声的情况。训练时每一步只看一小批数据（今天是 32 段 × 128 个字），算出来的梯度和用全部数据算的不一样，时大时小。学习率不变，参数就停不下来，一直在谷底附近晃。他们证明：学习率要越来越小，又不能小得太快（比如第 t 步用 lr / t），才一定能走到谷底。学习率表就是从这里来的，1.5 节接着讲。</p>
+<p>实验 1 会把山谷里的这几条路画出来，再和动量、Adam 比一比。</p>
+<h3 id="momentum">1.2 动量：滚下坡的球 <span class="time">2 分钟</span></h3>
+<p><strong>1964 年，Polyak 的"重球法"：</strong>梯度下降每一步只看脚下的坡，像一个没有重量的点。Polyak 把它换成一个有重量的球：球记得刚才往哪滚，坡变了也不会马上掉头。写成公式，就是把以前的梯度攒起来：</p>
 <ul>
 <li>m ← μ · m + g</li>
 <li>w ← w − lr · m</li>
@@ -296,20 +322,24 @@ source .venv/bin/activate</code></pre>
 <li><strong>方向一致，越走越快：</strong>梯度一直是 1，m 会涨到 1 / (1 − 0.9) = 10：相当于学习率放大了 10 倍。山谷里缓的 x 方向就是这样。</li>
 <li><strong>来回翻，互相抵消：</strong>梯度一正一负，m 一直在 1 以内。山谷里陡的 y 方向就是这样，不再越跳越远。</li>
 <li><strong>代价：</strong>球有惯性，到了谷底会冲过头，再滚回来。</li>
-<li><strong>Nesterov：</strong>一个小改进，更新时用 g + μ · m，相当于"先往前看一步"。今天的 Muon 用它。</li>
+<li><strong>Nesterov（1983）：</strong>一个小改进，更新时用 g + μ · m，相当于"先往前看一步"。今天的 Muon 用它。</li>
+<li><strong>用了几十年：</strong>1986 年反向传播的论文训练神经网络时就带着动量；2012 年的 AlexNet、2015 年的 ResNet 用的都是 SGD + 动量 0.9。图像模型很多年都这样训。</li>
 </ul>
-<h3 id="adam">1.3 Adam 和 AdamW：每个参数自己定步长 <span class="time">4 分钟</span></h3>
-<p><strong>Adam 记两个数：</strong></p>
+<h3 id="adam">1.3 Adam 和 AdamW：每个参数自己一个学习率 <span class="time">4 分钟</span></h3>
+<p><strong>动量还是只有一个学习率。</strong> 山谷里两个方向陡缓差 50 倍，一个学习率已经不好挑；真的模型里，参数和参数的梯度能差几千倍。比如 embedding 里，常见字的那一行几乎每一步都有梯度，少见字的那一行很多步才有一次。</p>
+<p><strong>2011 年，AdaGrad：</strong>给每个参数记一笔账，把它的梯度平方一直加起来：v ← v + g²。更新时除以 √v：w ← w − lr · g / √v。梯度一直大的参数，步子缩小；梯度又少又小的（比如少见的字），步子放大。毛病是 v 只加不减：训练越久，所有参数的步子都越小，最后走不动了。</p>
+<p><strong>2012 年，RMSProp：</strong>Hinton 在网课里提出的，没有写论文。只改一行：不一直加，只算最近的平均，v ← β2 · v + (1 − β2) · g²。很久以前的大梯度会慢慢忘掉，步子不会一直变小。</p>
+<p><strong>2014 年，Adam = 动量 + RMSProp。</strong> 记两个数：</p>
 <ul>
-<li>m ← β1 · m + (1 − β1) · g：梯度的平均，β1 = 0.9，大约是最近 10 步。这就是动量。</li>
-<li>v ← β2 · v + (1 − β2) · g²：梯度平方的平均，β2 = 0.999，大约是最近 1000 步。√v 就是"这个参数的梯度一般有多大"。</li>
+<li>m ← β1 · m + (1 − β1) · g：梯度的平均，β1 = 0.9，大约是最近 10 步。这就是 1.2 节的动量。</li>
+<li>v ← β2 · v + (1 − β2) · g²：梯度平方的平均，β2 = 0.999，大约是最近 1000 步。√v 就是"这个参数的梯度一般有多大"。这就是 RMSProp。</li>
 </ul>
 <p><strong>更新：</strong>w ← w − lr · m̂ / (√v̂ + ε)，ε = 1e-8 只是防止除以 0。m̂、v̂ 是修正过的 m、v（下面说）。</p>
 <ul>
 <li><strong>除以 √v̂：</strong>梯度大的参数步子缩小，梯度小的放大。山谷里 x、y 两个方向各走各的，学习率不再被陡的方向卡住。</li>
 <li><strong>lr 就是每一步大概走多远：</strong>梯度方向一直一致时，|m̂| ≈ √v̂，每一步正好走 lr；梯度来回翻，m̂ 小，走得少。</li>
 </ul>
-<p><strong>偏差修正：</strong>m、v 从 0 开始。第一步 m = 0.1 g，v = 0.001 g²，都偏小，而且偏小的程度不一样。修正：m̂ = m / (1 − β1ᵗ)，v̂ = v / (1 − β2ᵗ)，t 是第几步。第一步 m̂ = 0.1 g / 0.1 = g，v̂ = g²。</p>
+<p><strong>偏差修正（Adam 自己加的）：</strong>m、v 从 0 开始。第一步 m = 0.1 g，v = 0.001 g²，都偏小，而且偏小的程度不一样。修正：m̂ = m / (1 − β1ᵗ)，v̂ = v / (1 − β2ᵗ)，t 是第几步。第一步 m̂ = 0.1 g / 0.1 = g，v̂ = g²。RMSProp 没有这一步，开头的步子就偏大。</p>
 <p><strong>手算：</strong>lr = 0.01，三个参数从 0 开始。</p>
 <table>
   <tr><th></th><th>参数 1</th><th>参数 2</th><th>参数 3</th></tr>
@@ -326,22 +356,25 @@ source .venv/bin/activate</code></pre>
 <li><strong>第二步：</strong>参数 2 的梯度反了号，m = 0.9 × (−0.0001) + 0.1 × 0.001 = 0.00001，几乎抵消了，只往回走 0.00053。</li>
 <li><strong>不做偏差修正：</strong>第一步走 0.01 × 0.1 / √0.001 = 0.0316，开头的步子大了 3 倍多。</li>
 </ul>
-<p><strong>AdamW 的 W：权重衰减（weight decay）。</strong> 每一步把参数缩小一点，不让它们长得太大：</p>
+<p><strong>2017 年，AdamW 的 W：权重衰减（weight decay）。</strong> 每一步把参数缩小一点，不让它们长得太大。Loshchilov 和 Hutter 指出，Adam 里一直用的写法不对：</p>
 <ul>
 <li><strong>L2（老写法）：</strong>往梯度上加 λ · w，再交给 Adam。可 Adam 会把梯度除以 √v̂：梯度大的参数，衰减也被除小了，管不住。</li>
 <li><strong>AdamW：</strong>和梯度分开，直接缩：w ← w × (1 − lr · λ)。每个参数缩的比例都一样。</li>
 <li><strong>手算：</strong>lr = 0.1，λ = 0.5，梯度是 0，w = [4, −0.2]。AdamW：每个乘 0.95，变成 [3.8, −0.19]。L2：梯度变成 λ · w = [2, −0.1]，被 Adam 除成 ±1，每个都走 0.1，变成 [3.9, −0.1]：小的那个一下缩了一半。</li>
 </ul>
+<p><strong>Adam 怎么成了大模型的默认：</strong>图像模型那几年还是用 SGD + 动量，有论文发现 Adam 在图像上泛化得差一点。可 Transformer 用 SGD 很难训，2017 年的 Transformer 原论文用的就是 Adam。后来有人解释：Transformer 里不同的矩阵（embedding、注意力、MLP）陡缓差得特别多，就是 1.1 节的山谷，一个学习率管不过来。从 BERT、GPT 到 LLaMA，用的都是 AdamW，Day 6 也是。</p>
 <p><strong>代价：</strong>m、v 和参数一样大，Adam 要多存两份。一个 70 亿参数的模型，m 和 v 用 32 位存，要 56 GB。</p>
-<h3 id="muon">1.4 Muon：给整个矩阵定步长 <span class="time">3 分钟</span></h3>
+<h3 id="muon">1.4 Muon：给整个矩阵定步长 <span class="time">4 分钟</span></h3>
 <p><strong>Adam 一个数一个数地看。</strong> 可一个权重矩阵是一个整体：W 把一个向量变成另一个向量。它的梯度矩阵 G 往往"偏科"：只有少数几个方向特别强。</p>
 <p><strong>用奇异值分解看：</strong>任何矩阵都能写成 G = U · S · Vᵀ。S 是对角的，对角线上是奇异值 s1 ≥ s2 ≥ …，每一个管一个方向。大模型的梯度矩阵，前几个奇异值比后面的大很多（实验 2 会看到）。顺着梯度走，几乎只在那几个强的方向上动；弱的方向（可能是少见但有用的东西）几乎不动。</p>
-<p><strong>Muon：</strong>先像 1.2 节那样攒动量 m，再把它的奇异值全换成 1：</p>
+<p><strong>2018 年，Shampoo：</strong>Gupta、Koren、Singer 想按整个矩阵定步长：每个权重矩阵记两个"梯度有多大"的矩阵（一个管行，一个管列），用它们把梯度矩阵拉平。效果不错，可要算矩阵的 −1/4 次方，又贵又难算准，很少有人用在大模型上。</p>
+<p><strong>2024 年，Muon：</strong>Bernstein 等人指出，Shampoo 如果不记历史、只看这一步，剩下的就是一件事：把梯度矩阵的奇异值全换成 1。Keller Jordan 把这件事加上动量，再用只做矩阵乘法的迭代来算，就是 Muon（MomentUm Orthogonalized by Newton–Schulz，用 Newton–Schulz 迭代正交化的动量）。先像 1.2 节那样攒动量 m，再把它的奇异值全换成 1：</p>
 <ul>
 <li>O = U · Vᵀ（S 换成单位矩阵）</li>
 <li>W ← W − lr · O</li>
 </ul>
 <p>方向还是 m 的方向，但每个方向走得一样远。</p>
+<p><strong>和 Adam 比一比：</strong>Adam 的第一步，m̂ / √v̂ = g / |g| = ±1：每个数只留下正负号，大小全换成 1（1.3 节的手算）。Muon 在矩阵上做同样的事：留下方向（U、V），每个方向的大小（奇异值）全换成 1。所以 Adam 每个数走约 lr，Muon 每个方向走约 lr。</p>
 <p><strong>SVD 在 GPU 上很慢，所以用 Newton–Schulz 迭代，只做矩阵乘法：</strong></p>
 <ul>
 <li>先除以长度：X = G / ‖G‖，奇异值都不超过 1。</li>
@@ -362,9 +395,18 @@ source .venv/bin/activate</code></pre>
 <figure class="fig"><svg width="640" viewBox="0 0 640 280" role="img" aria-label="Newton–Schulz 迭代 5 轮，几个奇异值一轮一轮怎么变：大的压回 1 附近，小的每轮放大约 3.4 倍；从 0.001 开始的，5 轮后才到 0.47"><rect class="band" x="56" y="53.2" width="374" height="72.0"/><text class="tcf" x="62" y="47.2">0.68 – 1.13</text><line class="grid" x1="56" y1="234.0" x2="430" y2="234.0"/><text class="tm" x="50" y="238.0" text-anchor="end">0</text><line class="grid" x1="56" y1="194.0" x2="430" y2="194.0"/><text class="tm" x="50" y="198.0" text-anchor="end">0.25</text><line class="grid" x1="56" y1="154.0" x2="430" y2="154.0"/><text class="tm" x="50" y="158.0" text-anchor="end">0.5</text><line class="grid" x1="56" y1="114.0" x2="430" y2="114.0"/><text class="tm" x="50" y="118.0" text-anchor="end">0.75</text><line class="grid" x1="56" y1="74.0" x2="430" y2="74.0"/><text class="tm" x="50" y="78.0" text-anchor="end">1</text><line class="grid" x1="56" y1="34.0" x2="430" y2="34.0"/><text class="tm" x="50" y="38.0" text-anchor="end">1.25</text><text class="tm" x="56.0" y="250" text-anchor="middle">0</text><text class="tm" x="130.8" y="250" text-anchor="middle">1</text><text class="tm" x="205.6" y="250" text-anchor="middle">2</text><text class="tm" x="280.4" y="250" text-anchor="middle">3</text><text class="tm" x="355.2" y="250" text-anchor="middle">4</text><text class="tm" x="430.0" y="250" text-anchor="middle">5</text><text class="tcm" x="243.0" y="272" text-anchor="middle">迭代第几轮</text><path class="l1" d="M56.0,74.1 L130.8,121.8 L205.6,55.9 L280.4,118.8 L355.2,59.5 L430.0,122.5"/><circle class="d1" cx="56.0" cy="74.1" r="4"><title>s1（白板），第 0 轮：0.9994</title></circle><circle class="d1" cx="130.8" cy="121.8" r="4"><title>s1（白板），第 1 轮：0.7014</title></circle><circle class="d1" cx="205.6" cy="55.9" r="4"><title>s1（白板），第 2 轮：1.1132</title></circle><circle class="d1" cx="280.4" cy="118.8" r="4"><title>s1（白板），第 3 轮：0.7201</title></circle><circle class="d1" cx="355.2" cy="59.5" r="4"><title>s1（白板），第 4 轮：1.0907</title></circle><circle class="d1" cx="430.0" cy="122.5" r="4"><title>s1（白板），第 5 轮：0.6970</title></circle><path class="l2" d="M56.0,228.7 L130.8,215.7 L205.6,172.0 L280.4,62.1 L355.2,124.0 L430.0,53.4"/><circle class="d2" cx="56.0" cy="228.7" r="4"><title>s2（白板），第 0 轮：0.0333</title></circle><circle class="d2" cx="130.8" cy="215.7" r="4"><title>s2（白板），第 1 轮：0.1146</title></circle><circle class="d2" cx="205.6" cy="172.0" r="4"><title>s2（白板），第 2 轮：0.3875</title></circle><circle class="d2" cx="280.4" cy="62.1" r="4"><title>s2（白板），第 3 轮：1.0747</title></circle><circle class="d2" cx="355.2" cy="124.0" r="4"><title>s2（白板），第 4 轮：0.6872</title></circle><circle class="d2" cx="430.0" cy="53.4" r="4"><title>s2（白板），第 5 轮：1.1288</title></circle><path class="l3" d="M56.0,186.0 L130.8,88.5 L205.6,105.2 L280.4,79.0 L355.2,117.4 L430.0,61.3"/><circle class="d3" cx="56.0" cy="186.0" r="4"><title>从 0.3 开始，第 0 轮：0.3000</title></circle><circle class="d3" cx="130.8" cy="88.5" r="4"><title>从 0.3 开始，第 1 轮：0.9094</title></circle><circle class="d3" cx="205.6" cy="105.2" r="4"><title>从 0.3 开始，第 2 轮：0.8048</title></circle><circle class="d3" cx="280.4" cy="79.0" r="4"><title>从 0.3 开始，第 3 轮：0.9689</title></circle><circle class="d3" cx="355.2" cy="117.4" r="4"><title>从 0.3 开始，第 4 轮：0.7288</title></circle><circle class="d3" cx="430.0" cy="61.3" r="4"><title>从 0.3 开始，第 5 轮：1.0796</title></circle><path class="l4" d="M56.0,233.8 L130.8,233.4 L205.6,232.1 L280.4,227.5 L355.2,211.5 L430.0,158.7"/><circle class="d4" cx="56.0" cy="233.8" r="4"><title>从 0.001 开始，第 0 轮：0.0010</title></circle><circle class="d4" cx="130.8" cy="233.4" r="4"><title>从 0.001 开始，第 1 轮：0.0034</title></circle><circle class="d4" cx="205.6" cy="232.1" r="4"><title>从 0.001 开始，第 2 轮：0.0119</title></circle><circle class="d4" cx="280.4" cy="227.5" r="4"><title>从 0.001 开始，第 3 轮：0.0409</title></circle><circle class="d4" cx="355.2" cy="211.5" r="4"><title>从 0.001 开始，第 4 轮：0.1404</title></circle><circle class="d4" cx="430.0" cy="158.7" r="4"><title>从 0.001 开始，第 5 轮：0.4705</title></circle><text class="tc" x="442" y="126.5">s1（白板）：0.9994 → 0.697</text><text class="tc" x="442" y="57.4">s2（白板）：0.03331 → 1.129</text><text class="tc" x="442" y="73.4">从 0.3 开始：0.3 → 1.080</text><text class="tc" x="442" y="162.7">从 0.001 开始：0.001 → 0.471</text></svg></figure>
 <div class="cap" style="text-align:center">每个奇异值单独看，一轮一轮怎么变。白板上的两个（0.9994 和 0.0333），再加两个：0.3 一轮就到了 0.91；0.001 太小，5 轮才到 0.47。浅色的带子是 0.68 到 1.13。</div>
 <p><strong>Muon 只管 Block 里的矩阵</strong>（q、k、v、o、gate、up、down）。embedding（也当 LM head 用）和 RMSNorm 的 g 还用 AdamW。</p>
-<p><strong>谁在用：</strong>2024 年 Keller Jordan 为了刷新 nanoGPT 训练速度纪录提出来；2025 年月之暗面用它训练了 1 万亿参数的 Kimi K2。</p>
-<h3 id="wsd">1.5 学习率表：WSD <span class="time">2 分钟</span></h3>
-<p><strong>Day 6 的余弦：</strong>先预热，再按余弦慢慢降。开训之前就要定好一共多少步：中途停下，学习率还没降下来，模型不好；想多训一会儿，只能从头再来。</p>
+<p><strong>谁在用：</strong>2024 年 Keller Jordan 用它刷新了 nanoGPT 的训练速度纪录；2025 年月之暗面的论文说，达到同样的 loss，Muon 大约只要 AdamW 一半的计算，同年他们用它训练了 1 万亿参数的 Kimi K2。PyTorch 现在也自带 <code>torch.optim.Muon</code>，今天的测试拿它对答案。</p>
+<h3 id="wsd">1.5 学习率表：从越降越小到 WSD <span class="time">2 分钟</span></h3>
+<p><strong>学习率还要随步数变。</strong> 1.1 节说过，1951 年就知道学习率要越走越小。后来的做法：</p>
+<table>
+  <tr><th>年份</th><th>做法</th><th>谁用过</th></tr>
+  <tr><td class="num">2012</td><td>分段降：loss 不降了，就手动除以 10</td><td>AlexNet（降了 3 次）、ResNet</td></tr>
+  <tr><td class="num">2015–2017</td><td>预热：开头用小学习率，几百到几千步升到最大</td><td>ResNet 最深的那个、Transformer（4000 步）</td></tr>
+  <tr><td class="num">2016</td><td>余弦：按余弦曲线平滑地降，不用挑在哪一步降</td><td>GPT-3、LLaMA（和预热一起用）</td></tr>
+  <tr><td class="num">2024</td><td>WSD：预热 → 平台 → 最后一小段降下来</td><td>MiniCPM</td></tr>
+</table>
+<p><strong>为什么要预热：</strong>开头参数是随机的，梯度又大又乱；Adam 的 v 也只看了几步，估得不准。一上来就用最大学习率，容易炸。Day 6 的预热 + 余弦就是 GPT-3、LLaMA 那一套。</p>
+<p><strong>余弦的不方便：</strong>开训之前就要定好一共多少步：中途停下，学习率还没降下来，模型不好；想多训一会儿，只能从头再来。</p>
 <p><strong>WSD（Warmup–Stable–Decay）：</strong>预热 → 平台（一直是最大学习率）→ 最后一小段（10%–20%）线性降下来。</p>
 <table>
   <tr><th>步</th><th>0</th><th>50</th><th>100</th><th>500</th><th>800</th><th>900</th><th>950</th><th>999</th><th>1000</th></tr>
@@ -388,15 +430,19 @@ source .venv/bin/activate</code></pre>
   <tr><td>3. 学习率扫一遍</td><td>AdamW，300 步，学习率从 1e-4 到 1</td><td>太小、太大各会怎样</td></tr>
   <tr><td>4. WSD 和余弦</td><td>AdamW 1000 步，学习率表换成 WSD</td><td>降学习率那一段 loss 怎么变</td></tr>
 </table>
-<p><strong>每种优化器的学习率都要自己挑：</strong>"一步走多远"的单位不一样。SGD 走 lr × 梯度，梯度多大走多远；Adam 每个参数大约走 lr；Muon 每个方向大约走 lr。所以 SGD 的 0.1、AdamW 的 3e-3、Muon 的 0.02 不能直接比，各自要试几个。</p>
-<h3 id="quiz">1.7 快问快答 <span class="time">1 分钟，挑 2–3 道问</span></h3>
+<p><strong>每种优化器的学习率都要自己挑：</strong>就是 1.0 节的第二张表，"一步走多远"的单位不一样。SGD 走 lr × 梯度，梯度多大走多远；Adam 每个参数大约走 lr；Muon 每个方向大约走 lr。所以 SGD 的 0.1、AdamW 的 3e-3、Muon 的 0.02 不能直接比，各自要试几个。</p>
+<h3 id="quiz">1.7 快问快答 <span class="time">挑 1–2 道问，也可以放到训练时问</span></h3>
 <ol class="quiz">
 <li>山谷里梯度下降的学习率用 0.05，会怎样？
 答：y 每步乘 1 − 50 × 0.05 = −1.5，来回跳，越跳越远。</li>
 <li>动量 μ = 0.99，梯度一直是 1，m 最后涨到多少？
 答：1 / (1 − 0.99) = 100。</li>
+<li>AdaGrad 训练久了为什么走不动？RMSProp 改了哪一行？
+答：v 把梯度平方一直加起来，只增不减，步子越来越小。RMSProp 把 v ← v + g² 改成 v ← β2 · v + (1 − β2) · g²，只看最近的。</li>
 <li>Adam 第一步，一个参数的梯度是 1e-6，另一个是 1e6，各走多远？
 答：都走 lr（偏差修正以后 m̂ / √v̂ = ±1）。</li>
+<li>Adam 的第一步和 Muon 哪里像？
+答：都只留下方向，把大小换成 1：Adam 把每个数变成 ±1，Muon 把每个奇异值变成 1。</li>
 <li>为什么 Muon 不管 embedding？
 答：embedding 是查表，每一行是一个字自己的向量，不是"把一个向量变成另一个向量"的变换；把行和行混在一起正交化没有道理，实践里也是 AdamW 更好。</li>
 <li>WSD 训练到第 500 步（平台上），想要一个 600 步的模型，怎么办？
@@ -405,7 +451,7 @@ source .venv/bin/activate</code></pre>
 答：不要紧。目的是"每个方向走得差不多远"，0.7 和 1.1 差得不多；多迭代几轮更准，但更慢。</li>
 </ol>
 <hr>
-<h2 id="code">二、写代码 <span class="time">18 分钟</span></h2>
+<h2 id="code">二、写代码 <span class="time">14 分钟</span></h2>
 <p>打开 <code>optim_skeleton.py</code>。三个优化器都继承 <code>torch.optim.Optimizer</code>，它只管三件事：</p>
 <ul>
 <li><strong><code>self.param_groups</code>：</strong>参数分成几组，每组一个字典，放这组的参数（<code>group["params"]</code>）和设置（<code>group["lr"]</code> 等）。<code>train_step</code> 每一步改 <code>group["lr"]</code>，学习率表就是这样生效的。</li>
@@ -414,7 +460,7 @@ source .venv/bin/activate</code></pre>
 </ul>
 <p><code>step()</code> 前面的 <code>@torch.no_grad()</code>：更新参数这一步不用求导。</p>
 <div class="todo">
-<h3>TODO 1：<code>SGDMomentum.step</code> <span class="time">3 分钟</span></h3>
+<h3>TODO 1：<code>SGDMomentum.step</code> <span class="time">2 分钟</span></h3>
 <pre><code>m.mul_(group["momentum"]).add_(p.grad)      # m ← μ·m + g
 p.add_(m, alpha=-group["lr"])               # w ← w − lr·m</code></pre>
 <ul>
@@ -425,7 +471,7 @@ p.add_(m, alpha=-group["lr"])               # w ← w − lr·m</code></pre>
 </div>
 
 <div class="todo">
-<h3>TODO 2：<code>AdamW.step</code> <span class="time">7 分钟</span></h3>
+<h3>TODO 2：<code>AdamW.step</code> <span class="time">5 分钟</span></h3>
 <pre><code>p.mul_(1 - lr * wd)                         # 1) 权重衰减：直接缩小参数
 m.mul_(b1).add_(g, alpha=1 - b1)            # 2) m ← β1·m + (1 − β1)·g
 v.mul_(b2).add_(g * g, alpha=1 - b2)        # 3) v ← β2·v + (1 − β2)·g²
@@ -443,7 +489,7 @@ p.sub_(lr * m_hat / (v_hat.sqrt() + eps))   # 5) w ← w − lr · m̂ / (√v̂
 </div>
 
 <div class="todo">
-<h3>TODO 3：<code>newton_schulz</code> <span class="time">5 分钟</span></h3>
+<h3>TODO 3：<code>newton_schulz</code> <span class="time">4 分钟</span></h3>
 <pre><code>X = G / G.norm().clamp(min=eps)             # 1) 先缩到长度 1
 tall = G.shape[0] &gt; G.shape[1]              # 2) 高的先转成宽的
 if tall:
@@ -703,6 +749,7 @@ return max_lr + (min_lr - max_lr) * (step - start) / decay_steps</code></pre>
 <h2 id="wrap">五、收尾讨论 <span class="time">2 分钟</span></h2>
 <p><strong>今天学到了什么？</strong></p>
 <ul>
+<li>一条主线：优化器一直在回答"每一步走多远"。梯度下降按梯度的大小走；Adam 让每个数走约 lr；Muon 让每个方向走约 lr。学习率表从"越降越小"一路变成预热 + 余弦，再到 WSD。</li>
 <li>学习率被最陡的方向卡住：|1 − lr × 陡度| &lt; 1。缓的方向只能跟着走得慢。</li>
 <li>动量：m ← μ · m + g。方向一致的越攒越快，来回翻的互相抵消。</li>
 <li>Adam：每个参数的步子差不多都是 lr，梯度大小不要紧。偏差修正补上开头的 m、v 太小；AdamW 的权重衰减和梯度分开，每个参数缩的比例一样。</li>
@@ -733,16 +780,22 @@ return max_lr + (min_lr - max_lr) * (step - start) / decay_steps</code></pre>
 </ul>
 <hr>
 <h2 id="after">课后（可选）</h2>
+<p>按年份排：</p>
 <ul>
+<li>《A Stochastic Approximation Method》（Robbins、Monro, 1951）：随机梯度下降，学习率为什么要越来越小。</li>
 <li>《Some methods of speeding up the convergence of iteration methods》（Polyak, 1964）：最早的动量，"重球法"。</li>
+<li>《Adaptive Subgradient Methods for Online Learning and Stochastic Optimization》（Duchi、Hazan、Singer, 2011）：AdaGrad，每个参数自己一个学习率。</li>
+<li>Hinton 的网课《Neural Networks for Machine Learning》第 6 讲（2012）：RMSProp 出自这一讲的讲义。</li>
 <li>《On the importance of initialization and momentum in deep learning》（Sutskever、Martens、Dahl、Hinton, 2013）：动量和 Nesterov 动量用到深度网络上。</li>
 <li>《Adam: A Method for Stochastic Optimization》（Kingma、Ba, 2014）：Adam 和偏差修正。</li>
-<li>《Decoupled Weight Decay Regularization》（Loshchilov、Hutter, 2017）：AdamW，为什么权重衰减要和梯度分开。</li>
 <li>《SGDR: Stochastic Gradient Descent with Warm Restarts》（Loshchilov、Hutter, 2016）：余弦学习率表。</li>
-<li>《Muon: An optimizer for hidden layers in neural networks》（Keller Jordan, 2024，博客文章）：Muon 和 Newton–Schulz 的系数是怎么挑的。</li>
-<li>《Muon is Scalable for LLM Training》（月之暗面, 2025）：把 Muon 用到大模型上要加什么（权重衰减、按矩阵形状调学习率）。</li>
+<li>《Decoupled Weight Decay Regularization》（Loshchilov、Hutter, 2017）：AdamW，为什么权重衰减要和梯度分开。</li>
+<li>《Shampoo: Preconditioned Stochastic Tensor Optimization》（Gupta、Koren、Singer, 2018）：按整个矩阵定步长。</li>
 <li>《MiniCPM: Unveiling the Potential of Small Language Models with Scalable Training Strategies》（Hu 等, 2024）：WSD 学习率表。</li>
 <li>《Scaling Laws and Compute-Optimal Training Beyond Fixed Training Durations》（Hägele 等, 2024）：WSD 和余弦仔细比了一遍，降的那一段怎么降最好。</li>
+<li>《Old Optimizer, New Norm: An Anthology》（Bernstein、Newhouse, 2024）：Adam、Shampoo、Muon 是怎么连起来的；为什么"每个方向走一样远"在"这一步输出最多变多少"的限制下降得最多。</li>
+<li>《Muon: An optimizer for hidden layers in neural networks》（Keller Jordan, 2024，博客文章）：Muon 和 Newton–Schulz 的系数是怎么挑的。</li>
+<li>《Muon is Scalable for LLM Training》（月之暗面, 2025）：把 Muon 用到大模型上要加什么（权重衰减、按矩阵形状调学习率）。</li>
 <li><code>docs/optim_guide.html</code>：参考答案逐行精讲。</li>
 </ul>
 <p><strong>动手试试：</strong>每题都要把 <code>python train_optim.py</code> 整个再跑一遍（约 7 分钟）。</p>

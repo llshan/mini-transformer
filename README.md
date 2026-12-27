@@ -24,7 +24,7 @@ Day 1–7 和两个加餐（MoE、优化器与学习率）全部完成。
 | 6 | 组装与训练 | Block（Pre-Norm、Post-Norm、OLMo 2 三种归一化放法）、堆叠多层、手写交叉熵 | 单个 batch 能把 loss 压到接近 0；正式训练后看 val loss 和生成的文本 |
 | 7 | 推理与可解释性 | KV Cache 增量解码；读取和干预残差流的 hook | 有无缓存的输出逐位一致，并比较速度；注入向量后看概率分布的变化 |
 | 加餐 | 混合专家（MoE）：参数多，每个字算的不多 | 路由器（softmax + top-k）、按专家分组算的 MoE 层、负载均衡 loss | 只有 1 个专家时和 SwiGLU 一致，4 个挑 2 个时和一个字一个字算的一致；和小 dense、Day 6 比训练结果；不加负载均衡看专家挤在一起；看专家怎么分工 |
-| 加餐 | 优化器与学习率 | SGD + 动量、AdamW（偏差修正、和梯度分开的权重衰减）、Muon（Newton–Schulz 正交化）、WSD 学习率表 | SGD、AdamW 和 `torch.optim` 的一致，Muon 和 `torch.optim.Muon` 只差 bfloat16 的误差；同一个模型换四个优化器训练；AdamW 的学习率扫一遍；WSD 和余弦比 |
+| 加餐 | 优化器与学习率 | 按历史顺序，从 1847 年的梯度下降讲到 2024 年的 Muon：SGD + 动量、AdamW（偏差修正、和梯度分开的权重衰减）、Muon（Newton–Schulz 正交化）、WSD 学习率表 | SGD、AdamW 和 `torch.optim` 的一致，Muon 和 `torch.optim.Muon` 只差 bfloat16 的误差；同一个模型换四个优化器训练；AdamW 的学习率扫一遍；WSD 和余弦比 |
 | 加餐（计划中） | 对齐真模型 | 把 OLMo 2 1B 的权重装进自己写的模型 | logits 与 Hugging Face 的实现一致 |
 
 ## loss 阶梯

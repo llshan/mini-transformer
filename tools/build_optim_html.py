@@ -26,7 +26,7 @@ EXTRA = """
 .cap{font-size:13px;color:var(--faint);margin-top:4px}
 .fig{margin:14px 0 4px;text-align:center}
 .fig svg{max-width:100%;height:auto}
-.timeline .s1{flex:14} .timeline .s2{flex:18} .timeline .s3{flex:3} .timeline .s4{flex:10}
+.timeline .s1{flex:18} .timeline .s2{flex:14} .timeline .s3{flex:3} .timeline .s4{flex:10}
 svg .ln{stroke:var(--muted);stroke-width:1.5;fill:none}
 svg .ah{fill:var(--muted)}
 svg .axis{stroke:var(--border);stroke-width:1}

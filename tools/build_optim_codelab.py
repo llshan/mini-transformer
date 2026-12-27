@@ -785,7 +785,7 @@ def build(filled: bool):
         md('''
 # Codelab · 加餐：优化器与学习率
 
-这是加餐教程（`docs/optim.html`）的动手部分。白板讲解（14 分钟）先按教程讲完，再从这里开始。做完 Day 6 再来。
+这是加餐教程（`docs/optim.html`）的动手部分。白板讲解（18 分钟，按历史顺序从梯度下降讲到 Muon）先按教程讲完，再从这里开始。做完 Day 6 再来。
 
 **做法：** 和前几天一样，每一步先读说明，把 TODO 填完，再运行下面的检查单元。全部 ✅ 再进入下一步。
 
@@ -798,9 +798,9 @@ def build(filled: bool):
 |---|---|---|
 | 0 | 准备环境 | 1 分钟 |
 | 1 | 热身：把白板上的手算跑一遍 | 2 分钟 |
-| 2 | TODO 1：SGDMomentum.step | 3 分钟 |
-| 3 | TODO 2：AdamW.step | 7 分钟 |
-| 4 | TODO 3：newton_schulz（Muon 是现成的） | 5 分钟 |
+| 2 | TODO 1：SGDMomentum.step | 2 分钟 |
+| 3 | TODO 2：AdamW.step | 5 分钟 |
+| 4 | TODO 3：newton_schulz（Muon 是现成的） | 4 分钟 |
 | 5 | TODO 4：wsd_lr | 3 分钟 |
 | 6 | 实验 1：山谷 | 1 分钟 |
 | 7 | 实验 2：换优化器 | 训练 4 个模型 |
@@ -826,12 +826,12 @@ x, y ─► 模型 ─► loss ─► backward() ─► 梯度裁剪 ─► opt.
 学习率表：每一步的学习率 = 最大学习率 × 比例。Day 6 是预热 + 余弦，今天再写一个 WSD（TODO 4）
 ```
 
-| 优化器 | 每一步怎么走 | 每个参数多存什么 |
-|---|---|---|
-| 梯度下降 | w ← w − lr · g | 不用 |
-| SGD + 动量（TODO 1） | m ← μ · m + g；w ← w − lr · m | m |
-| AdamW（TODO 2） | 先缩小 (1 − lr · λ) 倍；再走 lr · m̂ / (√v̂ + ε)：每个参数大约走 lr | m、v |
-| Muon（TODO 3 + 现成的） | 动量矩阵的奇异值都推到 1 附近：每个方向走得差不多一样远 | m |
+| 优化器 | 哪一年 | 每一步怎么走 | 每个参数多存什么 |
+|---|---|---|---|
+| 梯度下降 | 1847 | w ← w − lr · g：梯度大的走得远 | 不用 |
+| SGD + 动量（TODO 1） | 1964 | m ← μ · m + g；w ← w − lr · m | m |
+| AdamW（TODO 2） | 2017（Adam 是 2014） | 先缩小 (1 − lr · λ) 倍；再走 lr · m̂ / (√v̂ + ε)：每个参数大约走 lr | m、v |
+| Muon（TODO 3 + 现成的） | 2024 | 动量矩阵的奇异值都推到 1 附近：每个方向走得差不多一样远 | m |
 '''),
         md('''
 ## 第 0 步：准备环境 ⏱ 1 分钟
@@ -854,13 +854,13 @@ x, y ─► 模型 ─► loss ─► backward() ─► 梯度裁剪 ─► opt.
 4. 1.5 节：WSD 学习率表，第 900 步是 1.65e-3。
 '''),
         code(WARMUP),
-        md("## 第 2 步：SGDMomentum.step ⏱ 3 分钟\n\n" + INTRO + "\n\n**TODO 1：** 白板 1.2 节的两行：\n\n" + HINT["todo1"]),
+        md("## 第 2 步：SGDMomentum.step ⏱ 2 分钟\n\n" + INTRO + "\n\n**TODO 1：** 白板 1.2 节的两行：\n\n" + HINT["todo1"]),
         code(t("todo1"), codelab="todo1"),
         code("check_sgd(SGDMomentum)"),
-        md("## 第 3 步：AdamW.step ⏱ 7 分钟\n\n**TODO 2：** 白板 1.3 节的五步：\n\n" + HINT["todo2"]),
+        md("## 第 3 步：AdamW.step ⏱ 5 分钟\n\n**TODO 2：** 白板 1.3 节的五步：\n\n" + HINT["todo2"]),
         code(t("todo2"), codelab="todo2"),
         code("check_adamw(AdamW)"),
-        md("## 第 4 步：newton_schulz ⏱ 5 分钟\n\n**TODO 3：** 白板 1.4 节的三步：\n\n" + HINT["todo3"]),
+        md("## 第 4 步：newton_schulz ⏱ 4 分钟\n\n**TODO 3：** 白板 1.4 节的三步：\n\n" + HINT["todo3"]),
         code(t("todo3"), codelab="todo3"),
         md("写完以后，先运行下面这个现成的单元，再运行检查。\n\n" + MUON_NOTE.strip() + "\n\n" + SPLIT_NOTE.strip()),
         code(GIVEN),
