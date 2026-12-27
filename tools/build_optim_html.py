@@ -84,7 +84,7 @@ def poly(pts):
     return "M" + " L".join(f"{x:.1f},{y:.1f}" for x, y in pts)
 
 
-# ---------------------------------------------------------------- 图 1：山谷（1.1、1.2、1.3 节）
+# ---------------------------------------------------------------- 图 1：山谷（实验 1）
 H_V, START = (1.0, 50.0), (-9.0, 1.5)
 VALLEY = [("梯度下降", 0.038, 4), ("梯度下降", 0.042, 4), ("动量", 0.01, 2), ("Adam", 0.3, 1)]   # 名字、学习率、颜色
 
@@ -144,6 +144,42 @@ def valley_svg():
         s += f'<text class="tcm" x="{ox}" y="{oy + PH + 17}">{note}</text>'
     return (f'<svg viewBox="0 0 {W} {H}" role="img" aria-label="窄山谷 f = (x² + 50y²)/2 里，梯度下降（学习率 0.038 和 0.042）、'
             f'动量、Adam 各走 40 步的路径">{s}</svg>')
+
+
+# ---------------------------------------------------------------- 图 1b：动量把同向的梯度攒大、反向的抵消（1.2 节）
+def mom_svg(n=20):
+    W, H, L, PW, GAP, T, B = 690, 268, 46, 262, 76, 62, 44
+    panels = [("梯度一直是 1", [1.0] * n, -0.5, 11, [0, 2, 4, 6, 8, 10], [10]),
+              ("梯度 1、−1、1、−1……", [(-1.0) ** j for j in range(n)], -1.3, 1.5, [-1, -0.5, 0, 0.5, 1], [1 / 1.9, -1 / 1.9])]
+    s = legend([("梯度下降：每步走 lr × g", 4), ("动量：每步走 lr × m", 2)], L, 8)
+    for i, (title, gs, lo, hi, ticks, refs) in enumerate(panels):
+        ox = L + i * (PW + GAP)
+        X = lambda j: ox + (j - 1) / (n - 1) * PW                    # noqa: E731
+        Y = lambda v: T + (hi - v) / (hi - lo) * (H - T - B)          # noqa: E731
+        m, ms = 0.0, []
+        for g in gs:
+            m = 0.9 * m + g
+            ms.append(m)
+        s += f'<text class="tcb" x="{ox}" y="{T - 16}">{title}</text>'
+        for v in ticks:
+            s += (f'<line class="grid" x1="{ox}" y1="{Y(v):.1f}" x2="{ox + PW}" y2="{Y(v):.1f}"/>'
+                  f'<text class="tm" x="{ox - 6}" y="{Y(v) + 4:.1f}" text-anchor="end">{v:g}</text>')
+        for j in [1, 5, 10, 15, n]:
+            s += f'<text class="tm" x="{X(j):.1f}" y="{H - B + 16}" text-anchor="middle">{j}</text>'
+        s += f'<text class="tcm" x="{ox + PW / 2}" y="{H - 8}" text-anchor="middle">第几步</text>'
+        for r in refs:
+            s += f'<line class="ref" x1="{ox}" y1="{Y(r):.1f}" x2="{ox + PW}" y2="{Y(r):.1f}"/>'
+        if i == 0:
+            s += f'<text class="tcf" x="{ox + 6}" y="{Y(10) - 6:.1f}">最多到 1 ÷ (1 − 0.9) = 10</text>'
+        else:
+            s += f'<text class="tcf" x="{ox + PW}" y="{Y(1.5) + 12:.1f}" text-anchor="end">虚线：±0.53</text>'
+        for k, vals, nm in [(4, gs, "梯度下降"), (2, ms, "动量")]:
+            pts = [(X(j + 1), Y(v)) for j, v in enumerate(vals)]
+            s += f'<path class="l{k}" d="{poly(pts)}" stroke-width="1.6"/>'
+            for j, ((x, y), v) in enumerate(zip(pts, vals)):
+                s += f'<circle class="d{k}" cx="{x:.1f}" cy="{y:.1f}" r="2.4"><title>{nm}，第 {j + 1} 步：梯度 {gs[j]:g}，走 {v:.3g} 个 lr</title></circle>'
+    return (f'<svg viewBox="0 0 {W} {H}" role="img" aria-label="梯度一直是 1 时，动量每步走的距离从 1 涨到 8.8，越来越接近 10，梯度下降一直是 1；'
+            f'梯度一正一负时，梯度下降每步在 +1 和 −1 之间跳，动量前后抵消，最后在 +0.53 和 −0.53 之间来回">{s}</svg>')
 
 
 # ---------------------------------------------------------------- 图 2：Newton–Schulz 把奇异值推到 1 附近（1.4 节）
@@ -373,7 +409,7 @@ def wsd_svg(cos, wsd, decay_start):
 
 if __name__ == "__main__":
     import sys
-    figs = {"{{VALLEY_SVG}}": valley_svg(), "{{NS_SVG}}": ns_svg(), "{{LR_SVG}}": lr_svg()}
+    figs = {"{{VALLEY_SVG}}": valley_svg(), "{{MOM_SVG}}": mom_svg(), "{{NS_SVG}}": ns_svg(), "{{LR_SVG}}": lr_svg()}
     src = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith("--") else out_txt
     sec = None
     if Path(src).exists():
