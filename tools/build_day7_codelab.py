@@ -754,7 +754,7 @@ hook（TODO 4）
 
 **这一周：** 一个 Llama / OLMo 2 结构的语言模型，从分词到生成，每一行都是自己写的。和真的大模型比，只是小：OLMo 2 1B 有 16 层、d_model = 2048，参数是我们的 1000 多倍。
 
-**加餐：** 把 OLMo 2 1B 的权重装进自己写的模型（`norm_pos="olmo2"`），logits 和 Hugging Face 的实现对齐。
+**加餐：** MoE（混合专家，`moe_codelab.ipynb`）：每一层的 MLP 换成 4 个专家，每个字只挑一个算，和 Day 6 的模型比。以后还有一个：把 OLMo 2 1B 的权重装进自己写的模型（`norm_pos="olmo2"`），logits 和 Hugging Face 的实现对齐。
 
 ### 动手试试（课后）
 

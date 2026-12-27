@@ -1,0 +1,3764 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Mini-Transformer 加餐：混合专家（MoE）逐行代码精讲（带具体举例）</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --surface-2: #f1f5f9;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #475569;
+    --subtle: #64748b;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+    --accent-border: #bfdbfe;
+    --warn-bg: #fffbeb;
+    --warn-border: #fcd34d;
+    --warn-text: #92400e;
+    --good-bg: #ecfdf5;
+    --good-border: #6ee7b7;
+    --good-text: #065f46;
+    --ex-bg: #f0f9ff;
+    --ex-border: #38bdf8;
+    --ex-label: #0369a1;
+    --code-bg: #0f172a;
+    --code-text: #e2e8f0;
+    --code-ln: #64748b;
+    --kw: #c084fc;
+    --fn: #60a5fa;
+    --str: #86efac;
+    --num: #fbbf24;
+    --cmt: #64748b;
+    --cls: #38bdf8;
+    --dec: #f472b6;
+    --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 4px 14px rgba(15, 23, 42, 0.04);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.65;
+  }
+
+  body.hide-ex .ex { display: none; }
+
+  .container {
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 28px 20px 64px;
+  }
+
+  header {
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+    color: #fff;
+    border-radius: 16px;
+    padding: 28px 32px;
+    margin-bottom: 24px;
+    box-shadow: var(--shadow);
+  }
+
+  header h1 {
+    margin: 0 0 8px;
+    font-size: 26px;
+    letter-spacing: -0.01em;
+  }
+
+  header p {
+    margin: 0;
+    color: #cbd5e1;
+    font-size: 15px;
+  }
+
+  .pipeline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+  }
+
+  .pipe-node {
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 10px;
+    padding: 7px 12px;
+    font-size: 13px;
+  }
+
+  .pipe-node strong {
+    display: block;
+    color: #fff;
+    font-size: 13px;
+  }
+
+  .pipe-node span {
+    color: #93c5fd;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+  }
+
+  .pipe-arrow {
+    color: #93c5fd;
+    font-weight: 700;
+    font-size: 16px;
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 18px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 4px 12px;
+  }
+
+  .pill code {
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 20px;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: rgba(248, 250, 252, 0.94);
+    backdrop-filter: blur(8px);
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tab-btn {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    padding: 9px 15px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .tab-btn:hover {
+    border-color: var(--accent-border);
+    color: var(--accent);
+  }
+
+  .tab-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.28);
+  }
+
+  .toggle-ex-btn {
+    margin-left: auto;
+    border: 1px solid var(--ex-border);
+    background: var(--ex-bg);
+    color: var(--ex-label);
+    padding: 8px 13px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .toggle-ex-btn:hover {
+    background: #e0f2fe;
+  }
+
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  .section-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    margin-bottom: 22px;
+    overflow: hidden;
+    box-shadow: var(--shadow);
+  }
+
+  .section-head {
+    padding: 16px 22px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-2);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .section-head h2 {
+    margin: 0;
+    font-size: 17px;
+    color: var(--text);
+  }
+
+  .section-head .range {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    color: var(--accent);
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    padding: 2px 9px;
+    border-radius: 999px;
+  }
+
+  .section-summary {
+    padding: 12px 22px;
+    font-size: 14px;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+    background: #fcfdff;
+  }
+
+  .line-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .line-row {
+    border-bottom: 1px solid var(--border);
+    transition: background 0.12s ease;
+  }
+
+  .line-row:last-child { border-bottom: none; }
+
+  .line-row.blank-row td.code-cell {
+    padding-top: 3px;
+    padding-bottom: 3px;
+  }
+
+  .line-row.blank-row td.note-cell {
+    padding-top: 3px;
+    padding-bottom: 3px;
+    color: #cbd5e1;
+    font-size: 12px;
+  }
+
+  .line-row:not(.blank-row):hover td.note-cell { background: #f8fbff; }
+  .line-row:not(.blank-row):hover td.code-cell { background: #172554; }
+  .line-row.selected td.note-cell { background: #dbeafe; }
+  .line-row.selected td.code-cell { background: #1e3a8a; }
+
+  td.code-cell {
+    width: 47%;
+    background: var(--code-bg);
+    color: var(--code-text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    font-size: 13px;
+    line-height: 1.55;
+    padding: 8px 14px 8px 0;
+    vertical-align: top;
+    white-space: pre;
+    overflow-x: auto;
+    border-right: 1px solid #1e293b;
+  }
+
+  .code-inner {
+    display: flex;
+    align-items: flex-start;
+  }
+
+  .ln {
+    display: inline-block;
+    width: 44px;
+    flex-shrink: 0;
+    text-align: right;
+    padding-right: 12px;
+    color: var(--code-ln);
+    user-select: none;
+  }
+
+  .src {
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  td.note-cell {
+    width: 53%;
+    padding: 9px 18px;
+    vertical-align: top;
+    font-size: 14px;
+    color: var(--text);
+  }
+
+  .note-cell code, .callout code, .lab-card code, .section-summary code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12.5px;
+    background: #eef2ff;
+    color: #1e40af;
+    padding: 1px 5px;
+    border-radius: 5px;
+  }
+
+  .ex {
+    margin-top: 7px;
+    padding: 7px 11px;
+    background: var(--ex-bg);
+    border-left: 3px solid var(--ex-border);
+    border-radius: 0 8px 8px 0;
+    font-size: 13px;
+    color: #1e293b;
+    line-height: 1.55;
+  }
+
+  .ex-tag {
+    display: inline-block;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--ex-label);
+    background: #e0f2fe;
+    padding: 0 6px;
+    border-radius: 4px;
+    margin-right: 6px;
+  }
+
+  .ex pre {
+    margin: 5px 0 0;
+    padding: 6px 9px;
+    background: #ffffff;
+    border: 1px solid #bae6fd;
+    border-radius: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.45;
+    overflow-x: auto;
+    color: #0f172a;
+  }
+
+  .shape-tag {
+    display: inline-block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11.5px;
+    font-weight: 600;
+    background: var(--good-bg);
+    color: var(--good-text);
+    border: 1px solid var(--good-border);
+    padding: 0 6px;
+    border-radius: 6px;
+    margin-left: 4px;
+  }
+
+  .callout {
+    margin: 0;
+    padding: 13px 22px;
+    font-size: 13.5px;
+    border-top: 1px solid var(--border);
+  }
+
+  .callout.warn {
+    background: var(--warn-bg);
+    color: var(--warn-text);
+    border-top-color: var(--warn-border);
+  }
+
+  .callout.info {
+    background: var(--accent-soft);
+    color: #1e3a8a;
+    border-top-color: var(--accent-border);
+  }
+
+  /* Syntax colors */
+  .tok-kw { color: var(--kw); font-weight: 600; }
+  .tok-fn { color: var(--fn); }
+  .tok-cls { color: var(--cls); font-weight: 600; }
+  .tok-str { color: var(--str); }
+  .tok-num { color: var(--num); }
+  .tok-cmt { color: var(--cmt); font-style: italic; }
+  .tok-dec { color: var(--dec); }
+
+  /* Interactive Labs */
+  .lab-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+    gap: 20px;
+  }
+
+  .lab-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px 22px;
+    box-shadow: var(--shadow);
+  }
+
+  .lab-card h3 { margin: 0 0 8px; font-size: 17px; }
+  .lab-card p.desc { margin: 0 0 16px; font-size: 13.5px; color: var(--muted); }
+
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  .slider-row input[type="range"] { flex: 1; accent-color: var(--accent); }
+
+  .temp-badge {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-weight: 700;
+    font-size: 15px;
+    color: var(--accent);
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    padding: 3px 10px;
+    border-radius: 8px;
+    min-width: 78px;
+    text-align: center;
+  }
+
+  .bar-list { display: flex; flex-direction: column; gap: 9px; margin-bottom: 14px; }
+
+  .bar-item {
+    display: grid;
+    grid-template-columns: 44px 1fr 56px;
+    align-items: center;
+    gap: 10px;
+    font-size: 13.5px;
+  }
+
+  .char-box {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-weight: 700;
+    text-align: center;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 3px 0;
+  }
+
+  .bar-track { height: 22px; background: var(--surface-2); border-radius: 6px; overflow: hidden; }
+  .bar-fill { height: 100%; background: linear-gradient(90deg, #3b82f6, #2563eb); border-radius: 6px; transition: width 0.12s ease; }
+  .bar-pct { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; text-align: right; color: var(--muted); font-size: 13px; }
+
+  .stat-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 12px;
+    background: var(--surface-2);
+    border-radius: 10px;
+    font-size: 13.5px;
+  }
+
+  .shift-demo { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow-x: auto; }
+  .char-strip { display: flex; gap: 4px; margin: 8px 0; flex-wrap: wrap; }
+
+  .ch-cell {
+    width: 30px;
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.12s ease;
+  }
+
+  .ch-cell.in-x { background: #dbeafe; border-color: #60a5fa; color: #1e40af; }
+  .ch-cell.in-y { background: #dcfce7; border-color: #4ade80; color: #166534; }
+  .ch-cell.active-pair { transform: translateY(-2px); box-shadow: 0 2px 6px rgba(37, 99, 235, 0.3); border-width: 2px; }
+
+  .btn-group { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+  .mini-btn { border: 1px solid var(--border); background: var(--surface); padding: 4px 10px; border-radius: 7px; font-size: 12.5px; cursor: pointer; }
+  .mini-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  footer { margin-top: 28px; text-align: center; font-size: 13px; color: var(--subtle); }
+
+  @media (max-width: 860px) {
+    .line-table, .line-table tbody, .line-row, td.code-cell, td.note-cell { display: block; width: 100%; }
+    td.code-cell { border-right: none; border-bottom: 1px dashed #334155; }
+    td.note-cell { padding: 8px 14px 12px; }
+    .line-row.blank-row { display: none; }
+    .toggle-ex-btn { margin-left: 0; }
+  }
+
+  /* Day 2 additions */
+  .line-table { table-layout: fixed; }
+  .mini-table { border-collapse: collapse; margin: 8px 0 6px; font-size: 13px; background: #fff; color: var(--text); }
+  .mini-table th, .mini-table td { border: 1px solid var(--border); padding: 4px 10px; text-align: left; vertical-align: top; }
+  .mini-table th { background: var(--surface-2); font-weight: 600; }
+  .mini-table td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; white-space: nowrap; }
+  .mini-table tr.hit td { background: #dbeafe; }
+  .lab-card .mini-table { width: 100%; }
+
+  .calc-grid {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 6px 14px;
+    align-items: baseline;
+    padding: 12px 14px;
+    background: var(--surface-2);
+    border-radius: 10px;
+    font-size: 13.5px;
+    margin-bottom: 12px;
+  }
+  .calc-grid .k { color: var(--muted); }
+  .calc-grid .v { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+
+  .lab-note { padding: 9px 12px; border-radius: 10px; font-size: 13px; border: 1px solid; }
+  .lab-note.warn { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn-text); }
+  .lab-note.good { background: var(--good-bg); border-color: var(--good-border); color: var(--good-text); }
+  .lab-note code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; }
+
+  .mini-btn.on, .mini-btn.on:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+
+  /* 从 Day 3–7 取来的几条 */
+  .lab-card.lab-wide { grid-column: 1 / -1; }
+  .grp-label { font-size: 12.5px; color: var(--muted); font-weight: 600; align-self: center; margin-right: 2px; }
+  .att-io { overflow-x: auto; margin-bottom: 10px; }
+  .chart-wrap { width: 100%; overflow-x: auto; margin-bottom: 8px; }
+  .chart-svg { width: 100%; min-width: 520px; height: auto; display: block; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
+
+  /* MoE additions：4 个专家的颜色取 dataviz 参考调色板的前 4 个（蓝、橙、青、黄），深色模式另有一套；每个专家都写着编号，不只靠颜色 */
+  :root { color-scheme: light; --e0: #257de0; --e1: #f47230; --e2: #00b894; --e3: #f2a600; }
+  .mini-btn { color: var(--text); }
+  .mini-btn:disabled { opacity: 0.45; cursor: default; }
+  .mini-btn:disabled:hover { border-color: var(--border); color: var(--text); }
+  .xc { --xc: var(--e0); display: inline-flex; align-items: center; gap: 5px; padding: 0 7px; margin: 1px 2px; border-radius: 6px; font-size: 12px; font-weight: 600; line-height: 20px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); white-space: nowrap; }
+  .xc::before { content: ""; width: 9px; height: 9px; border-radius: 2px; background: var(--xc); flex: none; }
+  .e0 { --xc: var(--e0); } .e1 { --xc: var(--e1); } .e2 { --xc: var(--e2); } .e3 { --xc: var(--e3); }
+  .no-calc { color: var(--subtle); font-size: 12.5px; }
+  .bar-fill.ef { background: var(--xc); }
+  .bar-item.dim { opacity: 0.45; }
+  .bar-track.mini { height: 10px; width: 90px; flex: none; }
+  .cellbar { display: flex; align-items: center; gap: 8px; }
+  .mini-table tr.bad td { background: var(--warn-bg); }
+  .mini-table td .xc { margin: 0; }
+
+  .tok-strip { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 14px; }
+  .tok-card { border: 1px solid var(--border); border-radius: 10px; padding: 6px 10px; background: var(--surface-2); min-width: 92px; text-align: center; }
+  .tok-card .pos { font-size: 11px; color: var(--subtle); }
+  .tok-card .ch { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-weight: 700; font-size: 18px; line-height: 1.3; }
+  .tok-card .picks { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-top: 3px; }
+
+  .exp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .exp-card { border: 1px solid var(--border); border-top: 4px solid var(--xc); border-radius: 10px; padding: 8px 12px; background: var(--surface); font-size: 13px; transition: opacity 0.12s ease; }
+  .exp-card.cur { box-shadow: 0 0 0 2px var(--accent); }
+  .exp-card.todo { opacity: 0.55; }
+  .exp-card h4 { margin: 0 0 6px; font-size: 14px; display: flex; justify-content: space-between; align-items: center; }
+  .exp-st { font-size: 11.5px; font-weight: 500; color: var(--subtle); }
+  .exp-card.cur .exp-st { color: var(--accent); font-weight: 700; }
+  .exp-card .kv { display: grid; grid-template-columns: max-content 1fr; gap: 1px 10px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+  .exp-card .kv span:nth-child(odd) { color: var(--muted); }
+  .exp-n { margin-top: 5px; font-size: 12.5px; color: var(--muted); }
+
+  .term { display: inline-block; padding: 0 6px; border-radius: 5px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; white-space: nowrap; background: color-mix(in srgb, var(--xc) 16%, var(--surface)); border-left: 3px solid var(--xc); color: var(--text); }
+  .term.lost { text-decoration: line-through; opacity: 0.5; }
+  .term.fresh { box-shadow: 0 0 0 1.5px var(--accent); }
+
+  .lb-rows { margin-bottom: 12px; }
+  .lb-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 0; border-bottom: 1px dashed var(--border); }
+  .lb-row:last-child { border-bottom: none; }
+  .lb-row .xc { width: 74px; justify-content: flex-start; }
+  .lb-pair { display: flex; align-items: center; gap: 8px; flex: 1 1 300px; font-size: 13px; color: var(--muted); }
+  .lb-pair input[type="range"] { flex: 1; accent-color: var(--accent); min-width: 110px; }
+  .lb-pair .temp-badge { min-width: 92px; font-size: 13px; }
+  .lb-pair input:disabled { opacity: 0.4; }
+  .g-axis { stroke: var(--border); stroke-width: 2; }
+  .g-tick { fill: var(--muted); font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .g-lab { fill: var(--muted); font: 12px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  .g-fill { fill: var(--accent); opacity: 0.35; }
+  .g-dot { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+  .g-val { fill: var(--text); font: 700 13px ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+  .placeholder { border: 2px dashed var(--border); border-radius: 12px; padding: 14px 18px; color: var(--muted); background: var(--surface-2); font-size: 13.5px; }
+  .placeholder ol { margin: 8px 0; padding-left: 22px; }
+  .placeholder code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; }
+  .mono-box { font-family: ui-monospace, Menlo, monospace; background: var(--surface-2); padding: 10px 14px; border-radius: 8px; margin: 10px 0; }
+
+  /* 实验 D */
+  :root { --heat: #1d4ed8; --m-dense: #008a17; --m-moe: #6a4ce2; }
+  .lab-note.info { background: var(--accent-soft); border-color: var(--accent-border); color: var(--text); }
+  .d-h { font-size: 14.5px; margin: 22px 0 8px; color: var(--text); }
+  .d-h:first-child { margin-top: 6px; }
+  .tr-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; color: var(--muted); margin: 4px 0 6px; }
+  .tr-legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .tr-legend svg { flex: none; }
+  .tr-chart { position: relative; }
+  .tr-tip { position: absolute; pointer-events: none; display: none; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font-size: 12.5px; color: var(--text); box-shadow: var(--shadow); white-space: nowrap; }
+  .tr-tip .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .c-grid { stroke: var(--border); stroke-width: 1; }
+  .c-tick { fill: var(--muted); font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .c-lab { fill: var(--muted); font: 12px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  .c-end { fill: var(--text); font: 12px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  .c-dense { stroke: var(--m-dense); fill: var(--m-dense); }
+  .c-moe { stroke: var(--m-moe); fill: var(--m-moe); }
+  .c-day6 { stroke: var(--text); opacity: 0.55; }
+  .c-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .c-dot { stroke: var(--surface); stroke-width: 2; }
+  .c-cross { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+  .tr-loads { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px 22px; }
+  .tr-panel h5 { margin: 0 0 6px; font-size: 13px; color: var(--text); }
+  .tr-panel h5 span { color: var(--muted); font-weight: 400; }
+  .ld-row { display: grid; grid-template-columns: 52px 1fr; align-items: start; gap: 8px; margin: 5px 0; font-size: 12.5px; color: var(--muted); }
+  .ld-row > span { line-height: 18px; }
+  .ld-bar { display: flex; gap: 2px; min-width: 0; }
+  .ld-seg { min-width: 0; display: flex; flex-direction: column; }
+  .ld-fill { height: 18px; background: var(--xc); }
+  .ld-seg:first-child .ld-fill { border-radius: 4px 0 0 4px; }
+  .ld-seg:last-child .ld-fill { border-radius: 0 4px 4px 0; }
+  .ld-pct { font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); text-align: center; overflow: hidden; white-space: nowrap; height: 15px; }
+  .tr-heat td.hm { text-align: center; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .tr-tops { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 6px 18px; margin: 8px 0 10px; font-size: 13px; color: var(--muted); }
+  .tr-tops > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+  .chip { display: inline-block; min-width: 20px; text-align: center; padding: 0 5px; border-radius: 5px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: 12.5px/20px ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+  /* 深色模式：变量换一套，再盖掉 Day 7 样式里写死的浅色 */
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #0b1120; --surface: #111827; --surface-2: #1e293b; --border: #334155;
+      --text: #e2e8f0; --muted: #a3b1c6; --subtle: #8391a7;
+      --accent: #60a5fa; --accent-soft: #172554; --accent-border: #1e40af;
+      --warn-bg: #2a2111; --warn-border: #a16207; --warn-text: #fcd34d;
+      --good-bg: #052e22; --good-border: #047857; --good-text: #6ee7b7;
+      --ex-bg: #0c1a2e; --ex-border: #0ea5e9; --ex-label: #7dd3fc;
+      --code-bg: #020617; --code-text: #e2e8f0; --code-ln: #64748b;
+      --shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 4px 14px rgba(0, 0, 0, 0.35);
+      --e0: #338ced; --e1: #e76624; --e2: #00a888; --e3: #d28e05;
+      --heat: #2563eb; --m-dense: #0aac23; --m-moe: #9887ef;
+    }
+    header { background: linear-gradient(135deg, #020617 0%, #172554 100%); border: 1px solid var(--border); }
+    .tabs { background: rgba(11, 17, 32, 0.94); }
+    .tab-btn.active, .mini-btn.on, .mini-btn.on:hover { background: #2563eb; border-color: #2563eb; color: #fff; }
+    .toggle-ex-btn:hover { background: #0c2a44; }
+    .section-summary { background: var(--surface); }
+    td.code-cell { border-right-color: #1e293b; }
+    .line-row:not(.blank-row):hover td.note-cell { background: #16213a; }
+    .line-row:not(.blank-row):hover td.code-cell { background: #0f1d3d; }
+    .line-row.selected td.note-cell { background: #1e3a5f; }
+    .line-row.selected td.code-cell { background: #172b57; }
+    .line-row.blank-row td.note-cell { color: #475569; }
+    .note-cell code, .callout code, .lab-card code, .section-summary code { background: #1e293b; color: #93c5fd; }
+    .ex { color: var(--text); }
+    .ex-tag { background: #0c4a6e; color: #bae6fd; }
+    .ex pre { background: #020617; border-color: #075985; color: var(--text); }
+    .callout.info { color: #bfdbfe; }
+    .mini-table { background: var(--surface); }
+    .mini-table tr.hit td { background: #1e3a5f; }
+    .bar-fill { background: linear-gradient(90deg, #3b82f6, #60a5fa); }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Mini-Transformer 加餐：混合专家（MoE）逐行代码精讲（带具体举例）</h1>
+    <p>左代码、右精讲 + 蓝色“举例”块，完整覆盖 <code>solutions/moe_solution.py</code>，并对照 <code>moe_skeleton.py</code> 的 4 个 TODO。页面上的计算结果都是用 PyTorch 实际跑出来的；“常见坑”里每一条都是把参考答案改一处、再跑 <code>test_moe.py</code> 的实测结果（这台 Mac 有 MPS，10 个测试都跑）；手算例子和白板小节编号对应 <code>docs/moe.md</code>。点击任意行可锁定高亮。</p>
+    <div class="pipeline">
+      <div class="pipe-node"><strong>摊平：x.reshape(-1, D)</strong><span>[32, 128, 128] → [4096, 128]</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>路由器：stable_softmax(proj(x))</strong><span>probs [4096, 4]</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>probs.topk(k)</strong><span>weights、idx [4096, 1]</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>每个专家：where(idx == e)</strong><span>rows、slot：几百到两千多个字</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>index_add_ → reshape</strong><span>out [4096, 128] → [32, 128, 128]</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-node"><strong>aux_loss()</strong><span>E × Σ f × P，6 层加起来 ≈ 6</span></div>
+    </div>
+  </header>
+
+  <div class="legend">
+    <span class="pill"><code>B</code>、<code>T</code> batch 32 段 × 每段 128 个字</span>
+    <span class="pill"><code>D</code> = 128（白板手算是 4）</span>
+    <span class="pill"><code>N</code> = B × T = 4,096（"To be" 是 5）</span>
+    <span class="pill"><code>E</code> 专家个数：4</span>
+    <span class="pill"><code>k</code> = top_k，每个字挑几个：1（测试里也试 2）</span>
+    <span class="pill"><code>H</code> 每个专家的中间层：88（Day 6 是 352）</span>
+    <span class="pill"><code>rows</code>、<code>slot</code> 挑中专家 e 的字、它是第几个选择</span>
+    <span class="pill"><code>f</code>、<code>P</code> 分到几成、平均概率</span>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab-btn active" data-tab="sol">1. solutions/moe_solution.py（80 行）</button>
+    <button class="tab-btn" data-tab="todo">2. moe_skeleton.py 的 4 个 TODO</button>
+    <button class="tab-btn" data-tab="pit">3. 常见坑（错误写法实测）</button>
+    <button class="tab-btn" data-tab="shape">4. 形状、手算、参数量</button>
+    <button class="tab-btn" data-tab="lab">5. 互动图解（路由 / 分组 / 负载均衡 / 训练结果）</button>
+    <button class="toggle-ex-btn" id="toggle-ex" type="button">隐藏举例</button>
+  </div>
+
+  <div id="tab-sol" class="tab-panel active"></div>
+  <div id="tab-todo" class="tab-panel"></div>
+  <div id="tab-pit" class="tab-panel"></div>
+  <div id="tab-shape" class="tab-panel"></div>
+
+  <div id="tab-lab" class="tab-panel">
+    <div class="lab-grid">
+      <div class="lab-card lab-wide">
+        <h3>实验 A：路由器计算器</h3>
+        <p class="desc">白板 1.2 节的路由器：x 有 4 个特征 [元音, 辅音, 空格或标点, 大写]，W_r 是 4 × 4，一行管一个专家。选 "To be" 里的一个字，或者自己勾特征；换 k 看挑中谁。打分、softmax 是页面现算的；挑哪几个用的是 PyTorch 的 <code>topk</code> 在这 16 种特征组合上实测的结果（概率并列时 <code>topk</code> 挑谁不保证，页面会标出来）。</p>
+        <div class="btn-group">
+          <span class="grp-label">"To be" 里的字</span>
+          <button class="mini-btn ra-tok" type="button" data-ch="T">T</button>
+          <button class="mini-btn ra-tok" type="button" data-ch="o">o</button>
+          <button class="mini-btn ra-tok" type="button" data-ch=" ">␣ 空格</button>
+          <button class="mini-btn ra-tok" type="button" data-ch="b">b</button>
+          <button class="mini-btn ra-tok" type="button" data-ch="e">e</button>
+        </div>
+        <div class="btn-group">
+          <span class="grp-label">特征（点一下勾上或去掉）</span>
+          <button class="mini-btn ra-feat" type="button" data-j="0" aria-pressed="false">元音</button>
+          <button class="mini-btn ra-feat" type="button" data-j="1" aria-pressed="false">辅音</button>
+          <button class="mini-btn ra-feat" type="button" data-j="2" aria-pressed="false">空格或标点</button>
+          <button class="mini-btn ra-feat" type="button" data-j="3" aria-pressed="false">大写</button>
+        </div>
+        <div class="btn-group">
+          <span class="grp-label">每个字挑几个</span>
+          <button class="mini-btn ra-k" type="button" data-k="1">k = 1</button>
+          <button class="mini-btn ra-k" type="button" data-k="2">k = 2</button>
+        </div>
+        <div class="att-io"><table class="mini-table" id="ra-table"></table></div>
+        <div class="bar-list" id="ra-bars" aria-label="4 个专家的概率"></div>
+        <div class="calc-grid" id="ra-calc"></div>
+        <div class="lab-note good" id="ra-note"></div>
+      </div>
+
+      <div class="lab-card lab-wide">
+        <h3>实验 B：按专家分组</h3>
+        <p class="desc">"To be" 5 个字一起算（白板 1.3 节）。<code>MoE.forward</code> 按专家循环：第 e 步 <code>rows, slot = torch.where(idx == e)</code>，专家 e 只算 <code>x[rows]</code>，乘上权重，<code>index_add_</code> 加回 out 的第 rows 行。拖“做到第几步”看 out 每一行收到了谁的输出；换成坑 3 的 <code>out[rows] = …</code> 看 k = 2 时丢了什么。分组和权重是 PyTorch 实跑的；专家的输出只写成“权重 × 专家ₑ(字)”，不写具体的数（数见标签页 4 第 4 节）。</p>
+        <div class="btn-group">
+          <span class="grp-label">每个字挑几个</span>
+          <button class="mini-btn gb-k" type="button" data-k="1">k = 1</button>
+          <button class="mini-btn gb-k" type="button" data-k="2">k = 2</button>
+          <span class="grp-label" style="margin-left:12px;">写法</span>
+          <button class="mini-btn gb-mode" type="button" data-mode="add">参考答案：out.index_add_(…)</button>
+          <button class="mini-btn gb-mode" type="button" data-mode="assign">坑 3：out[rows] = …</button>
+        </div>
+        <div class="tok-strip" id="gb-toks"></div>
+        <div class="slider-row">
+          <button class="mini-btn" id="gb-prev" type="button">上一步</button>
+          <label for="gb-step"><strong>做到第几步</strong></label>
+          <input id="gb-step" type="range" min="0" max="4" step="1" value="0" />
+          <span class="temp-badge" id="gb-step-val">还没开始</span>
+          <button class="mini-btn" id="gb-next" type="button">下一步（下一个专家）</button>
+        </div>
+        <div class="exp-grid" id="gb-experts"></div>
+        <div class="att-io"><table class="mini-table" id="gb-out"></table></div>
+        <div class="calc-grid" id="gb-calc"></div>
+        <div class="lab-note good" id="gb-note"></div>
+      </div>
+
+      <div class="lab-card lab-wide">
+        <h3>实验 C：负载均衡 loss</h3>
+        <p class="desc">aux = E × Σ f × P（白板 1.4 节），E = 4。f：所有名额里专家 e 占几成，由“分到几个字”算出来；P：路由器给专家 e 的平均概率，4 个滑块是相对大小，页面自动归一化成加起来是 1。“P 跟着 f 走”模拟路由器很确定的时候（概率接近 0 或 1，P ≈ f）。表的最后一列是 aux 对 P 的梯度 E × f：越挤的专家，P 被压得越狠。</p>
+        <div class="btn-group">
+          <span class="grp-label">例子</span>
+          <button class="mini-btn lb-pre" type="button" data-p="even">分得完全平均</button>
+          <button class="mini-btn lb-pre" type="button" data-p="tobe1">"To be"，k = 1（白板）</button>
+          <button class="mini-btn lb-pre" type="button" data-p="tobe2">"To be"，k = 2</button>
+          <button class="mini-btn lb-pre" type="button" data-p="full">全挤到专家 0</button>
+          <button class="mini-btn lb-pre" type="button" data-p="init2">刚初始化的第 2 层（按比例缩到 20 个字）</button>
+          <button class="mini-btn" id="lb-follow" type="button" aria-pressed="false">P 跟着 f 走</button>
+        </div>
+        <div class="lb-rows">
+          <div class="lb-row"><span class="xc e0">专家 0</span>
+            <div class="lb-pair"><label for="lb-c0">字数</label><input id="lb-c0" type="range" min="0" max="20" step="1" /><span class="temp-badge" id="lb-c0-val"></span></div>
+            <div class="lb-pair"><label for="lb-p0">P</label><input id="lb-p0" type="range" min="0" max="100000" step="1" /><span class="temp-badge" id="lb-p0-val"></span></div></div>
+          <div class="lb-row"><span class="xc e1">专家 1</span>
+            <div class="lb-pair"><label for="lb-c1">字数</label><input id="lb-c1" type="range" min="0" max="20" step="1" /><span class="temp-badge" id="lb-c1-val"></span></div>
+            <div class="lb-pair"><label for="lb-p1">P</label><input id="lb-p1" type="range" min="0" max="100000" step="1" /><span class="temp-badge" id="lb-p1-val"></span></div></div>
+          <div class="lb-row"><span class="xc e2">专家 2</span>
+            <div class="lb-pair"><label for="lb-c2">字数</label><input id="lb-c2" type="range" min="0" max="20" step="1" /><span class="temp-badge" id="lb-c2-val"></span></div>
+            <div class="lb-pair"><label for="lb-p2">P</label><input id="lb-p2" type="range" min="0" max="100000" step="1" /><span class="temp-badge" id="lb-p2-val"></span></div></div>
+          <div class="lb-row"><span class="xc e3">专家 3</span>
+            <div class="lb-pair"><label for="lb-c3">字数</label><input id="lb-c3" type="range" min="0" max="20" step="1" /><span class="temp-badge" id="lb-c3-val"></span></div>
+            <div class="lb-pair"><label for="lb-p3">P</label><input id="lb-p3" type="range" min="0" max="100000" step="1" /><span class="temp-badge" id="lb-p3-val"></span></div></div>
+        </div>
+        <div class="chart-wrap"><svg class="chart-svg" id="lb-svg" viewBox="0 0 760 96" role="img" aria-label="aux 在 0 到 4 之间的位置"></svg></div>
+        <div class="att-io"><table class="mini-table" id="lb-table"></table></div>
+        <div class="calc-grid" id="lb-calc"></div>
+        <div class="lab-note good" id="lb-note"></div>
+        <p class="desc" style="margin:14px 0 4px;">对照：<code>train_moe.py</code> 里的 MoE 刚初始化、还没训练，一个 [32, 128] 的 batch（训练集，随机种子 0）每层实测。f 已经很不平均，P 还都在 0.25 上下，所以每层 aux 只比 1 大一点（标签页 4 第 7 节）。</p>
+        <div class="att-io"><table class="mini-table" id="lb-init"></table></div>
+      </div>
+
+      <div class="lab-card lab-wide">
+        <h3>实验 D：训练结果</h3>
+        <p class="desc">数据来源：<code>python train_moe.py --impl solutions.moe_solution</code> 的输出 <code>tools/moe_train_output.txt</code>。三个模型和 Day 6 一样的数据、batch、学习率表：小 dense（每层一个中间层 88 的 SwiGLU）、MoE（4 个同样大的专家，每个字挑 1 个）、Day 6（中间层 352，用 <code>data/day6_model.pt</code>，不重新训练）。</p>
+        <div id="tr-body"></div>
+        <div id="tr-main">
+          <h4 class="d-h">① 三个模型：参数、loss、用时</h4>
+          <div class="att-io"><table class="mini-table" id="tr-models"></table></div>
+          <div class="lab-note info" id="tr-models-note"></div>
+
+          <h4 class="d-h">② 训练曲线</h4>
+          <div class="btn-group">
+            <span class="grp-label">看哪个 loss</span>
+            <button class="mini-btn tr-mode" type="button" data-mode="val">验证集</button>
+            <button class="mini-btn tr-mode" type="button" data-mode="train">训练集</button>
+          </div>
+          <div class="tr-legend" id="tr-legend"></div>
+          <div class="chart-wrap tr-chart" id="tr-chart-wrap">
+            <svg class="chart-svg" id="tr-svg" viewBox="0 0 720 300" role="img" aria-label="小 dense 和 MoE 的 loss 随训练步数的变化，Day 6 是一条横线"></svg>
+            <div class="tr-tip" id="tr-tip"></div>
+          </div>
+          <div class="att-io"><table class="mini-table" id="tr-curve-table"></table></div>
+          <div class="lab-note info" id="tr-curve-note"></div>
+
+          <h4 class="d-h">③ 每层每个专家分到几成的字：加负载均衡和不加</h4>
+          <div class="tr-loads" id="tr-loads"></div>
+          <div class="lab-note good" id="tr-loads-note"></div>
+
+          <h4 class="d-h">④ 专家分工：训练好的 MoE，每一类字去了哪个专家</h4>
+          <div class="btn-group">
+            <span class="grp-label">看哪一层</span>
+            <button class="mini-btn tr-layer" type="button" data-i="0">第 1 层</button>
+            <button class="mini-btn tr-layer" type="button" data-i="1">第 6 层</button>
+          </div>
+          <div class="att-io"><table class="mini-table tr-heat" id="tr-heat"></table></div>
+          <div class="tr-tops" id="tr-tops"></div>
+          <div class="lab-note good" id="tr-split-note"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-card" style="margin-top:20px;">
+      <div class="section-head">
+        <h2>加餐 MoE：一页纸</h2>
+        <span class="range">核心直觉</span>
+      </div>
+      <div style="padding:16px 22px;font-size:14px;color:var(--text);" id="sum-body">
+        <p style="margin-top:0;"><strong>参数和计算分开：</strong>每层放 E 个专家（每个就是一个 SwiGLU），加一个路由器，每个字只送给 k 个专家。参数 E 份，每个字只算 k 份。加餐的模型：4 个专家（中间层 88），每个字挑 1 个。总参数 1,070,784，和 Day 6 的 1,067,712 差不多；每个字用到 462,528，和小 dense 的 459,456 差不多，多出的 3,072 是 6 层路由器。</p>
+        <p class="mono-box">probs = stable_softmax(x @ W_rᵀ)　[N, E]　　weights, idx = probs.topk(k, dim=-1)　[N, k]　　权重不再归一化</p>
+        <p><strong>路由器：</strong>一个 [E, D] 的线性层。"T" 的打分 [0.5, 2.5, 0, 2] → 概率 [0.074, 0.548, 0.045, 0.333]：k = 1 挑专家 1，权重 0.548；k = 2 挑 1 和 3，0.548 + 0.333 = 0.881。权重乘进输出，梯度才能回到路由器；挑哪个（topk）没有梯度。k = 1 时再归一化，权重永远是 1。</p>
+        <p><strong>按专家分组：</strong>摊平成 [N, D]，按专家循环 4 次，不按字循环 4,096 次。每个专家把分到的字摞成一个矩阵，一次算完：</p>
+        <p class="mono-box">rows, slot = torch.where(idx == e)　　out.index_add_(0, rows, weights[rows, slot, None] * expert(x[rows]))　　最后 reshape 回 [B, T, D]</p>
+        <p>"To be"、k = 1：专家 0 算 o、e，专家 1 算 T、b，专家 2 算空格，专家 3 一个字也不算；一共算 5 个字（N × k），不是 20 个（N × E）。k = 2 时一个字收到两份，所以要“加”（<code>index_add_</code>），不能“赋值”。省的是乘法，不一定是时间：这个小模型在 CPU 上，一层 MoE 前向实测 8.2 ms，Day 6 的一个 SwiGLU 1.2 ms，时间花在分组和 <code>index_add_</code> 上。</p>
+        <p><strong>负载均衡：</strong>不管它，字会越来越多地挤到少数几个专家。</p>
+        <p class="mono-box">aux = E × Σ f_e × P_e　　f = bincount(idx, minlength=E) ÷ (N × k)：数出来的，没有梯度　　P = probs.mean(0)：有梯度　　平均 1，全挤 E</p>
+        <p>"To be"：f = [0.4, 0.4, 0.2, 0]，P = [0.338, 0.310, 0.209, 0.144]，aux = 1.203；对 P 的梯度 E × f = [1.6, 1.6, 0.8, 0]：越挤的专家，P 被压得越狠。训练时 loss = 交叉熵 + 0.01 × 各层 aux 之和；<code>aux_loss()</code> 用的是前向存下的 probs、idx，必须在前向之后取。刚初始化的 6 层模型就已经不平均：第 2 层 59% 的字挑了专家 0，6 层 aux 加起来 6.485。</p>
+        <p><strong>训练结果</strong>（<code>train_moe.py</code>，2,000 步，MPS）：验证集 loss 小 dense 1.545、MoE 1.537、Day 6 1.532，最多差 0.013。同样的设置我们一共跑了三次：MoE 1.537、1.542、1.549，小 dense 1.545、1.542、1.540，分不出高下。MoE 训练用时是小 dense 的 2.3 倍（214 秒对 95 秒）。不加负载均衡，300 步后第 4 层 73% 的字挤到专家 1；加了，2,000 步后每层每个专家都在 22%–28%。训练好的第 1 层：空格 98% 去专家 2，换行 100% 去专家 1。</p>
+        <p style="margin-bottom:0;"><strong>常见坑：</strong>权重再归一化（前向的数看着正常，要靠手算的例子和梯度的大小认出来）；不乘权重、<code>weights.detach()</code>（路由器没有交叉熵的梯度）；<code>out[rows] = …</code> 覆盖（k = 2 才错）；每个专家算全部字（结果对，计算量 E 倍）；f 除以 N 而不是 N × k（k = 2 才错）；aux 没加进 loss、在前向之前取。43 种改法里 36 种测试会挂；其余 7 种是等价写法，全过。只有一处要当心：<code>out</code> 用 <code>torch.zeros(x.shape)</code> 建在 CPU 上，只有在 GPU、MPS 上才挂。</p>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    Mini-Transformer 加餐 MoE 逐行精讲（带具体举例）· 源码路径：<code>solutions/moe_solution.py</code> &amp; <code>moe_skeleton.py</code> · 教程：<code>docs/moe.md</code> · 测试：<code>test_moe.py</code> · 训练：<code>train_moe.py</code>
+  </footer>
+</div>
+
+<script>
+// Tuple format: [lineNumber, sourceCode, explanationHtml, optionalExampleHtml]
+
+const SOL_SECTIONS = [
+ {
+  "title": "1. 模块说明与导入",
+  "range": "L1 – L11",
+  "summary": "Day 1–6 的部件全部从参考答案导入。今天新写的只有四样：<code>Router.forward<\/code>、<code>MoE.forward<\/code>、<code>load_balance_loss<\/code>、<code>train_step<\/code>；<code>Block<\/code>、<code>MinimalLM<\/code> 是在 Day 6 的基础上把 MLP 换成 MoE。",
+  "lines": [
+   [
+    1,
+    "\"\"\"加餐 MoE 参考答案。先自己写，写完或卡住再看。\"\"\"",
+    "模块 docstring。和前几天一样：先自己写，写完或卡住再看。"
+   ],
+   [
+    2,
+    "import torch",
+    "导入 PyTorch。这个文件里直接用到 <code>torch.zeros_like<\/code>（L35）、<code>torch.where<\/code>（L37）、<code>torch.bincount<\/code>（L44），还有张量自带的 <code>.topk<\/code>（L20）、<code>.index_add_<\/code>（L38）。"
+   ],
+   [
+    3,
+    "import torch.nn as nn",
+    "导入 <code>nn<\/code>：<code>nn.Module<\/code> 是 Router、MoE 的父类；<code>nn.ModuleList<\/code> 在 L28 装专家、L63 装 Block。"
+   ],
+   [
+    4,
+    "",
+    ""
+   ],
+   [
+    5,
+    "from solutions.day1_solution import CharTokenizer, ManualEmbedding, stable_softmax  # noqa: F401",
+    "从 Day 1 导入。<code>stable_softmax<\/code> 在 L19 把打分变成概率；<code>CharTokenizer<\/code> 是给测试和 <code>train_moe.py<\/code> 用的，它们写的是 <code>m.CharTokenizer<\/code>。<code># noqa: F401<\/code> 告诉代码检查工具“导入了没用到”是故意的。",
+    "<code>stable_softmax<\/code> 先减掉每一行的最大值再取 e 的次方。\"T\" 的打分 [0.5, 2.5, 0, 2] 减 2.5 → [−2, 0, −2.5, −0.5]，e 的次方实测 [0.1353, 1, 0.0821, 0.6065]，加起来 1.824，除完是 [0.0742, 0.5483, 0.0450, 0.3325]：和白板直接算 e^0.5、e^2.5…… 再除以 22.22 一样。"
+   ],
+   [
+    6,
+    "from solutions.day2_solution import ManualLinear, RMSNorm, SwiGLU, swiglu_hidden_dim  # noqa: F401",
+    "从 Day 2 导入。<code>ManualLinear<\/code> 在 L16 当路由器的 W_r；<code>SwiGLU<\/code> 在 L28 当专家；<code>swiglu_hidden_dim<\/code> 在 L62 算默认的中间层大小。<code>RMSNorm<\/code> 由 Day 6 的 Block 自己建。",
+    "<code>swiglu_hidden_dim(128)<\/code> = 352：8 × 128 / 3 = 341.3，向上取到 16 的倍数。测试里 d_model = 32 的小模型是 96。"
+   ],
+   [
+    7,
+    "from solutions.day6_solution import cross_entropy, lr_at, clip_grad_norm  # noqa: F401",
+    "从 Day 6 导入。<code>cross_entropy<\/code> 在 L73 用，<code>clip_grad_norm<\/code> 在 L78 用；<code>lr_at<\/code> 是给测试和 <code>train_moe.py<\/code> 用的（<code>m.lr_at<\/code>）。"
+   ],
+   [
+    8,
+    "from solutions.day6_solution import Block as Day6Block",
+    "Day 6 的 Block 改名成 <code>Day6Block<\/code> 导入，L49 继承它：注意力、两个 RMSNorm、三种放法的 <code>forward<\/code> 都不用重写。"
+   ],
+   [
+    9,
+    "from solutions.day6_solution import MinimalLM as Day6LM",
+    "Day 6 的模型改名成 <code>Day6LM<\/code> 导入，L56 继承它。<code>train_moe.py<\/code> 里的“小 dense”和测试都直接用 Day 6 的模型对比。"
+   ],
+   [
+    10,
+    "",
+    ""
+   ],
+   [
+    11,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "2. Router：打分 → softmax → 挑最大的 k 个",
+  "range": "L12 – L23",
+  "summary": "白板 1.2 节的三步。路由器就是一个没有 bias 的线性层 W_r [E, D]，一行管一个专家。TODO 1 是 <code>forward<\/code> 的三行。",
+  "lines": [
+   [
+    12,
+    "class Router(nn.Module):",
+    "路由器：给每个字的 E 个专家各打一个分，挑分最高的 k 个（白板 1.2 节）。"
+   ],
+   [
+    13,
+    "    def __init__(self, d_model: int, n_experts: int, top_k: int):",
+    "三个数：d_model = D（每个字的向量多长），n_experts = E（几个专家），top_k = k（每个字挑几个）。",
+    "今天的模型 D = 128、E = 4、k = 1；白板的手算 D = 4、E = 4。"
+   ],
+   [
+    14,
+    "        super().__init__()",
+    "<code>nn.Module<\/code> 的初始化。下面注册参数之前必须先调用。"
+   ],
+   [
+    15,
+    "        self.top_k = top_k",
+    "k 存成普通属性，不是参数。想换成挑 2 个，直接改 <code>router.top_k = 2<\/code>（<code>train_moe.py<\/code> 第 0 部分就是这样做的）。"
+   ],
+   [
+    16,
+    "        self.proj = ManualLinear(d_model, n_experts)",
+    "W_r：Day 2 的 <code>ManualLinear<\/code>，权重 [E, D]，一行管一个专家，没有 bias。参数 E × D 个。",
+    "今天的模型 4 × 128 = 512 个参数，6 层一共 3,072 个。白板的 W_r 是 4 × 4，专家 0 那一行 [2, 0, 0, 0.5]：喜欢元音。<code>ManualLinear<\/code> 的初始化是 0.02 × randn，刚开始每个专家的分都差不多，概率都接近 0.25。"
+   ],
+   [
+    17,
+    "",
+    ""
+   ],
+   [
+    18,
+    "    def forward(self, x: torch.Tensor):",
+    "x：[N, D]，N 个字（MoE 已经把 [B, T, D] 摊平了）。返回 (weights [N, k], idx [N, k], probs [N, E])。"
+   ],
+   [
+    19,
+    "        probs = stable_softmax(self.proj(x))",
+    "先打分：<code>self.proj(x)<\/code> = x @ W_rᵀ，[N, E]；再沿最后一维做 softmax：每一行加起来是 1。",
+    "\"T\" 的 x = [0, 1, 0, 1]：打分 [0.5, 2.5, 0, 2]，probs 实测 [0.0742, 0.5483, 0.0450, 0.3325]。\"o\" 的打分 [2, 0, 0, 0]：[0.711, 0.096, 0.096, 0.096]。\"To be\" 5 个字一起算，probs 是 [5, 4]。"
+   ],
+   [
+    20,
+    "        weights, idx = probs.topk(self.top_k, dim=-1)",
+    "每一行挑最大的 k 个：weights 是它们的概率，idx 是它们的专家编号，都是 [N, k]，从大到小排。权重不再归一化。",
+    "k = 1：\"To be\" 的 idx = [1, 0, 2, 1, 0]，weights = [0.548, 0.711, 0.711, 0.711, 0.711]。k = 2：\"T\" 挑 [1, 3]，权重 [0.548, 0.333]，加起来 0.881。要是再归一化，实测变成 [0.6225, 0.3775]；k = 1 时归一化永远是 [1.]，路由器就收不到交叉熵的梯度了（坑 1）。概率一样时挑谁 <code>topk<\/code> 不保证：\"o\" 后三个都是 0.0963，k = 2 实测挑 [0, 1]；空格是 [2, 1]。"
+   ],
+   [
+    21,
+    "        return weights, idx, probs",
+    "三样都返回：weights 乘进输出（L38），idx 决定每个专家算哪些字（L37），probs 留给负载均衡 loss（L45）。"
+   ],
+   [
+    22,
+    "",
+    ""
+   ],
+   [
+    23,
+    "",
+    ""
+   ]
+  ],
+  "callout": {
+   "type": "info",
+   "html": "<strong>白板 1.2 节的手算：<\/strong>x 只有 4 维 [元音, 辅音, 空格或标点, 大写]，4 个专家。\"T\" 是辅音、大写，x = [0, 1, 0, 1]：<table class='mini-table'><tr><th><\/th><th>专家 0<\/th><th>专家 1<\/th><th>专家 2<\/th><th>专家 3<\/th><\/tr><tr><td>W_r 这一行<\/td><td class='mono'>[2, 0, 0, 0.5]<\/td><td class='mono'>[0, 2, 0, 0.5]<\/td><td class='mono'>[0, 0, 2, 0]<\/td><td class='mono'>[0, 0, 0, 2]<\/td><\/tr><tr><td>打分 W_r · x<\/td><td class='mono'>0.5<\/td><td class='mono'>2.5<\/td><td class='mono'>0<\/td><td class='mono'>2<\/td><\/tr><tr><td>概率<\/td><td class='mono'>0.074<\/td><td class='mono'><strong>0.548<\/strong><\/td><td class='mono'>0.045<\/td><td class='mono'><strong>0.333<\/strong><\/td><\/tr><\/table>k = 1 挑专家 1，权重 0.548；k = 2 挑专家 1 和 3，权重 0.548、0.333，加起来 0.881，不再归一化。标签页 5 的实验 A 可以自己勾特征算。"
+  }
+ },
+ {
+  "title": "3. MoE.__init__：一个路由器 + E 个 SwiGLU（现成的）",
+  "range": "L24 – L30",
+  "summary": "专家就是 Day 2 的 SwiGLU，结构一样，参数各是各的。骨架里是现成的。",
+  "lines": [
+   [
+    24,
+    "class MoE(nn.Module):",
+    "混合专家层：顶替 Day 6 Block 里的 SwiGLU。输入、输出都是 [B, T, D]，所以 Block 的 <code>forward<\/code> 一个字不用改。"
+   ],
+   [
+    25,
+    "    def __init__(self, d_model: int, hidden_dim: int, n_experts: int = 4, top_k: int = 1):",
+    "<code>hidden_dim<\/code> 是每个专家的中间层大小。默认 4 个专家、每个字挑 1 个。",
+    "<code>train_moe.py<\/code> 里 hidden_dim = 88：Day 6 的 352 分成 4 份。4 个专家加起来的参数和 Day 6 的一个 SwiGLU 一样多，每个字只用其中一份。"
+   ],
+   [
+    26,
+    "        super().__init__()",
+    "<code>nn.Module<\/code> 的初始化。"
+   ],
+   [
+    27,
+    "        self.router = Router(d_model, n_experts, top_k)",
+    "一个路由器，L12 的那个类。"
+   ],
+   [
+    28,
+    "        self.experts = nn.ModuleList([SwiGLU(d_model, hidden_dim) for _ in range(n_experts)])",
+    "E 个专家，每个都是 Day 2 的 SwiGLU（gate、up、down 三个线性层）。必须装进 <code>nn.ModuleList<\/code>：参数才会出现在 <code>model.parameters()<\/code> 里，优化器才更新得到，<code>.to(device)<\/code> 才会跟着走。",
+    "每个专家 3 × 128 × 88 = 33,792 个参数（gate、up 各 [88, 128]，down [128, 88]）。4 个是 135,168，和 Day 6 的一个 SwiGLU（3 × 128 × 352）一模一样。加上路由器 512 个，一层 MoE 实测 135,680 个。"
+   ],
+   [
+    29,
+    "        self.probs = self.idx = None",
+    "最近一次前向的路由结果，先占个位。L39 存进去，L67 的 <code>aux_loss<\/code> 取出来。"
+   ],
+   [
+    30,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "4. MoE.forward：按专家分组算",
+  "range": "L31 – L42",
+  "summary": "TODO 2。白板 1.3 节：不是一个字一个字算，而是一个专家一个专家算。摊平 → 路由 → 每个专家只算挑中它的字，乘上权重加回原来的行 → 还原形状。",
+  "lines": [
+   [
+    31,
+    "    def forward(self, x: torch.Tensor) -> torch.Tensor:",
+    "x：[B, T, D]，返回同样形状的 [B, T, D]。"
+   ],
+   [
+    32,
+    "        shape = x.shape",
+    "记下原来的形状，最后（L40）还原。",
+    "训练时是 [32, 128, 128]；白板的 \"To be\" 是 [1, 5, 4]。"
+   ],
+   [
+    33,
+    "        x = x.reshape(-1, shape[-1])",
+    "摊平成 [N, D]，N = B × T。每个字自己挑专家、自己算，B 和 T 两维对路由器和专家没有意义。",
+    "[32, 128, 128] → [4096, 128]；[1, 5, 4] → [5, 4]。"
+   ],
+   [
+    34,
+    "        weights, idx, probs = self.router(x)",
+    "路由：weights [N, k]、idx [N, k]、probs [N, E]。",
+    "\"To be\"、k = 1：idx = [[1], [0], [2], [1], [0]]。真实大小：刚初始化的 6 层模型（hidden_dim = 88），一个 [32, 128] 的 batch，第 1 层 4,096 个字分到 4 个专家实测是 [1388, 847, 1437, 424]：还没训练就不太平均。"
+   ],
+   [
+    35,
+    "        out = torch.zeros_like(x)",
+    "准备一个全 0 的 [N, D]：形状、设备、类型都和 x 一样。每个专家算完往里加。",
+    "写成 <code>torch.zeros(x.shape)<\/code> 也能跑，可它总在 CPU 上：模型放到 MPS 上时，下面的 <code>index_add_<\/code> 实测报 <code>expected to be in the same device, but got (self) cpu, (index) mps:0<\/code>（坑 4）。"
+   ],
+   [
+    36,
+    "        for e, expert in enumerate(self.experts):",
+    "按专家循环，不按字循环：4 次，不是 4,096 次。每个专家把分到的字摞成一个矩阵，一次乘完。"
+   ],
+   [
+    37,
+    "            rows, slot = torch.where(idx == e)",
+    "<code>idx == e<\/code> 是 [N, k] 的 True/False；<code>torch.where<\/code> 返回所有 True 的行号和列号。rows：哪些字挑中了 e；slot：e 是这个字的第几个选择（第几列）。",
+    "k = 1、e = 0：<code>idx == 0<\/code> 是 [F, T, F, F, T]，rows = [1, 4]（o、e），slot = [0, 0]。e = 3：rows、slot 都是空的。k = 2、e = 1：rows = [0, 1, 2, 3, 4]，slot = [0, 1, 1, 0, 1]：T、b 把专家 1 当第一选择，o、空格、e 当第二选择。"
+   ],
+   [
+    38,
+    "            out.index_add_(0, rows, weights[rows, slot, None] * expert(x[rows]))",
+    "一行做四件事：<code>x[rows]<\/code> 只取挑中 e 的字，[n, D]；<code>expert(...)<\/code> 只算这 n 个字；乘上各自的权重 <code>weights[rows, slot, None]<\/code>，[n, 1]，<code>None<\/code> 加一维才能和 [n, D] 相乘；<code>index_add_<\/code> 把结果加到 <code>out<\/code> 的第 rows 行。",
+    "e = 0：x[rows] 是 o、e 两行 [2, 4]，权重 [[0.711], [0.711]]。k = 2 时 \"T\"（第 0 行）在 e = 1 收到 0.548 × 专家₁(T)，在 e = 3 又收到 0.333 × 专家₃(T)，两份加起来：所以是“加”，不能写成 <code>out[rows] = …<\/code>（坑 3）。e = 3、k = 1 时 rows 是空的：x[rows] 是 [0, 4]，专家算 0 个字，<code>index_add_<\/code> 什么也不加，不报错。"
+   ],
+   [
+    39,
+    "        self.probs, self.idx = probs, idx",
+    "存下来：<code>aux_loss<\/code> 要用（probs 带着梯度，负载均衡 loss 的梯度从这里回到路由器），<code>train_moe.py<\/code> 看每个专家分到几成也用 idx。"
+   ],
+   [
+    40,
+    "        return out.reshape(shape)",
+    "[N, D] 变回 [B, T, D]。",
+    "[5, 4] → [1, 5, 4]。忘了这一步，Block 里 <code>x + self.mlp(...)<\/code> 是 [B, T, D] 加 [N, D]，实测报 <code>The size of tensor a (32) must match the size of tensor b (128)<\/code>（坑 4）。"
+   ],
+   [
+    41,
+    "",
+    ""
+   ],
+   [
+    42,
+    "",
+    ""
+   ]
+  ],
+  "callout": {
+   "type": "info",
+   "html": "<strong>\"To be\" 5 个字、k = 1 时循环里每一步：<\/strong><table class='mini-table'><tr><th>e<\/th><th>idx == e<\/th><th>rows<\/th><th>slot<\/th><th>weights[rows, slot]<\/th><th>专家算几个字<\/th><\/tr><tr><td class='mono'>0<\/td><td class='mono'>[F, T, F, F, T]<\/td><td class='mono'>[1, 4]（o、e）<\/td><td class='mono'>[0, 0]<\/td><td class='mono'>[0.711, 0.711]<\/td><td class='mono'>2<\/td><\/tr><tr><td class='mono'>1<\/td><td class='mono'>[T, F, F, T, F]<\/td><td class='mono'>[0, 3]（T、b）<\/td><td class='mono'>[0, 0]<\/td><td class='mono'>[0.548, 0.711]<\/td><td class='mono'>2<\/td><\/tr><tr><td class='mono'>2<\/td><td class='mono'>[F, F, T, F, F]<\/td><td class='mono'>[2]（空格）<\/td><td class='mono'>[0]<\/td><td class='mono'>[0.711]<\/td><td class='mono'>1<\/td><\/tr><tr><td class='mono'>3<\/td><td class='mono'>全是 F<\/td><td class='mono'>[]<\/td><td class='mono'>[]<\/td><td class='mono'>[]<\/td><td class='mono'>0<\/td><\/tr><\/table>专家们一共算了 5 个字（N × k）。每个专家都把 5 个字算一遍的话是 20 个（N × E）。标签页 5 的实验 B 可以一步一步看，还能切到 k = 2。"
+  }
+ },
+ {
+  "title": "5. load_balance_loss：E × Σ f × P",
+  "range": "L43 – L48",
+  "summary": "TODO 3。白板 1.4 节。f 是数出来的（没有梯度），P 是概率的平均（有梯度）。分得完全平均时是 1，全挤到一个专家时是 E。",
+  "lines": [
+   [
+    43,
+    "def load_balance_loss(probs: torch.Tensor, idx: torch.Tensor, n_experts: int) -> torch.Tensor:",
+    "负载均衡 loss（白板 1.4 节，Switch Transformer）。probs [N, E]，idx [N, k]，返回一个数。"
+   ],
+   [
+    44,
+    "    f = torch.bincount(idx.reshape(-1), minlength=n_experts).float() / idx.numel()",
+    "f：每个专家被挑了几次，除以名额总数 N × k（<code>idx.numel()<\/code>）。数出来的，没有梯度。<code>minlength=n_experts<\/code> 保证没被挑中的专家也有一格。",
+    "\"To be\"：<code>bincount([1, 0, 2, 1, 0], minlength=4)<\/code> = [2, 2, 1, 0]，÷ 5 = [0.4, 0.4, 0.2, 0]。不写 minlength 只有 [2, 2, 1] 三格，下一行和 P（4 格）相乘时报错。k = 2：[3, 5, 1, 1] ÷ 10，加起来还是 1。"
+   ],
+   [
+    45,
+    "    P = probs.mean(dim=0)",
+    "P：probs 每一列的平均，[E]：路由器平均给每个专家多少概率。有梯度。",
+    "\"To be\"：[0.338, 0.310, 0.209, 0.144]。"
+   ],
+   [
+    46,
+    "    return n_experts * (f * P).sum()",
+    "E × Σ f × P。f、P 都平均（1/E）时是 E × E × 1/E² = 1；全挤到一个专家（f = P = [1, 0, 0, 0]）时是 E。",
+    "f × P = [0.135, 0.124, 0.042, 0]，加起来 0.301，× 4 = <strong>1.203<\/strong>。f 是常数，所以 aux 对 P 的梯度就是 E × f，实测 [1.6, 1.6, 0.8, 0]：挑得最多的专家 0、1，P 被往下压得最狠；专家 3 没人挑，不压。"
+   ],
+   [
+    47,
+    "",
+    ""
+   ],
+   [
+    48,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "6. Block：Day 6 的 Block，MLP 换成 MoE（现成的）",
+  "range": "L49 – L55",
+  "summary": "注意力、两个 RMSNorm、forward 全部继承，只把 <code>self.mlp<\/code> 换掉。",
+  "lines": [
+   [
+    49,
+    "class Block(Day6Block):",
+    "继承 Day 6 的 Block。"
+   ],
+   [
+    50,
+    "    def __init__(self, d_model: int, hidden_dim: int, n_heads: int, n_kv_heads: int | None = None,",
+    "参数和 Day 6 的 Block 一样，多了 <code>n_experts<\/code>、<code>top_k<\/code>。"
+   ],
+   [
+    51,
+    "                 n_experts: int = 4, top_k: int = 1, norm_pos: str = \"pre\"):",
+    "Day 6 Block 的 <code>qk_norm<\/code>、<code>rope<\/code>、<code>rope_base<\/code> 这里没写，用默认值（都开着），和 Day 6 的模型一样。"
+   ],
+   [
+    52,
+    "        super().__init__(d_model, hidden_dim, n_heads, n_kv_heads, norm_pos=norm_pos)",
+    "先按 Day 6 建好：<code>attn_norm<\/code>、<code>attn<\/code>、<code>mlp_norm<\/code>，还有一个 SwiGLU 的 <code>mlp<\/code>（下一行就换掉）。"
+   ],
+   [
+    53,
+    "        self.mlp = MoE(d_model, hidden_dim, n_experts, top_k)",
+    "把 <code>mlp<\/code> 换成 MoE。<code>forward<\/code> 直接继承：pre-norm 时是 <code>x + self.mlp(self.mlp_norm(x))<\/code>，所以路由器看到的是经过 <code>mlp_norm<\/code> 的残差流。",
+    "换掉以后 Day 6 建的那个 SwiGLU 没人引用了，不算参数：一层 Block 实测 177,056 个 = 注意力 41,120 + MoE 135,680 + 两个 RMSNorm 256。"
+   ],
+   [
+    54,
+    "",
+    ""
+   ],
+   [
+    55,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "7. MinimalLM：每层都换成上面的 Block，多一个 aux_loss（现成的）",
+  "range": "L56 – L69",
+  "summary": "和 Day 2–6 一样的套路：父类先建 0 层，再自己建 <code>blocks<\/code>。Embedding、最后的 RMSNorm、LM Head、<code>forward<\/code>、<code>generate<\/code> 全部继承。",
+  "lines": [
+   [
+    56,
+    "class MinimalLM(Day6LM):",
+    "继承 Day 6 的模型。"
+   ],
+   [
+    57,
+    "    def __init__(self, vocab_size: int, d_model: int, n_layers: int = 1, n_heads: int = 8,",
+    "参数和 Day 6 的模型一样，多了 <code>n_experts<\/code>、<code>top_k<\/code>。"
+   ],
+   [
+    58,
+    "                 n_kv_heads: int | None = None, n_experts: int = 4, top_k: int = 1,",
+    "（接上一行）"
+   ],
+   [
+    59,
+    "                 hidden_dim: int | None = None, norm_pos: str = \"pre\"):",
+    "<code>hidden_dim<\/code> 是每个专家的中间层；不写就用 <code>swiglu_hidden_dim(d_model)<\/code>。"
+   ],
+   [
+    60,
+    "        super().__init__(vocab_size, d_model, n_layers=0, n_heads=n_heads, n_kv_heads=n_kv_heads,",
+    "Day 6 的模型建 0 层：Embedding、最后的 RMSNorm、LM Head（和 Embedding 共享权重）都建好了，<code>blocks<\/code> 是空的。"
+   ],
+   [
+    61,
+    "                         hidden_dim=hidden_dim, norm_pos=norm_pos)",
+    "（接上一行）<code>hidden_dim<\/code> 也传上去，父类建 0 层，用不上。"
+   ],
+   [
+    62,
+    "        hidden_dim = hidden_dim or swiglu_hidden_dim(d_model)",
+    "没给就用 Day 6 的默认：d_model = 128 时 352。",
+    "不写 hidden_dim 时每个专家都是 352 维，4 个专家：总参数实测 3,503,808，每个字用到的 1,070,784。<code>train_moe.py<\/code> 写的是 hidden_dim = 88，总参数才是 1,070,784。"
+   ],
+   [
+    63,
+    "        self.blocks = nn.ModuleList([Block(d_model, hidden_dim, n_heads, n_kv_heads, n_experts, top_k, norm_pos)",
+    "每一层都是 L49 的 Block，每层一个 MoE、各有各的路由器。"
+   ],
+   [
+    64,
+    "                                     for _ in range(n_layers)])",
+    "（接上一行）"
+   ],
+   [
+    65,
+    "",
+    ""
+   ],
+   [
+    66,
+    "    def aux_loss(self) -> torch.Tensor:",
+    "各层的负载均衡 loss 加起来。"
+   ],
+   [
+    67,
+    "        return sum(load_balance_loss(blk.mlp.probs, blk.mlp.idx, len(blk.mlp.experts)) for blk in self.blocks)",
+    "每层取最近一次前向存下的 probs、idx，算一个 <code>load_balance_loss<\/code>，再加起来。所以要在前向之后调用。",
+    "刚初始化的 6 层模型，一个 [32, 128] 的 batch：每层实测 1.015、1.113、1.06、1.129、1.114、1.055，加起来 6.485。测试里 3 层的小模型是 3.042（每层都接近 1）。"
+   ],
+   [
+    68,
+    "",
+    ""
+   ],
+   [
+    69,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "8. train_step：Day 6 的一步训练，loss 多加一项",
+  "range": "L70 – L80",
+  "summary": "TODO 4。和 Day 6 的 <code>train_step<\/code> 只差两行：前向之后取 <code>aux<\/code>，loss 加上 <code>aux_coef × aux<\/code>。返回值多了一个 aux。",
+  "lines": [
+   [
+    70,
+    "def train_step(model, opt, x, y, lr: float, aux_coef: float = 0.01, max_norm: float = 1.0):",
+    "参数和 Day 6 一样，多一个 <code>aux_coef<\/code>，默认 0.01（Switch Transformer、OLMoE 用的值）。"
+   ],
+   [
+    71,
+    "    for group in opt.param_groups:",
+    "把这一步的学习率写进优化器（Day 6）。"
+   ],
+   [
+    72,
+    "        group[\"lr\"] = lr",
+    "（接上一行）"
+   ],
+   [
+    73,
+    "    ce = cross_entropy(model(x), y)",
+    "前向，算交叉熵。顺手每一层的 MoE 都存好了这一步的 probs、idx。"
+   ],
+   [
+    74,
+    "    aux = model.aux_loss()",
+    "各层的负载均衡 loss 加起来。必须在前向之后：用的是刚才存下的 probs、idx。",
+    "放到前向之前：第一步 probs 还是 None，实测报 <code>'NoneType' object has no attribute 'reshape'<\/code>；之前跑过一次前向的话，用的是上一步的 probs，它的计算图已经被上一次 backward 释放了，下一步实测报 <code>Trying to backward through the graph a second time<\/code>（坑 8）。"
+   ],
+   [
+    75,
+    "    loss = ce + aux_coef * aux",
+    "总 loss = 交叉熵 + 0.01 × aux。",
+    "刚初始化的 6 层模型、一个 [32, 128] 的 batch：交叉熵 4.182（ln 65 = 4.174），aux 6.485，loss = 4.182 + 0.065 = 4.247。0.01 小到不碍事，又够把负载拉平。"
+   ],
+   [
+    76,
+    "    opt.zero_grad(set_to_none=True)",
+    "清掉上一步的梯度（Day 6）。"
+   ],
+   [
+    77,
+    "    loss.backward()",
+    "反向传播。梯度走两条路：交叉熵 → 专家、注意力……，也经过 weights 到路由器；aux → 只经过 P 到路由器。",
+    "测试 <code>test_train_step<\/code> 的设置：aux_coef = 0 时，第 0 层路由器的梯度长度实测 0.00097；aux_coef = 100 时 28.06。测试就是靠这个差别查“aux 有没有加进 loss”。"
+   ],
+   [
+    78,
+    "    gnorm = clip_grad_norm(model.parameters(), max_norm)",
+    "裁剪梯度（Day 6），返回裁剪前的长度。"
+   ],
+   [
+    79,
+    "    opt.step()",
+    "更新参数。"
+   ],
+   [
+    80,
+    "    return ce.item(), aux.item(), gnorm.item()",
+    "返回三个普通的数：交叉熵（才能和 Day 6 比）、各层 aux 之和、裁剪前的梯度长度。",
+    "测试里 2 层的小模型，第一步实测 (4.170, 2.009, 1.263)：交叉熵接近 ln 65，aux 每层约 1。"
+   ]
+  ]
+ }
+];
+
+const TODO_SECTIONS = [
+ {
+  "title": "0. 文件头：规则与导入",
+  "range": "骨架 L1 – L18",
+  "summary": "今天四件事：路由器挑专家、按专家分组算、负载均衡 loss、带辅助 loss 的一步训练。导入和答案一模一样。",
+  "lines": [
+   [
+    1,
+    "\"\"\"加餐：混合专家（MoE）。路由器挑专家；按专家分组计算；负载均衡 loss；带辅助 loss 的一步训练。",
+    "今天的四件事，一句话一件。"
+   ],
+   [
+    2,
+    "",
+    ""
+   ],
+   [
+    3,
+    "规则：前几天禁用的照旧：现成的 softmax、nn.Linear、F.cross_entropy、clip_grad_norm_ 等，也不能用现成的 MoE 实现。",
+    "前几天禁用的照旧：现成的 softmax、线性层、交叉熵、梯度裁剪。也不能用现成的 MoE 实现。<code>test_no_forbidden_apis<\/code> 会读源码检查。",
+    "路由器里写 <code>torch.softmax<\/code>：实测只挂这一个测试，报“今天要自己写，不能用现成的实现：Router 里用了 torch.softmax”。"
+   ],
+   [
+    4,
+    "torch.topk、torch.where、index_add_、torch.bincount 可以用。",
+    "这四个可以用：<code>topk<\/code> 挑最大的 k 个，<code>where<\/code> 找 True 的位置，<code>index_add_<\/code> 按行加，<code>bincount<\/code> 数数。"
+   ],
+   [
+    5,
+    "把 4 个 TODO 填完（记得删掉 raise）。",
+    "4 个 TODO，每写完一个，删掉那一行 <code>raise NotImplementedError<\/code>。"
+   ],
+   [
+    6,
+    "验收：pytest -v test_moe.py，然后 python train_moe.py",
+    "验收：先 <code>pytest -v test_moe.py<\/code>，再 <code>python train_moe.py<\/code>。想用参考答案跑测试：<code>IMPL=solutions.moe_solution pytest -v test_moe.py<\/code>，在这台 Mac（有 MPS）上实测 10 个全过，用时 5 秒。"
+   ],
+   [
+    7,
+    "\"\"\"",
+    "docstring 结束。"
+   ],
+   [
+    8,
+    "import torch",
+    "= 答案 L2。"
+   ],
+   [
+    9,
+    "import torch.nn as nn",
+    "= 答案 L3。"
+   ],
+   [
+    10,
+    "",
+    ""
+   ],
+   [
+    11,
+    "# Day 1–6 的部件直接用参考答案，保证今天的结果不受前几天代码的影响。",
+    "Day 1–6 的部件直接用参考答案，今天的结果不受你前几天代码的影响。"
+   ],
+   [
+    12,
+    "from solutions.day1_solution import CharTokenizer, ManualEmbedding, stable_softmax  # noqa: F401",
+    "= 答案 L5。"
+   ],
+   [
+    13,
+    "from solutions.day2_solution import ManualLinear, RMSNorm, SwiGLU, swiglu_hidden_dim  # noqa: F401",
+    "= 答案 L6。"
+   ],
+   [
+    14,
+    "from solutions.day6_solution import cross_entropy, lr_at, clip_grad_norm  # noqa: F401",
+    "= 答案 L7。"
+   ],
+   [
+    15,
+    "from solutions.day6_solution import Block as Day6Block",
+    "= 答案 L8。"
+   ],
+   [
+    16,
+    "from solutions.day6_solution import MinimalLM as Day6LM",
+    "= 答案 L9。"
+   ],
+   [
+    17,
+    "",
+    ""
+   ],
+   [
+    18,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "TODO 1：Router.forward",
+  "range": "骨架 L19 – L39 → 答案 L18 – L21",
+  "summary": "三行。<code>__init__<\/code> 是现成的。对应测试 <code>test_router_hand_example<\/code>：白板 1.2 节的 \"T\"，k = 1、k = 2，还有 \"To be\" 5 个字。",
+  "lines": [
+   [
+    19,
+    "class Router(nn.Module):",
+    "= 答案 L12。"
+   ],
+   [
+    20,
+    "    \"\"\"路由器：给每个字的 E 个专家各打一个分，挑出分最高的 top_k 个。__init__ 是现成的。\"\"\"",
+    "一句话：打分，挑分最高的 k 个。<code>__init__<\/code> 现成。"
+   ],
+   [
+    21,
+    "",
+    ""
+   ],
+   [
+    22,
+    "    def __init__(self, d_model: int, n_experts: int, top_k: int):",
+    "= 答案 L13。"
+   ],
+   [
+    23,
+    "        super().__init__()",
+    "= 答案 L14。"
+   ],
+   [
+    24,
+    "        self.top_k = top_k",
+    "= 答案 L15。"
+   ],
+   [
+    25,
+    "        self.proj = ManualLinear(d_model, n_experts)   # W_r：[E, D]，一行管一个专家",
+    "和答案 L16 一样，多一句注释：W_r 的形状 [E, D]，一行管一个专家。"
+   ],
+   [
+    26,
+    "",
+    ""
+   ],
+   [
+    27,
+    "    def forward(self, x: torch.Tensor):",
+    "= 答案 L18。"
+   ],
+   [
+    28,
+    "        \"\"\"x: [N, D]（N 个字）。返回 (weights [N, k], idx [N, k], probs [N, E])。",
+    "输入输出的形状。x 已经是摊平的 [N, D]。"
+   ],
+   [
+    29,
+    "",
+    ""
+   ],
+   [
+    30,
+    "        例子（白板 1.2 节）：\"T\" 的打分是 [0.5, 2.5, 0, 2]，probs = [0.074, 0.548, 0.045, 0.333]。",
+    "白板 1.2 节的例子。",
+    "\"T\" 的 probs 实测 [0.0742, 0.5483, 0.0450, 0.3325]。"
+   ],
+   [
+    31,
+    "        top_k = 1：idx = [1]，weights = [0.548]；top_k = 2：idx = [1, 3]，weights = [0.548, 0.333]。",
+    "k = 1 和 k = 2 的答案，写完拿来对。",
+    "k = 2 的权重加起来 0.881，不是 1。"
+   ],
+   [
+    32,
+    "        \"\"\"",
+    "docstring 结束。"
+   ],
+   [
+    33,
+    "        # TODO 1: 三步（白板 1.2 节）：",
+    "三步，对应答案的两行（第 1、2 步合成了 L19 一行）。"
+   ],
+   [
+    34,
+    "        # 1) logits = self.proj(x)：[N, E]",
+    "打分：<code>self.proj(x)<\/code>，[N, E]。",
+    "\"T\"：[0.5, 2.5, 0, 2]。"
+   ],
+   [
+    35,
+    "        # 2) probs = stable_softmax(logits)：每一行加起来是 1",
+    "用 Day 1 的 <code>stable_softmax<\/code>，它沿最后一维做。→ 答案 L19。",
+    "跳过这一步、把打分直接当 probs：测试专门认出来，报“probs 是打分本身（logits）：还要过一次 stable_softmax，每一行加起来才是 1”，一共挂 5 个（坑 1）。"
+   ],
+   [
+    36,
+    "        # 3) weights, idx = probs.topk(self.top_k, dim=-1)：每一行挑最大的 k 个，weights 是它们的概率（不再归一化）",
+    "每一行挑最大的 k 个，不再归一化。→ 答案 L20。",
+    "再归一化（<code>weights / weights.sum(-1, keepdim=True)<\/code>）：测试报“权重是 1：不要把挑出来的权重再归一化。只挑 1 个时，归一化以后永远是 1，路由器就学不到东西了”。实测只挂这 1 个（坑 1）。"
+   ],
+   [
+    37,
+    "        raise NotImplementedError",
+    "换成答案 L19 – L21，最后 <code>return weights, idx, probs<\/code>。",
+    "返回顺序写错成 (idx, weights, probs)：10 个测试挂 9 个，<code>bincount<\/code> 拿到小数报 <code>\"bincount_cpu\" not implemented for 'Float'<\/code>（坑 2）。"
+   ],
+   [
+    38,
+    "",
+    ""
+   ],
+   [
+    39,
+    "",
+    ""
+   ]
+  ],
+  "callout": {
+   "type": "info",
+   "html": "<strong>写完对一下：<\/strong>\"T\" 的 probs = [0.074, 0.548, 0.045, 0.333]；k = 1 挑 [1]、权重 [0.548]；k = 2 挑 [1, 3]、权重 [0.548, 0.333]；\"To be\" 挑 [1, 0, 2, 1, 0]。标签页 5 的实验 A 是同一个计算器。"
+  }
+ },
+ {
+  "title": "TODO 2：MoE.forward",
+  "range": "骨架 L40 – L62 → 答案 L32 – L40",
+  "summary": "八行，今天最长的 TODO。对应 4 个测试：1 个专家时等于 SwiGLU；4 个专家挑 2 个时和“一个字一个字算”一致；每个专家只算挑中它的字；路由器有梯度、probs 和 idx 存了下来。",
+  "lines": [
+   [
+    40,
+    "class MoE(nn.Module):",
+    "= 答案 L24。"
+   ],
+   [
+    41,
+    "    \"\"\"混合专家层：一个路由器 + n_experts 个 SwiGLU。每个字只送给 top_k 个专家，输出按权重加起来。__init__ 是现成的。\"\"\"",
+    "一句话：一个路由器 + E 个 SwiGLU，每个字只送给 k 个专家。"
+   ],
+   [
+    42,
+    "",
+    ""
+   ],
+   [
+    43,
+    "    def __init__(self, d_model: int, hidden_dim: int, n_experts: int = 4, top_k: int = 1):",
+    "= 答案 L25。"
+   ],
+   [
+    44,
+    "        super().__init__()",
+    "= 答案 L26。"
+   ],
+   [
+    45,
+    "        self.router = Router(d_model, n_experts, top_k)",
+    "= 答案 L27。"
+   ],
+   [
+    46,
+    "        self.experts = nn.ModuleList([SwiGLU(d_model, hidden_dim) for _ in range(n_experts)])",
+    "= 答案 L28。"
+   ],
+   [
+    47,
+    "        self.probs = self.idx = None         # 最近一次前向的路由结果：算负载均衡 loss、看分工都用它",
+    "和答案 L29 一样，多一句注释：存它是为了算负载均衡 loss、看分工。"
+   ],
+   [
+    48,
+    "",
+    ""
+   ],
+   [
+    49,
+    "    def forward(self, x: torch.Tensor) -> torch.Tensor:",
+    "= 答案 L31。"
+   ],
+   [
+    50,
+    "        \"\"\"x: [B, T, D] -> [B, T, D]\"\"\"",
+    "输入输出都是 [B, T, D]。"
+   ],
+   [
+    51,
+    "        # TODO 2: 按专家分组算（白板 1.3 节）：",
+    "白板 1.3 节：按专家分组。"
+   ],
+   [
+    52,
+    "        # 1) 摊平：shape = x.shape；x = x.reshape(-1, shape[-1])，变成 [N, D]",
+    "→ 答案 L32 – L33。",
+    "\"To be\"：[1, 5, 4] → [5, 4]。不摊平直接给路由器：idx 是 [B, T, k] 三维，<code>torch.where<\/code> 返回三样，<code>rows, slot = …<\/code> 实测报 <code>too many values to unpack (expected 2)<\/code>，挂 7 个（坑 4）。"
+   ],
+   [
+    53,
+    "        # 2) weights, idx, probs = self.router(x)",
+    "→ 答案 L34。"
+   ],
+   [
+    54,
+    "        # 3) out = torch.zeros_like(x)",
+    "→ 答案 L35。<code>zeros_like<\/code> 连设备、类型一起照抄 x。"
+   ],
+   [
+    55,
+    "        # 4) 对每个专家 e：",
+    "→ 答案 L36。按专家循环。"
+   ],
+   [
+    56,
+    "        #      rows, slot = torch.where(idx == e)   # 哪些字挑中了 e（rows），e 是它的第几个选择（slot）",
+    "→ 答案 L37。",
+    "k = 1：专家 0 的 rows = [1, 4]，slot = [0, 0]。"
+   ],
+   [
+    57,
+    "        #      out.index_add_(0, rows, weights[rows, slot, None] * expert(x[rows]))   # 只算这些字，乘上权重，加回原来的行",
+    "→ 答案 L38。三个要点都在注释里：只算这些字、乘上权重、加回原来的行。",
+    "专家 0：<code>expert(x[rows])<\/code> 只算 2 行；不乘权重、写成 <code>out[rows] = …<\/code>、每个专家算全部字，测试都有专门的报错（坑 3、坑 5）。"
+   ],
+   [
+    58,
+    "        # 5) self.probs, self.idx = probs, idx：存下来，算负载均衡 loss 要用",
+    "→ 答案 L39。",
+    "忘了存：<code>aux_loss()<\/code> 拿到 None，实测报 <code>'NoneType' object has no attribute 'reshape'<\/code>，挂 4 个（坑 6）。"
+   ],
+   [
+    59,
+    "        # 6) return out.reshape(shape)",
+    "→ 答案 L40。"
+   ],
+   [
+    60,
+    "        raise NotImplementedError",
+    "换成答案 L32 – L40 这 9 行。"
+   ],
+   [
+    61,
+    "",
+    ""
+   ],
+   [
+    62,
+    "",
+    ""
+   ]
+  ],
+  "callout": {
+   "type": "info",
+   "html": "<strong>测试怎么知道你算了几个字：<\/strong><code>test_moe_only_runs_chosen_experts<\/code> 在每个专家上挂一个 forward hook（Day 7 学过），记下每次调用时输入有几行。20 个字、k = 1 时参考答案实测 4 个专家各算 [7, 2, 4, 7] 个字，一共 20 个。每个专家都算全部字是 4 × 20 = 80；一个字一个字算时每次调用只有 1 行，次数对、每次的行数不对：两种都会被认出来（坑 5）。"
+  }
+ },
+ {
+  "title": "TODO 3：load_balance_loss",
+  "range": "骨架 L63 – L76 → 答案 L44 – L46",
+  "summary": "三行。对应测试 <code>test_load_balance_loss<\/code>：白板 1.4 节的 1.203；平均分是 1；全挤到一个专家是 4；k = 2 时按 N × k 个名额算；梯度能从 P 传回去。",
+  "lines": [
+   [
+    63,
+    "def load_balance_loss(probs: torch.Tensor, idx: torch.Tensor, n_experts: int) -> torch.Tensor:",
+    "= 答案 L43。"
+   ],
+   [
+    64,
+    "    \"\"\"负载均衡 loss：E × Σ_e f_e × P_e。分得完全平均时是 1，全挤到一个专家时是 E。",
+    "公式和两个极端：平均是 1，全挤是 E。"
+   ],
+   [
+    65,
+    "",
+    ""
+   ],
+   [
+    66,
+    "    probs: [N, E]，路由器给每个字的概率；idx: [N, k]，每个字挑中的专家。",
+    "两个输入的形状。"
+   ],
+   [
+    67,
+    "    f_e：所有被挑中的名额（N × k 个）里，专家 e 占几成；P_e：probs 第 e 列的平均。",
+    "f、P 各是什么。k = 2 时名额是 N × k 个。"
+   ],
+   [
+    68,
+    "    例子（白板 1.4 节）：\"To be\" 5 个字，f = [0.4, 0.4, 0.2, 0]，P = [0.338, 0.310, 0.209, 0.144]，loss = 1.203。",
+    "白板 1.4 节的例子，写完拿来对。",
+    "实测 f = [0.4, 0.4, 0.2, 0]，P = [0.3378, 0.3097, 0.2090, 0.1435]，loss = 1.2032。"
+   ],
+   [
+    69,
+    "    \"\"\"",
+    "docstring 结束。"
+   ],
+   [
+    70,
+    "    # TODO 3: 三行（白板 1.4 节）：",
+    "三行，对应答案 L44 – L46。"
+   ],
+   [
+    71,
+    "    # 1) f = torch.bincount(idx.reshape(-1), minlength=n_experts).float() / idx.numel()：数一数，没有梯度",
+    "→ 答案 L44。“没有梯度”：f 是整数数出来的。",
+    "除以 N（<code>idx.shape[0]<\/code>）而不是 N × k：k = 1 时一样，k = 2 时大一倍。\"To be\" 挑 2 个，实测 2.331 对 1.166。测试专门认出来（坑 7）。"
+   ],
+   [
+    72,
+    "    # 2) P = probs.mean(dim=0)：[E]，有梯度",
+    "→ 答案 L45。“有梯度”：负载均衡 loss 只能从这里推路由器。",
+    "加了 <code>.detach()<\/code>：<code>test_load_balance_loss<\/code> 的 backward 实测报 <code>element 0 of tensors does not require grad<\/code>（坑 7）。"
+   ],
+   [
+    73,
+    "    # 3) return n_experts * (f * P).sum()",
+    "→ 答案 L46。"
+   ],
+   [
+    74,
+    "    raise NotImplementedError",
+    "换成上面 3 行。"
+   ],
+   [
+    75,
+    "",
+    ""
+   ],
+   [
+    76,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "现成的：Block、MinimalLM",
+  "range": "骨架 L77 – L102 = 答案 L49 – L67",
+  "summary": "两个类都是现成的，和答案一模一样。对应测试 <code>test_model_and_aux_loss<\/code>：形状、<code>aux_loss()<\/code> 是各层加起来、能生成。",
+  "lines": [
+   [
+    77,
+    "class Block(Day6Block):",
+    "= 答案 L49。"
+   ],
+   [
+    78,
+    "    \"\"\"Day 6 的 Block，MLP 换成 MoE。forward 直接继承。（现成的）\"\"\"",
+    "现成的：Day 6 的 Block 只换 MLP，<code>forward<\/code> 直接继承。"
+   ],
+   [
+    79,
+    "",
+    ""
+   ],
+   [
+    80,
+    "    def __init__(self, d_model: int, hidden_dim: int, n_heads: int, n_kv_heads: int | None = None,",
+    "= 答案 L50。"
+   ],
+   [
+    81,
+    "                 n_experts: int = 4, top_k: int = 1, norm_pos: str = \"pre\"):",
+    "= 答案 L51。"
+   ],
+   [
+    82,
+    "        super().__init__(d_model, hidden_dim, n_heads, n_kv_heads, norm_pos=norm_pos)",
+    "= 答案 L52。"
+   ],
+   [
+    83,
+    "        self.mlp = MoE(d_model, hidden_dim, n_experts, top_k)",
+    "= 答案 L53。"
+   ],
+   [
+    84,
+    "",
+    ""
+   ],
+   [
+    85,
+    "",
+    ""
+   ],
+   [
+    86,
+    "class MinimalLM(Day6LM):",
+    "= 答案 L56。"
+   ],
+   [
+    87,
+    "    \"\"\"Day 6 的模型，每一层的 Block 换成上面的 Block。多一个 aux_loss()：各层的负载均衡 loss 加起来。（现成的）\"\"\"",
+    "现成的：Day 6 的模型，每层 Block 换成上面的；多一个 <code>aux_loss()<\/code>。"
+   ],
+   [
+    88,
+    "",
+    ""
+   ],
+   [
+    89,
+    "    def __init__(self, vocab_size: int, d_model: int, n_layers: int = 1, n_heads: int = 8,",
+    "= 答案 L57。"
+   ],
+   [
+    90,
+    "                 n_kv_heads: int | None = None, n_experts: int = 4, top_k: int = 1,",
+    "= 答案 L58。"
+   ],
+   [
+    91,
+    "                 hidden_dim: int | None = None, norm_pos: str = \"pre\"):",
+    "= 答案 L59。"
+   ],
+   [
+    92,
+    "        super().__init__(vocab_size, d_model, n_layers=0, n_heads=n_heads, n_kv_heads=n_kv_heads,",
+    "= 答案 L60。"
+   ],
+   [
+    93,
+    "                         hidden_dim=hidden_dim, norm_pos=norm_pos)",
+    "= 答案 L61。"
+   ],
+   [
+    94,
+    "        hidden_dim = hidden_dim or swiglu_hidden_dim(d_model)",
+    "= 答案 L62。"
+   ],
+   [
+    95,
+    "        self.blocks = nn.ModuleList([Block(d_model, hidden_dim, n_heads, n_kv_heads, n_experts, top_k, norm_pos)",
+    "= 答案 L63。"
+   ],
+   [
+    96,
+    "                                     for _ in range(n_layers)])",
+    "= 答案 L64。"
+   ],
+   [
+    97,
+    "",
+    ""
+   ],
+   [
+    98,
+    "    def aux_loss(self) -> torch.Tensor:",
+    "= 答案 L66。"
+   ],
+   [
+    99,
+    "        \"\"\"各层的负载均衡 loss 加起来。用的是最近一次前向存下的 probs、idx，所以要在前向之后调用。\"\"\"",
+    "提醒：<code>aux_loss()<\/code> 要在前向之后调用。TODO 4 用得上。"
+   ],
+   [
+    100,
+    "        return sum(load_balance_loss(blk.mlp.probs, blk.mlp.idx, len(blk.mlp.experts)) for blk in self.blocks)",
+    "= 答案 L67。",
+    "测试里 3 层的小模型（d_model = 32）刚初始化：实测 3.042，每层 1.0015、1.012、1.0287。"
+   ],
+   [
+    101,
+    "",
+    ""
+   ],
+   [
+    102,
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "title": "TODO 4：train_step",
+  "range": "骨架 L103 – L113 → 答案 L71 – L80",
+  "summary": "在 Day 6 的 <code>train_step<\/code> 上改两行。对应测试 <code>test_train_step<\/code>：返回三个普通的数，而且第一个是交叉熵、第二个是各层负载均衡 loss 的和（拿一份一样的模型手算来比）；aux_coef = 100 比 aux_coef = 0 多出来的梯度，正好是 100 × aux 的梯度；同一个 batch 训练 150 步，交叉熵压到 0.1 以下。",
+  "lines": [
+   [
+    103,
+    "def train_step(model, opt, x, y, lr: float, aux_coef: float = 0.01, max_norm: float = 1.0):",
+    "= 答案 L70。"
+   ],
+   [
+    104,
+    "    \"\"\"训练一步，和 Day 6 一样，只是 loss 多加一项 aux_coef × 负载均衡 loss。",
+    "和 Day 6 一样，loss 多加一项。"
+   ],
+   [
+    105,
+    "    返回 (交叉熵, 各层负载均衡 loss 之和, 裁剪前的梯度长度)，都是普通的数。\"\"\"",
+    "返回什么：交叉熵、各层 aux 之和、梯度长度，都要 <code>.item()<\/code>。",
+    "返回张量不 <code>.item()<\/code>：测试报“应该返回 (交叉熵, 负载均衡 loss, 梯度长度) 三个普通的数（用 .item()）”（坑 8）。"
+   ],
+   [
+    106,
+    "    # TODO 4: 在 Day 6 的 train_step 上改两行：",
+    "在 Day 6 上改两行：第 2 步多取一个 aux，第 3 步多加一项。"
+   ],
+   [
+    107,
+    "    # 1) for group in opt.param_groups: group[\"lr\"] = lr",
+    "→ 答案 L71 – L72。"
+   ],
+   [
+    108,
+    "    # 2) ce = cross_entropy(model(x), y)；aux = model.aux_loss()（必须在前向之后取）",
+    "→ 答案 L73 – L74。顺序要紧：先前向，再取 aux。",
+    "反过来写：第一步实测报 <code>'NoneType' object has no attribute 'reshape'<\/code>（坑 8）。"
+   ],
+   [
+    109,
+    "    # 3) loss = ce + aux_coef * aux",
+    "→ 答案 L75。",
+    "写成 <code>loss = ce<\/code>：测试报“aux_coef 从 0 换成 100，路由器的梯度没变：loss 要加上 aux_coef × model.aux_loss()”（坑 8）。"
+   ],
+   [
+    110,
+    "    # 4) opt.zero_grad(set_to_none=True)；loss.backward()",
+    "→ 答案 L76 – L77。"
+   ],
+   [
+    111,
+    "    # 5) gnorm = clip_grad_norm(model.parameters(), max_norm)；opt.step()",
+    "→ 答案 L78 – L79。"
+   ],
+   [
+    112,
+    "    # 6) return ce.item(), aux.item(), gnorm.item()",
+    "→ 答案 L80。返回交叉熵，不是总 loss。"
+   ],
+   [
+    113,
+    "    raise NotImplementedError",
+    "换成上面这些。"
+   ]
+  ],
+  "callout": {
+   "type": "warn",
+   "html": "<strong>两种容易写错、测试专门查的（坑 8）：<\/strong>返回 <code>loss.item()<\/code> 而不是 <code>ce.item()<\/code>；<code>aux<\/code> 先除以层数再加进 loss。前一种让训练 loss 没法和 Day 6 比，后一种让负载均衡弱了 6 倍。"
+  }
+ }
+];
+
+const PIT_SECTIONS = [
+ {
+  "title": "坑 1：路由器的权重：再归一化、拿打分当权重、没过 softmax",
+  "range": "答案 L19 – L20",
+  "summary": "三种都能跑出数来。再归一化最隐蔽：前向的数看着都正常，要靠白板手算的例子和梯度的大小认出来。✗ 是错误写法，≈ 是结果一样的另一种写法，✓ 是参考答案。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong>再归一化：<\/strong>挂 2 个。<code>test_router_hand_example<\/code> 报“权重是 1：不要把挑出来的权重再归一化。只挑 1 个时，归一化以后永远是 1，路由器就学不到东西了”。<code>test_moe_router_learns<\/code> 报路由器“没有梯度（或者小到只剩舍入误差）”：照理 w / w 对 w 求导是 0，实测路由器梯度的绝对值加起来是 6.8e-12（参考答案 4.1e-05），是浮点舍入留下的零头，所以这个测试的门槛是 1e-8，不是 0。k = 2 的那个测试过了：它拿同一个路由器当标准答案，两边一起错。<br><strong>拿打分当权重：<\/strong>挂 2 个。<code>test_router_hand_example<\/code> 报“权重就是它的概率 0.548，得到 2.500”；<code>test_moe_one_expert_is_swiglu<\/code> 报“1 个专家时，输出应该和这个专家（一个 SwiGLU）直接算的一样”：只有 1 个专家时概率永远是 1，打分却是随便一个数。<br><strong>没过 softmax：<\/strong>挂 5 个。测试一眼认出来：“probs 是打分本身（logits）：还要过一次 stable_softmax，每一行加起来才是 1”。负载均衡 loss 也跟着错：\"To be\" 算出 3.200（应该是 1.203）；打分有正有负，刚初始化的 3 层模型 aux 只有 0.228（应该接近 3）。"
+  },
+  "lines": [
+   [
+    "✗",
+    "weights = weights / weights.sum(dim=-1, keepdim=True)",
+    "在 L20 后面多一行：Mixtral 的做法。",
+    "\"T\"、k = 2：[0.548, 0.333] 实测变成 [0.6225, 0.3775]；k = 1：不管是谁，永远是 [1.]。<code>train_moe.py<\/code> 用 k = 1，这样写路由器只剩负载均衡 loss 在推它。"
+   ],
+   [
+    "✗",
+    "weights, idx = logits.topk(self.top_k, dim=-1)",
+    "用打分去挑、去乘。挑出来的专家没错（softmax 不改变大小顺序），权重不是概率。",
+    "\"T\" 的权重是 2.5（应该是 0.548），这一行输出是参考答案的 4.6 倍；\"o\" 是 2（应该是 0.711）。打分可以是负数，权重也就可能是负的。"
+   ],
+   [
+    "✗",
+    "probs = self.proj(x)",
+    "没过 softmax。",
+    null
+   ],
+   [
+    "≈",
+    "idx = logits.topk(self.top_k, dim=-1).indices",
+    "用打分挑……",
+    null
+   ],
+   [
+    "≈",
+    "weights = probs.gather(-1, idx)",
+    "……权重从 probs 里按编号取出来。10 个测试全过：softmax 不改变大小顺序，挑出来的专家一样，权重也是概率。",
+    "<code>gather(-1, idx)<\/code>：每一行按 idx 取对应的列。\"T\" 的 idx = [[1, 3]]，取出 [[0.548, 0.333]]。"
+   ],
+   [
+    "✓",
+    "probs = stable_softmax(self.proj(x))",
+    "先打分，再 softmax。",
+    null
+   ],
+   [
+    "✓",
+    "weights, idx = probs.topk(self.top_k, dim=-1)",
+    "在概率上挑，权重就是概率，不再归一化。",
+    null
+   ]
+  ]
+ },
+ {
+  "title": "坑 2：路由器的维度、个数、返回顺序",
+  "range": "答案 L19 – L21",
+  "summary": "softmax 和 topk 都要沿最后一维（专家那一维）做；k 个就挑 k 个；返回 (weights, idx, probs)。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong>softmax 沿错了维（沿 N）：<\/strong>挂 6 个。\"T\" 单独一行时，每一列只有一个数，probs 实测 [1.0, 1.0, 1.0, 1.0]。更糟的是一个字的概率要看 batch 里别的字：<code>test_moe_matches_per_token_reference<\/code> 报“只改了一个字，只有这个字的输出应该变：每个字的路由和计算都是自己的”。<br><strong>topk 沿错了维（dim=0）：<\/strong>挂 9 个。weights、idx 变成 [k, E]，测试报“top_k = 1 时，weights 和 idx 都应该是 [N, k] = [1, 1]，得到 (1, 4)、(1, 4)”。<br><strong>用 max 只挑 1 个：<\/strong>挂 1 个。默认 k = 1 时完全对，测试专门换成 k = 2 才露出来：“top_k = 2：应该挑专家 1 和 3（0.548、0.333），从大到小，得到 [[1]]”。<br><strong>返回顺序写成 (idx, weights, probs)：<\/strong>挂 9 个，只剩 <code>test_no_forbidden_apis<\/code> 过。<code>bincount<\/code> 拿到的是小数，报 <code>\"bincount_cpu\" not implemented for 'Float'<\/code>；<code>idx == e<\/code> 拿小数去比，一个也比不上，专家们一共算了 0 个字。<br><strong>用现成的 <code>torch.softmax<\/code>：<\/strong>数完全对，只挂 <code>test_no_forbidden_apis<\/code>：“今天要自己写，不能用现成的实现：Router 里用了 torch.softmax”。"
+  },
+  "lines": [
+   [
+    "✗",
+    "probs = stable_softmax(self.proj(x).T).T",
+    "转置了再 softmax：沿 N（字那一维）归一化。",
+    "每个专家的概率在所有字上加起来是 1，而不是每个字在所有专家上加起来是 1。"
+   ],
+   [
+    "✗",
+    "weights, idx = probs.topk(self.top_k, dim=0)",
+    "沿字那一维挑：每个专家挑出最喜欢的 k 个字。",
+    null
+   ],
+   [
+    "✗",
+    "weights, idx = probs.max(dim=-1, keepdim=True)",
+    "只挑最大的 1 个，不管 top_k。",
+    null
+   ],
+   [
+    "✗",
+    "return idx, weights, probs",
+    "前两样换了位置。",
+    null
+   ],
+   [
+    "✗",
+    "probs = torch.softmax(self.proj(x), dim=-1)",
+    "结果一样，违反规则。",
+    null
+   ],
+   [
+    "≈",
+    "weights, idx = probs.sort(dim=-1, descending=True)",
+    "整行从大到小排……",
+    null
+   ],
+   [
+    "≈",
+    "weights, idx = weights[:, :self.top_k], idx[:, :self.top_k]",
+    "……取前 k 列。10 个全过，只是把 E 个数全排了一遍。",
+    null
+   ],
+   [
+    "✓",
+    "weights, idx = probs.topk(self.top_k, dim=-1)",
+    "沿最后一维，挑 k 个。",
+    null
+   ],
+   [
+    "✓",
+    "return weights, idx, probs",
+    "和 docstring 写的顺序一样。",
+    null
+   ]
+  ]
+ },
+ {
+  "title": "坑 3：乘上权重，加回去：不乘、detach、覆盖、slot 写死、少了下划线",
+  "range": "答案 L38",
+  "summary": "L38 一行做了四件事，每一件都能写错。前向的数对不对、梯度能不能回到路由器，是两回事。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong>不乘权重：<\/strong>挂 2 个。<code>test_moe_matches_per_token_reference<\/code> 认出来：“没有乘权重：每个专家的输出要乘上 weights[rows, slot, None] 再加回去”；<code>test_moe_router_learns<\/code> 报“路由器没有梯度”：路由器只在 <code>topk<\/code> 里出现，挑出来的编号没有梯度。1 个专家时概率永远是 1，乘不乘一样，所以那个测试过了。<br><strong><code>weights.detach()<\/code>：<\/strong>挂 1 个（<code>test_moe_router_learns<\/code>）。前向的数一模一样，只是交叉熵的梯度回不到路由器。<code>test_train_step<\/code> 过了：负载均衡 loss 还在经过 P 给路由器梯度，可它只会教路由器“分平均”，不会教“谁更合适”。<br><strong><code>out[rows] = …<\/code> 覆盖：<\/strong>挂 1 个。k = 1 时每个字只出现在一个专家的 rows 里，碰巧对；k = 2 时后算的专家把先算的覆盖掉。“To be” 挑 2 个，5 行实测全错（每行最大差 0.830、0.234、0.580、0.324、0.234）：\"T\" 只剩 0.333 × 专家₃(T)。测试认得出来：“每个字只剩下一个专家的输出：要用 out.index_add_ 把两个专家的输出加起来，不能用 out[rows] = … 覆盖”。<br><strong>slot 写成 0：<\/strong>挂 1 个，只报“和一个字一个字算的结果不一致”。k = 2 时第二选择也乘了第一选择的权重：\"T\" 的专家₃ 乘的是 0.548，不是 0.333。<br><strong><code>index_add<\/code> 少了下划线：<\/strong>挂 3 个。不带下划线的版本返回一个新张量，<code>out<\/code> 本身没变，输出全是 0。<code>test_moe_router_learns<\/code> 的 backward 报 <code>element 0 of tensors does not require grad and does not have a grad_fn<\/code>：全 0 的常数，没有东西可求导。"
+  },
+  "lines": [
+   [
+    "✗",
+    "out.index_add_(0, rows, expert(x[rows]))",
+    "不乘权重。",
+    "k = 1 时挑中的概率在 0.25 到 1 之间，不乘权重的输出是参考答案的 1 到 4 倍：\"T\" 是 1 / 0.548 = 1.8 倍。"
+   ],
+   [
+    "✗",
+    "out.index_add_(0, rows, weights.detach()[rows, slot, None] * expert(x[rows]))",
+    "乘了，可把权重从计算图上摘下来了。",
+    null
+   ],
+   [
+    "✗",
+    "out[rows] = weights[rows, slot, None] * expert(x[rows])",
+    "赋值，不是加。",
+    "<code>torch.zeros(5, 2)<\/code> 上先把 [[1, 1], [2, 2]] 放到第 0、3 行，再把 [[10, 10]] 放到第 0 行：<code>index_add_<\/code> 实测第 0 行是 [11, 11]，赋值是 [10, 10]。标签页 4 第 3 节。"
+   ],
+   [
+    "✗",
+    "out.index_add_(0, rows, weights[rows, 0, None] * expert(x[rows]))",
+    "slot 写死成 0：永远取第一个选择的权重。",
+    null
+   ],
+   [
+    "✗",
+    "out.index_add(0, rows, weights[rows, slot, None] * expert(x[rows]))",
+    "少了下划线：算出来又扔了。",
+    "PyTorch 的习惯：带下划线的是原地改（<code>index_add_<\/code>、<code>mul_<\/code>），不带的返回新张量。"
+   ],
+   [
+    "≈",
+    "out = out.index_add(0, rows, weights[rows, slot, None] * expert(x[rows]))",
+    "不带下划线，接住返回值。10 个全过，每个专家多复制一份 out。",
+    null
+   ],
+   [
+    "✓",
+    "out.index_add_(0, rows, weights[rows, slot, None] * expert(x[rows]))",
+    "乘权重，按行加回去，原地改。",
+    null
+   ]
+  ]
+ },
+ {
+  "title": "坑 4：形状和设备：没摊平、没还原、少了 None、out 不在同一个设备上",
+  "range": "答案 L33 – L40",
+  "summary": "前三种当场报错，好找。第四种只在 GPU、MPS 上报错，没有加速卡的机器上 10 个测试里跳过 1 个、9 个全过。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong>没摊平：<\/strong>挂 7 个，都是 <code>ValueError: too many values to unpack (expected 2)<\/code>：idx 是 [B, T, k] 三维，<code>torch.where<\/code> 返回三样。<br><strong>没 reshape 回去：<\/strong>挂 5 个。<code>test_moe_one_expert_is_swiglu<\/code> 说中了：“输出形状应该和输入一样 (2, 5, 16)，得到 (10, 16)：最后要 reshape 回去”。别的都在 Block 的 <code>x + self.mlp(...)<\/code> 报 <code>The size of tensor a (32) must match the size of tensor b (128)<\/code> 这样的错。<br><strong>少了 None：<\/strong>挂 7 个。<code>weights[rows, slot]<\/code> 是 [n]，和 [n, D] 相乘时被当成一行，报 <code>The size of tensor a (10) must match the size of tensor b (16)<\/code>。要是哪个专家正好分到 D 个字，就不报错了：[D] 乘到每一行上，结果是错的。<br><strong><code>torch.zeros(x.shape)<\/code>：<\/strong>只挂 <code>test_runs_on_accelerator<\/code>：<code>index_add_(): self, index and source expected to be in the same device, but got (self) cpu, (index) mps:0, and (source) mps:0<\/code>。没有 GPU、MPS 的机器上这个测试跳过，测不出来；一到加速卡上训练就报错。"
+  },
+  "lines": [
+   [
+    "✗",
+    "（删掉 x = x.reshape(-1, shape[-1])）",
+    "直接把 [B, T, D] 给路由器。",
+    null
+   ],
+   [
+    "✗",
+    "return out",
+    "忘了 reshape 回 [B, T, D]。",
+    null
+   ],
+   [
+    "✗",
+    "out.index_add_(0, rows, weights[rows, slot] * expert(x[rows]))",
+    "少了 None：[n] 乘 [n, D]。",
+    null
+   ],
+   [
+    "✗",
+    "out = torch.zeros(x.shape)",
+    "形状对，设备总是 CPU、类型总是 float32。",
+    null
+   ],
+   [
+    "≈",
+    "x = x.view(-1, shape[-1])",
+    "10 个全过。<code>mlp_norm<\/code> 的输出是连续的；万一不连续，<code>view<\/code> 报错，<code>reshape<\/code> 会自己复制一份。",
+    null
+   ],
+   [
+    "≈",
+    "rows, slot = (idx == e).nonzero(as_tuple=True)",
+    "10 个全过：<code>torch.where<\/code> 只给一个参数时就是它。",
+    null
+   ],
+   [
+    "✓",
+    "x = x.reshape(-1, shape[-1])",
+    "[B, T, D] → [N, D]。",
+    null
+   ],
+   [
+    "✓",
+    "out = torch.zeros_like(x)",
+    "形状、设备、类型都照抄 x。",
+    null
+   ],
+   [
+    "✓",
+    "return out.reshape(shape)",
+    "[N, D] → [B, T, D]。",
+    null
+   ]
+  ]
+ },
+ {
+  "title": "坑 5：计算量：每个专家都算全部字、一个字一个字算",
+  "range": "答案 L36 – L38",
+  "summary": "两种的输出都和参考答案一样，前向、梯度都对。错在没有省下计算，或者慢得没法用。测试靠 hook 数每个专家算了几行。",
+  "callout": [
+   {
+    "type": "warn",
+    "html": "<strong>每个专家都算全部字：<\/strong>挂 1 个：“每个专家把 20 个字全算了一遍（20 × 4 = 80 次）：只算挑中它的那些字，x[rows]”。MoE 的意义就是每个字只算 k 个专家，这样写计算量是 E 倍，和直接用 4 倍大的 SwiGLU 一样。<br><strong>一个字一个字算：<\/strong>挂 1 个：“专家 1 应该算 2 个字（挑中它的），得到 1”。一共算的字数是对的（20 个），可每次只送进 1 个字，GPU 一次只乘一行。"
+   },
+   {
+    "type": "info",
+    "html": "<strong>实测快慢（这台 Mac 的 CPU，[32, 128, 128] 过一层，hidden_dim = 88，30 次取中位数，每次跑会差一些）：<\/strong><table class='mini-table'><tr><th>写法<\/th><th>一层前向<\/th><\/tr><tr><td>参考答案<\/td><td class='mono'>8.2 ms<\/td><\/tr><tr><td>每个专家都算全部字<\/td><td class='mono'>10.0 ms<\/td><\/tr><tr><td>一个字一个字算<\/td><td class='mono'>105.6 ms<\/td><\/tr><tr><td>Day 6 的一个 SwiGLU（352）<\/td><td class='mono'>1.2 ms<\/td><\/tr><\/table>参考答案反而比 Day 6 的 SwiGLU 慢：4 次 <code>index_add_<\/code> 每次约 1.1 ms，4 个专家每个约 0.6 ms，加上路由器 0.6 ms。MoE 省的是乘法次数，不一定省时间：这么小的模型里，把字分组、搬来搬去的开销比乘法还大。大模型用专门写的 GPU 算子把分组和矩阵乘法合在一起做，省下的乘法才变成省下的时间。实验 D 里 <code>train_moe.py</code> 在 MPS 上实测：训练 2,000 步，小 dense 95 秒，MoE 214 秒，是 2.3 倍。"
+   }
+  ],
+  "lines": [
+   [
+    "✗",
+    "out.index_add_(0, rows, weights[rows, slot, None] * expert(x)[rows])",
+    "<code>expert(x)<\/code> 先算全部 N 个字，再挑出 rows 那几行。",
+    "括号的位置差一点：<code>expert(x[rows])<\/code> 是先挑再算。"
+   ],
+   [
+    "✗",
+    "for n in range(x.shape[0]):",
+    "按字循环：4,096 次。",
+    null
+   ],
+   [
+    "✗",
+    "    for j in range(idx.shape[1]):",
+    "每个字的 k 个选择。",
+    null
+   ],
+   [
+    "✗",
+    "        out[n] += weights[n, j] * self.experts[int(idx[n, j])](x[n])",
+    "一次只算一个字。",
+    null
+   ],
+   [
+    "✓",
+    "for e, expert in enumerate(self.experts):",
+    "按专家循环：4 次。",
+    null
+   ],
+   [
+    "✓",
+    "    out.index_add_(0, rows, weights[rows, slot, None] * expert(x[rows]))",
+    "每个专家一次算完分到它的所有字。",
+    null
+   ]
+  ]
+ },
+ {
+  "title": "坑 6：存下来的路由结果：没存、存的时候 detach 了",
+  "range": "答案 L39",
+  "summary": "<code>aux_loss()<\/code> 只认 <code>self.probs<\/code>、<code>self.idx<\/code>。没存会报错；存了个没有梯度的，负载均衡 loss 算得出数，却推不动路由器。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong>没存：<\/strong>挂 4 个。<code>test_moe_router_learns<\/code> 报“前向里要存下 self.probs, self.idx = probs, idx，算负载均衡 loss 要用”；用到 <code>aux_loss()<\/code> 的 3 个测试报 <code>'NoneType' object has no attribute 'reshape'<\/code>。<br><strong>存的 probs 加了 <code>.detach()<\/code>：<\/strong>只挂 <code>test_train_step<\/code>：“aux_coef 从 0 换成 100，路由器的梯度没变：loss 要加上 aux_coef × model.aux_loss()”。提示指向了 TODO 4，可 TODO 4 没写错：错在 TODO 2 存的时候把梯度摘掉了。看到这条报错，两处都要查。"
+  },
+  "lines": [
+   [
+    "✗",
+    "（删掉 self.probs, self.idx = probs, idx）",
+    "没存。",
+    null
+   ],
+   [
+    "✗",
+    "self.probs, self.idx = probs.detach(), idx",
+    "存了个没有梯度的。<code>aux<\/code> 的数照样是 1 左右，只是对路由器的梯度是 0。",
+    null
+   ],
+   [
+    "✓",
+    "self.probs, self.idx = probs, idx",
+    "原样存。idx 是整数，本来就没有梯度。",
+    null
+   ]
+  ]
+ },
+ {
+  "title": "坑 7：load_balance_loss：除错了数、少乘 E、少一格、P 没有梯度",
+  "range": "答案 L44 – L46",
+  "summary": "三行，七种错法，测试全认得出来。两种等价写法全过。",
+  "callout": {
+   "type": "warn",
+   "html": "<strong>f 除以 N，不是 N × k：<\/strong>挂 1 个，测试专门认出来：“挑 2 个时大了一倍：f 要除以所有名额 N × k（idx.numel()），不是 N，f 加起来才是 1”。k = 1 时两种一样，模型测试、训练测试都用 k = 1，所以都过了。<br><strong>忘了乘 E：<\/strong>挂 3 个。\"To be\" 得到 0.301；刚初始化的 3 层模型 0.761（应该接近 3），2 层的 0.502（应该接近 2）。<br><strong>没写 minlength：<\/strong>挂 1 个。\"To be\" 里专家 3 一个字都没分到，bincount 只有 3 格，和 P 相乘报 <code>The size of tensor a (3) must match the size of tensor b (4)<\/code>。只要 4 个专家都分到了字就不报错，所以模型、训练的测试都过了；真训练时，哪一步哪一层有专家一个字都没分到，就在那一步报错。<br><strong>P.detach()：<\/strong>挂 2 个。<code>test_load_balance_loss<\/code> 的 backward 报 <code>element 0 of tensors does not require grad<\/code>；<code>test_train_step<\/code> 报 aux_coef 换了梯度没变。<br><strong>f 也用概率的平均（E × Σ P²）：<\/strong>挂 1 个：\"To be\" 得到 1.097，不是 1.203。这其实是另一种“软”的负载均衡，不用数，平均时也是 1、全挤时也是 E，只有中间不一样。今天的公式是 Switch Transformer 的 f × P。<br><strong>P 用 sum：<\/strong>挂 3 个。大了 N 倍：\"To be\" 6.016（= 5 × 1.203），3 层模型 97.3，2 层的 257.2。<br><strong>P 沿错了维：<\/strong>挂 4 个。<code>mean(dim=-1)<\/code> 是每个字的概率平均，[N]，永远是 1/E，和 f（[E]）对不上，报尺寸不匹配。"
+  },
+  "lines": [
+   [
+    "✗",
+    "f = torch.bincount(idx.reshape(-1), minlength=n_experts).float() / idx.shape[0]",
+    "除以 N。",
+    "\"To be\" 挑 2 个：实测 2.331，对的是 1.166。"
+   ],
+   [
+    "✗",
+    "return (f * P).sum()",
+    "少乘 E：平均时是 1/E，全挤时是 1。",
+    null
+   ],
+   [
+    "✗",
+    "f = torch.bincount(idx.reshape(-1)).float() / idx.numel()",
+    "没写 minlength。",
+    "<code>bincount([1, 0, 2, 1, 0])<\/code> 实测 [2, 2, 1]，少了专家 3 那一格。"
+   ],
+   [
+    "✗",
+    "P = probs.detach().mean(dim=0)",
+    "P 没有梯度：负载均衡 loss 成了常数。",
+    null
+   ],
+   [
+    "✗",
+    "f = probs.mean(dim=0)",
+    "f 也用概率的平均。",
+    null
+   ],
+   [
+    "✗",
+    "P = probs.sum(dim=0)",
+    "加起来，不是平均。",
+    null
+   ],
+   [
+    "✗",
+    "P = probs.mean(dim=-1)",
+    "沿错了维。",
+    null
+   ],
+   [
+    "≈",
+    "f = torch.bincount(idx.reshape(-1), minlength=n_experts) / idx.numel()",
+    "忘了 <code>.float()<\/code>：10 个全过。PyTorch 里整数除以整数是真除法，实测结果是 float32。",
+    null
+   ],
+   [
+    "≈",
+    "f = torch.stack([(idx == e).float().mean() for e in range(n_experts)])",
+    "一个专家一个专家地数：10 个全过。<code>(idx == e).float().mean()<\/code> 就是“名额里有几成是 e”。",
+    null
+   ],
+   [
+    "✓",
+    "f = torch.bincount(idx.reshape(-1), minlength=n_experts).float() / idx.numel()",
+    "数，除以 N × k。",
+    null
+   ],
+   [
+    "✓",
+    "P = probs.mean(dim=0)",
+    "每个专家的平均概率，有梯度。",
+    null
+   ],
+   [
+    "✓",
+    "return n_experts * (f * P).sum()",
+    "E × Σ f × P。",
+    null
+   ]
+  ]
+ },
+ {
+  "title": "坑 8：train_step：aux 没加、加早了、摘了梯度、系数写死、返回值不对",
+  "range": "答案 L73 – L80",
+  "summary": "测试用“aux_coef 从 0 换成 100，路由器的梯度变没变”查 aux 有没有真的加进 loss；再拿一份一样的模型手算，查多出来的梯度是不是正好 100 × aux 的梯度，返回的是不是交叉熵和各层 aux 的和。",
+  "callout": [
+   {
+    "type": "warn",
+    "html": "<strong>aux 没加进 loss、<code>aux.detach()<\/code>、系数写死成 0.01：<\/strong>各挂 1 个，都是 <code>test_train_step<\/code> 报“aux_coef 从 0 换成 100，路由器的梯度没变：loss 要加上 aux_coef × model.aux_loss()”。写死成 0.01 时，用默认系数训练完全正常，只是 aux_coef 这个参数不起作用。<br><strong><code>aux_loss()<\/code> 放在前向之前：<\/strong>挂 2 个。第一步 probs 还是 None：<code>'NoneType' object has no attribute 'reshape'<\/code>。要是之前跑过一次前向（<code>train_moe.py<\/code> 第 0 步训练前先在验证集上算 loss，就是这样），第一步不报错，用的是验证集那次的 probs，没有梯度；第二步用的是上一步的 probs，它的计算图已经被上一次 backward 释放了，实测报 <code>Trying to backward through the graph a second time<\/code>。<br><strong>没 <code>.item()<\/code>、返回的 aux 除以层数：<\/strong>各挂 1 个，测试的提示都说中了。<code>train_moe.py<\/code> 打印“每层平均”时自己会除以层数，<code>train_step<\/code> 返回的是加起来的。"
+   },
+   {
+    "type": "info",
+    "html": "<strong>返回总 loss，不是交叉熵：<\/strong>挂 1 个：“第一个返回值应该是交叉熵 4.1701，得到 205.0957：返回 ce.item()，不是总 loss（总 loss 里有 aux_coef × aux）”。测试拿 aux_coef = 100 调用，再拿一份一样的模型手算交叉熵来比。返回总 loss 的话，<code>train_moe.py<\/code> 打印的训练 loss 就多了 0.01 × aux，没法和 Day 6、小 dense 比。<br><strong>aux 先除以层数再加进 loss：<\/strong>挂 1 个：“aux_coef = 100 比 aux_coef = 0 多出来的梯度，应该正好是 100 × model.aux_loss() 的梯度”。测试不光查梯度变没变，还查变了多少。除以层数，负载均衡的力度就小了 6 倍（6 层），相当于 aux_coef = 0.0017；白板 1.4 节的写法是 0.01 × 6 层加起来。"
+   }
+  ],
+  "lines": [
+   [
+    "✗",
+    "loss = ce",
+    "aux 算了，没用上。",
+    "这就是实验 D 里“不加负载均衡”（aux_coef = 0）的训练。"
+   ],
+   [
+    "✗",
+    "aux = model.aux_loss()",
+    "放在前向之前……",
+    null
+   ],
+   [
+    "✗",
+    "ce = cross_entropy(model(x), y)",
+    "……前向在后。",
+    null
+   ],
+   [
+    "✗",
+    "loss = ce + aux_coef * aux.detach()",
+    "加了，梯度摘掉了。",
+    null
+   ],
+   [
+    "✗",
+    "loss = ce + 0.01 * aux",
+    "系数写死。",
+    null
+   ],
+   [
+    "✗",
+    "return ce, aux, gnorm",
+    "返回张量。",
+    null
+   ],
+   [
+    "✗",
+    "return ce.item(), aux.item() / len(model.blocks), gnorm.item()",
+    "返回每层平均。",
+    "测试里 2 层的小模型：得到 1.005，应该接近 2。"
+   ],
+   [
+    "✗",
+    "return loss.item(), aux.item(), gnorm.item()",
+    "返回总 loss。测试会拿手算的交叉熵来比。",
+    null
+   ],
+   [
+    "✗",
+    "loss = ce + aux_coef * aux / len(model.blocks)",
+    "aux 除以层数。测试会查多出来的梯度是不是正好 100 × aux 的梯度。",
+    null
+   ],
+   [
+    "✓",
+    "ce = cross_entropy(model(x), y)",
+    "先前向……",
+    null
+   ],
+   [
+    "✓",
+    "aux = model.aux_loss()",
+    "……再取各层的 aux。",
+    null
+   ],
+   [
+    "✓",
+    "loss = ce + aux_coef * aux",
+    "加上，带着梯度。",
+    null
+   ],
+   [
+    "✓",
+    "return ce.item(), aux.item(), gnorm.item()",
+    "交叉熵、各层 aux 之和、梯度长度。",
+    null
+   ]
+  ]
+ },
+ {
+  "title": "43 种改法一览",
+  "range": "全部实测",
+  "summary": "每一种都是把参考答案改一处（或者换一种写法），放到临时目录，再跑 <code>pytest test_moe.py<\/code>（这台 Mac 有 MPS，10 个测试都跑）。“挂的测试”一栏省略了 <code>test_<\/code> 前缀和后半截名字。参考答案 10 个全过。<strong>43 种改法里 36 种测试会挂<\/strong>；7 种是等价写法（蓝底），全过；错误写法全都测得出来。",
+  "callout": {
+   "type": "info",
+   "html": "<table class='mini-table'><tr><th>改法<\/th><th style='white-space:nowrap'>答案的行<\/th><th>坑<\/th><th style='white-space:nowrap'>挂几个<\/th><th>挂的测试<\/th><\/tr><tr><td>挑出来的权重再归一化<\/td><td style='white-space:nowrap'>L20<\/td><td class='mono'>1<\/td><td class='mono'>2<\/td><td>router_hand、router_learns<\/td><\/tr><tr><td>logits 当权重（用打分去挑、去乘）<\/td><td style='white-space:nowrap'>L19–L20<\/td><td class='mono'>1<\/td><td class='mono'>2<\/td><td>router_hand、one_expert<\/td><\/tr><tr><td>没过 softmax：probs 就是打分<\/td><td style='white-space:nowrap'>L19<\/td><td class='mono'>1<\/td><td class='mono'>5<\/td><td>router_hand、one_expert、load_balance、model_aux、train_step<\/td><\/tr><tr class='hit'><td>用 logits 挑，权重从 probs 取（等价）<\/td><td style='white-space:nowrap'>L19–L20<\/td><td class='mono'>1<\/td><td class='mono'>0<\/td><td>（全过）<\/td><\/tr><tr><td>softmax 沿错了维（沿 N）<\/td><td style='white-space:nowrap'>L19<\/td><td class='mono'>2<\/td><td class='mono'>6<\/td><td>router_hand、one_expert、per_token、load_balance、model_aux、train_step<\/td><\/tr><tr><td>topk 沿错了维：dim=0<\/td><td style='white-space:nowrap'>L20<\/td><td class='mono'>2<\/td><td class='mono'>9<\/td><td>router_hand、one_expert、per_token、only_chosen、router_learns、load_balance、model_aux、train_step、accelerator<\/td><\/tr><tr><td>用 max 只挑 1 个，不管 top_k<\/td><td style='white-space:nowrap'>L20<\/td><td class='mono'>2<\/td><td class='mono'>1<\/td><td>router_hand<\/td><\/tr><tr><td>用现成的 <code>torch.softmax<\/code><\/td><td style='white-space:nowrap'>L19<\/td><td class='mono'>2<\/td><td class='mono'>1<\/td><td>no_forbidden<\/td><\/tr><tr class='hit'><td>sort 以后取前 k 个（等价）<\/td><td style='white-space:nowrap'>L20<\/td><td class='mono'>2<\/td><td class='mono'>0<\/td><td>（全过）<\/td><\/tr><tr><td>返回顺序写成 (idx, weights, probs)<\/td><td style='white-space:nowrap'>L21<\/td><td class='mono'>2<\/td><td class='mono'>9<\/td><td>router_hand、one_expert、per_token、only_chosen、router_learns、load_balance、model_aux、train_step、accelerator<\/td><\/tr><tr><td>不乘权重<\/td><td style='white-space:nowrap'>L38<\/td><td class='mono'>3<\/td><td class='mono'>2<\/td><td>per_token、router_learns<\/td><\/tr><tr><td><code>out[rows] = …<\/code> 覆盖<\/td><td style='white-space:nowrap'>L38<\/td><td class='mono'>3<\/td><td class='mono'>1<\/td><td>per_token<\/td><\/tr><tr><td><code>weights.detach()<\/code><\/td><td style='white-space:nowrap'>L38<\/td><td class='mono'>3<\/td><td class='mono'>1<\/td><td>router_learns<\/td><\/tr><tr><td>slot 写成 0：总取第一个选择的权重<\/td><td style='white-space:nowrap'>L38<\/td><td class='mono'>3<\/td><td class='mono'>1<\/td><td>per_token<\/td><\/tr><tr><td>index_add 少了下划线（结果扔了）<\/td><td style='white-space:nowrap'>L38<\/td><td class='mono'>3<\/td><td class='mono'>3<\/td><td>one_expert、per_token、router_learns<\/td><\/tr><tr class='hit'><td>out = out.index_add(…)（等价）<\/td><td style='white-space:nowrap'>L38<\/td><td class='mono'>3<\/td><td class='mono'>0<\/td><td>（全过）<\/td><\/tr><tr><td>忘了 reshape 回去<\/td><td style='white-space:nowrap'>L40<\/td><td class='mono'>4<\/td><td class='mono'>5<\/td><td>one_expert、per_token、model_aux、train_step、accelerator<\/td><\/tr><tr><td>没摊平，直接把 [B, T, D] 给路由器<\/td><td style='white-space:nowrap'>L33<\/td><td class='mono'>4<\/td><td class='mono'>7<\/td><td>one_expert、per_token、only_chosen、router_learns、model_aux、train_step、accelerator<\/td><\/tr><tr><td>weights[rows, slot] 少了 None<\/td><td style='white-space:nowrap'>L38<\/td><td class='mono'>4<\/td><td class='mono'>7<\/td><td>one_expert、per_token、only_chosen、router_learns、model_aux、train_step、accelerator<\/td><\/tr><tr><td>out = <code>torch.zeros(x.shape)<\/code>：没指定设备<\/td><td style='white-space:nowrap'>L35<\/td><td class='mono'>4<\/td><td class='mono'>1<\/td><td>accelerator<\/td><\/tr><tr class='hit'><td>nonzero(as_tuple=True) 代替 torch.where（等价）<\/td><td style='white-space:nowrap'>L37<\/td><td class='mono'>4<\/td><td class='mono'>0<\/td><td>（全过）<\/td><\/tr><tr class='hit'><td>x.view 代替 x.reshape（等价）<\/td><td style='white-space:nowrap'>L33<\/td><td class='mono'>4<\/td><td class='mono'>0<\/td><td>（全过）<\/td><\/tr><tr><td>每个专家算全部字，再挑出要的行<\/td><td style='white-space:nowrap'>L38<\/td><td class='mono'>5<\/td><td class='mono'>1<\/td><td>only_chosen<\/td><\/tr><tr><td>按字循环：一个字一个字算<\/td><td style='white-space:nowrap'>L36–L38<\/td><td class='mono'>5<\/td><td class='mono'>1<\/td><td>only_chosen<\/td><\/tr><tr><td>没存 probs、idx<\/td><td style='white-space:nowrap'>L39<\/td><td class='mono'>6<\/td><td class='mono'>4<\/td><td>router_learns、model_aux、train_step、accelerator<\/td><\/tr><tr><td>存下的 probs 加了 .detach()<\/td><td style='white-space:nowrap'>L39<\/td><td class='mono'>6<\/td><td class='mono'>1<\/td><td>train_step<\/td><\/tr><tr><td>f 除以 N，不是 N × k<\/td><td style='white-space:nowrap'>L44<\/td><td class='mono'>7<\/td><td class='mono'>1<\/td><td>load_balance<\/td><\/tr><tr><td><code>P.detach()<\/code><\/td><td style='white-space:nowrap'>L45<\/td><td class='mono'>7<\/td><td class='mono'>2<\/td><td>load_balance、train_step<\/td><\/tr><tr><td>忘了乘 E<\/td><td style='white-space:nowrap'>L46<\/td><td class='mono'>7<\/td><td class='mono'>3<\/td><td>load_balance、model_aux、train_step<\/td><\/tr><tr><td>f 也用概率的平均（E × Σ P²）<\/td><td style='white-space:nowrap'>L44<\/td><td class='mono'>7<\/td><td class='mono'>1<\/td><td>load_balance<\/td><\/tr><tr><td>bincount 没写 minlength<\/td><td style='white-space:nowrap'>L44<\/td><td class='mono'>7<\/td><td class='mono'>1<\/td><td>load_balance<\/td><\/tr><tr><td>P 用 sum，不是 mean<\/td><td style='white-space:nowrap'>L45<\/td><td class='mono'>7<\/td><td class='mono'>3<\/td><td>load_balance、model_aux、train_step<\/td><\/tr><tr><td>P 沿错了维：mean(dim=-1)<\/td><td style='white-space:nowrap'>L45<\/td><td class='mono'>7<\/td><td class='mono'>4<\/td><td>load_balance、model_aux、train_step、accelerator<\/td><\/tr><tr class='hit'><td>忘了 .float()（等价）<\/td><td style='white-space:nowrap'>L44<\/td><td class='mono'>7<\/td><td class='mono'>0<\/td><td>（全过）<\/td><\/tr><tr class='hit'><td>用 (idx == e) 一个一个数（等价）<\/td><td style='white-space:nowrap'>L44<\/td><td class='mono'>7<\/td><td class='mono'>0<\/td><td>（全过）<\/td><\/tr><tr><td>aux 没加进 loss<\/td><td style='white-space:nowrap'>L75<\/td><td class='mono'>8<\/td><td class='mono'>1<\/td><td>train_step<\/td><\/tr><tr><td><code>aux_loss()<\/code> 放在前向之前<\/td><td style='white-space:nowrap'>L73–L74<\/td><td class='mono'>8<\/td><td class='mono'>2<\/td><td>train_step、accelerator<\/td><\/tr><tr><td>返回总 loss，不是交叉熵<\/td><td style='white-space:nowrap'>L80<\/td><td class='mono'>8<\/td><td class='mono'>1<\/td><td>train_step<\/td><\/tr><tr><td>没 .item()，返回张量<\/td><td style='white-space:nowrap'>L80<\/td><td class='mono'>8<\/td><td class='mono'>1<\/td><td>train_step<\/td><\/tr><tr><td>系数写死成 0.01<\/td><td style='white-space:nowrap'>L75<\/td><td class='mono'>8<\/td><td class='mono'>1<\/td><td>train_step<\/td><\/tr><tr><td><code>aux.detach()<\/code><\/td><td style='white-space:nowrap'>L75<\/td><td class='mono'>8<\/td><td class='mono'>1<\/td><td>train_step<\/td><\/tr><tr><td>aux 除以层数再加进 loss<\/td><td style='white-space:nowrap'>L75<\/td><td class='mono'>8<\/td><td class='mono'>1<\/td><td>train_step<\/td><\/tr><tr><td>返回的 aux 除以层数<\/td><td style='white-space:nowrap'>L80<\/td><td class='mono'>8<\/td><td class='mono'>1<\/td><td>train_step<\/td><\/tr><\/table><strong>没有 GPU、MPS 的机器上<\/strong><code>test_runs_on_accelerator<\/code> 跳过，“<code>torch.zeros(x.shape)<\/code>：没指定设备”那一种就也测不出来了：它只挂这一个测试。"
+  },
+  "lines": []
+ }
+];
+
+const SHAPE_SECTIONS = [
+ {
+  "title": "1. 路由器：一个字 \"T\"",
+  "range": "白板 1.2 节",
+  "summary": "把 <code>Router.forward<\/code> 拆开一步一步跑。x 只有 4 维：[元音, 辅音, 空格或标点, 大写]。",
+  "lines": [
+   [
+    1,
+    "from solutions.moe_solution import *",
+    "导入参考答案：<code>Router<\/code>、<code>stable_softmax<\/code>、<code>torch<\/code> 都在里面。"
+   ],
+   [
+    2,
+    "W_R = torch.tensor([[2.0, 0, 0, 0.5], [0, 2, 0, 0.5], [0, 0, 2, 0], [0, 0, 0, 2]])",
+    "白板的 W_r，[E, D] = [4, 4]：专家 0 喜欢元音，1 喜欢辅音，2 喜欢空格和标点，3 喜欢大写。"
+   ],
+   [
+    3,
+    "router = Router(4, 4, top_k=1)",
+    "D = 4、E = 4、k = 1 的路由器。"
+   ],
+   [
+    4,
+    "router.proj.weight.data.copy_(W_R)",
+    "把随机初始化的 W_r 换成白板的。<code>.data<\/code> 绕开梯度记录（测试里用的是 <code>torch.no_grad()<\/code> 加 <code>copy_<\/code>，一样）。"
+   ],
+   [
+    5,
+    "x = torch.tensor([[0.0, 1, 0, 1]])",
+    "<span class='shape-tag'>[1, 4]<\/span> \"T\"：辅音、大写。"
+   ],
+   [
+    6,
+    "logits = router.proj(x)",
+    "打分 <span class='shape-tag'>[1, 4]<\/span> <strong>[[0.5, 2.5, 0, 2]]<\/strong>：专家 0 是 0.5（只吃到大写的 0.5），专家 1 是 2 + 0.5，专家 3 是 2。"
+   ],
+   [
+    7,
+    "logits - logits.max(dim=-1, keepdim=True).values",
+    "<code>stable_softmax<\/code> 的第一步，减掉这一行的最大值 2.5：<strong>[[−2, 0, −2.5, −0.5]]<\/strong>。"
+   ],
+   [
+    8,
+    "torch.exp(logits - 2.5)",
+    "e 的次方：<strong>[[0.1353, 1, 0.0821, 0.6065]]<\/strong>。最大的那个永远是 e⁰ = 1，不会溢出。"
+   ],
+   [
+    9,
+    "torch.exp(logits - 2.5).sum()",
+    "加起来 <strong>1.824<\/strong>。",
+    "白板直接算 e^0.5 + e^2.5 + e^0 + e^2 = 1.649 + 12.18 + 1 + 7.389 = 22.22；两边各除以 e^2.5 = 12.18 就是这里的 1.824，概率一样。"
+   ],
+   [
+    10,
+    "probs = stable_softmax(logits)",
+    "概率 <strong>[[0.0742, 0.5483, 0.0450, 0.3325]]<\/strong>：上一步的每个数除以 1.824。"
+   ],
+   [
+    11,
+    "probs.sum(dim=-1)",
+    "<strong>[1.0000]<\/strong>：每一行加起来是 1。"
+   ],
+   [
+    12,
+    "probs.topk(1, dim=-1)",
+    "k = 1：<strong>values [[0.5483]]，indices [[1]]<\/strong>：挑专家 1，权重 0.548。"
+   ],
+   [
+    13,
+    "w2, i2 = probs.topk(2, dim=-1)",
+    "k = 2。"
+   ],
+   [
+    14,
+    "w2, i2, w2.sum()",
+    "<strong>[[0.5483, 0.3325]]、[[1, 3]]<\/strong>，加起来 <strong>0.8808<\/strong>：不是 1，今天不归一化。"
+   ],
+   [
+    15,
+    "w2 / w2.sum(dim=-1, keepdim=True)",
+    "要是归一化（Mixtral 的做法）：<strong>[[0.6225, 0.3775]]<\/strong>。"
+   ],
+   [
+    16,
+    "w1 = probs.topk(1, dim=-1).values",
+    "k = 1 的权重。"
+   ],
+   [
+    17,
+    "w1 / w1.sum(dim=-1, keepdim=True)",
+    "k = 1 时归一化：<strong>[[1.]]<\/strong>。不管路由器给多少概率，权重都是 1，对路由器的梯度是 0：坑 1。"
+   ]
+  ]
+ },
+ {
+  "title": "2. \"To be\" 5 个字：每个专家分到哪些字",
+  "range": "白板 1.3 节",
+  "summary": "<code>torch.where(idx == e)<\/code> 一次找出挑中专家 e 的所有字。",
+  "lines": [
+   [
+    1,
+    "from solutions.moe_solution import *",
+    "导入参考答案。"
+   ],
+   [
+    2,
+    "W_R = torch.tensor([[2.0, 0, 0, 0.5], [0, 2, 0, 0.5], [0, 0, 2, 0], [0, 0, 0, 2]])",
+    "白板的 W_r。"
+   ],
+   [
+    3,
+    "router = Router(4, 4, top_k=1)",
+    "k = 1 的路由器。"
+   ],
+   [
+    4,
+    "router.proj.weight.data.copy_(W_R)",
+    "换成白板的 W_r。"
+   ],
+   [
+    5,
+    "X = torch.tensor([[0.0, 1, 0, 1], [1, 0, 0, 0], [0, 0, 1, 0], [0, 1, 0, 0], [1, 0, 0, 0]])",
+    "<span class='shape-tag'>[5, 4]<\/span> \"To be\" 5 个字：T、o、空格、b、e。"
+   ],
+   [
+    6,
+    "weights, idx, probs = router(X)",
+    "路由 5 个字。"
+   ],
+   [
+    7,
+    "weights.shape, idx.shape, probs.shape",
+    "<strong>[5, 1]、[5, 1]、[5, 4]<\/strong>：weights、idx 是 [N, k]，probs 是 [N, E]。"
+   ],
+   [
+    8,
+    "idx.flatten(), weights.flatten()",
+    "idx <strong>[1, 0, 2, 1, 0]<\/strong>，weights <strong>[0.5483, 0.7112, 0.7112, 0.7112, 0.7112]<\/strong>：和白板 1.3 节的表一样。"
+   ],
+   [
+    9,
+    "(idx == 0).flatten()",
+    "<strong>[F, T, F, F, T]<\/strong>：第 1、4 个字（o、e）挑了专家 0。"
+   ],
+   [
+    10,
+    "torch.where(idx == 0)",
+    "<strong>rows [1, 4]，slot [0, 0]<\/strong>：k = 1 时 idx 只有一列，slot 全是 0。"
+   ],
+   [
+    11,
+    "torch.where(idx == 1)",
+    "专家 1：<strong>rows [0, 3]<\/strong>（T、b）。"
+   ],
+   [
+    12,
+    "rows, slot = torch.where(idx == 3)",
+    "专家 3 没人挑。"
+   ],
+   [
+    13,
+    "rows, X[rows].shape",
+    "<strong>rows 是空的，X[rows] 是 [0, 4]<\/strong>：专家照样可以调用，算 0 个字，返回 [0, 4]，<code>index_add_<\/code> 什么也不加。不用写 <code>if<\/code> 跳过。"
+   ],
+   [
+    14,
+    "router.top_k = 2",
+    "换成每个字挑 2 个。"
+   ],
+   [
+    15,
+    "w2, i2, _ = router(X)",
+    "再路由一次。"
+   ],
+   [
+    16,
+    "i2",
+    "<span class='shape-tag'>[5, 2]<\/span> <strong>[[1, 3], [0, 1], [2, 1], [1, 0], [0, 1]]<\/strong>：每一行从大到小。",
+    "\"T\"：1 和 3（0.548、0.333）。另外 4 个字的第二选择都是三个 0.0963 并列，挑谁不保证。"
+   ],
+   [
+    17,
+    "rows, slot = torch.where(i2 == 1)",
+    "专家 1 在 k = 2 时。"
+   ],
+   [
+    18,
+    "rows, slot",
+    "<strong>rows [0, 1, 2, 3, 4]，slot [0, 1, 1, 0, 1]<\/strong>：5 个字都挑了专家 1。T、b 把它当第一选择（slot 0），o、空格、e 当第二选择（slot 1）。"
+   ],
+   [
+    19,
+    "w2[rows, slot]",
+    "每个字给专家 1 的权重 <strong>[0.5483, 0.0963, 0.0963, 0.7112, 0.0963]<\/strong>：slot 告诉我们去 w2 的哪一列取。"
+   ],
+   [
+    20,
+    "w2[rows, slot, None].shape",
+    "<strong>[5, 1]<\/strong>：加了 <code>None<\/code>，才能和专家的输出 [5, D] 逐行相乘。"
+   ],
+   [
+    21,
+    "torch.where(i2 == 3)",
+    "专家 3：<strong>rows [0]，slot [1]<\/strong>：只有 \"T\" 把它当第二选择。"
+   ]
+  ],
+  "callout": {
+   "type": "info",
+   "html": "<strong>k = 2 时每个专家分到的字（实测）：<\/strong><table class='mini-table'><tr><th>专家<\/th><th>rows<\/th><th>slot<\/th><th>权重<\/th><\/tr><tr><td>0<\/td><td class='mono'>[1, 3, 4]（o、b、e）<\/td><td class='mono'>[0, 1, 0]<\/td><td class='mono'>[0.711, 0.096, 0.711]<\/td><\/tr><tr><td>1<\/td><td class='mono'>[0, 1, 2, 3, 4]<\/td><td class='mono'>[0, 1, 1, 0, 1]<\/td><td class='mono'>[0.548, 0.096, 0.096, 0.711, 0.096]<\/td><\/tr><tr><td>2<\/td><td class='mono'>[2]（空格）<\/td><td class='mono'>[0]<\/td><td class='mono'>[0.711]<\/td><\/tr><tr><td>3<\/td><td class='mono'>[0]（T）<\/td><td class='mono'>[1]<\/td><td class='mono'>[0.333]<\/td><\/tr><\/table>一共 10 个名额 = 5 个字 × 2。o、空格、b、e 的第二选择都是三个 0.0963 并列，<code>topk<\/code> 挑谁不保证：这里实测 o、e 挑了 1，空格挑了 1，b 挑了 0。所以专家 1 分到了全部 5 个字。"
+  }
+ },
+ {
+  "title": "3. index_add_：加，不是赋值",
+  "range": "答案 L38",
+  "summary": "用好看的整数演示：专家 1 的结果（已经乘过权重）是 [[1, 1], [2, 2]]，属于第 0、3 行；专家 3 的结果 [[10, 10]] 也属于第 0 行。",
+  "lines": [
+   [
+    1,
+    "import torch",
+    "导入 PyTorch。"
+   ],
+   [
+    2,
+    "out = torch.zeros(5, 2)",
+    "<span class='shape-tag'>[5, 2]<\/span> 全 0。"
+   ],
+   [
+    3,
+    "out.index_add_(0, torch.tensor([0, 3]), torch.tensor([[1.0, 1], [2, 2]]))",
+    "专家 1 的结果加到第 0、3 行：<strong>第 0 行 [1, 1]，第 3 行 [2, 2]<\/strong>。"
+   ],
+   [
+    4,
+    "out.index_add_(0, torch.tensor([0]), torch.tensor([[10.0, 10]]))",
+    "专家 3 的结果也加到第 0 行：<strong>第 0 行 [11, 11]<\/strong>。两个专家的输出都在。"
+   ],
+   [
+    5,
+    "bad = torch.zeros(5, 2)",
+    "同样的事用赋值做一遍。"
+   ],
+   [
+    6,
+    "bad[torch.tensor([0, 3])] = torch.tensor([[1.0, 1], [2, 2]])",
+    "第 0、3 行放进去。"
+   ],
+   [
+    7,
+    "bad[torch.tensor([0])] = torch.tensor([[10.0, 10]])",
+    "第 0 行再放一次。"
+   ],
+   [
+    8,
+    "bad",
+    "<strong>第 0 行 [10, 10]<\/strong>：专家 1 的那份被覆盖了。k = 1 时一个字只出现在一个专家的 rows 里，两种写法一样；k = 2 就不一样了：坑 3。"
+   ],
+   [
+    9,
+    "out.index_add(0, torch.tensor([1]), torch.tensor([[5.0, 5]]))",
+    "不带下划线的 <code>index_add<\/code>：返回一个新张量，第 1 行是 [5, 5]……"
+   ],
+   [
+    10,
+    "out",
+    "……可 <code>out<\/code> 本身没变，第 1 行还是 0。结果没接住就扔了：坑 3。"
+   ]
+  ]
+ },
+ {
+  "title": "4. 一次完整的 MoE 前向",
+  "range": "答案 L31 – L40",
+  "summary": "\"To be\" 当成 B = 1、T = 5 的 batch，路由器用白板的 W_r。",
+  "lines": [
+   [
+    1,
+    "from solutions.moe_solution import *",
+    "导入参考答案。"
+   ],
+   [
+    2,
+    "W_R = torch.tensor([[2.0, 0, 0, 0.5], [0, 2, 0, 0.5], [0, 0, 2, 0], [0, 0, 0, 2]])",
+    "白板的 W_r。"
+   ],
+   [
+    3,
+    "X = torch.tensor([[0.0, 1, 0, 1], [1, 0, 0, 0], [0, 0, 1, 0], [0, 1, 0, 0], [1, 0, 0, 0]])",
+    "<span class='shape-tag'>[5, 4]<\/span> \"To be\"。"
+   ],
+   [
+    4,
+    "torch.manual_seed(0)",
+    "固定随机数，专家的权重每次一样。"
+   ],
+   [
+    5,
+    "moe = MoE(4, 8, n_experts=4, top_k=1)",
+    "D = 4，每个专家中间层 8，4 个专家，k = 1。"
+   ],
+   [
+    6,
+    "moe.router.proj.weight.data.copy_(W_R)",
+    "路由器换成白板的。"
+   ],
+   [
+    7,
+    "moe.experts[0].gate_proj.weight.std()",
+    "刚初始化的专家，权重的标准差是 <strong>0.0201<\/strong>（<code>ManualLinear<\/code> 是 0.02 × randn）。"
+   ],
+   [
+    8,
+    "for p in moe.experts.parameters(): p.data *= 50",
+    "专家的权重都乘 50，标准差变成 1，输出才看得清。"
+   ],
+   [
+    9,
+    "out = moe(X.view(1, 5, 4))",
+    "当成 B = 1、T = 5 的 batch 喂进去。"
+   ],
+   [
+    10,
+    "out.shape, moe.probs.shape, moe.idx.shape",
+    "<strong>[1, 5, 4]、[5, 4]、[5, 1]<\/strong>：输出和输入一样形状；存下的 probs、idx 是摊平以后的。"
+   ],
+   [
+    11,
+    "moe.idx.flatten()",
+    "<strong>[1, 0, 2, 1, 0]<\/strong>，和路由器单独算的一样。"
+   ],
+   [
+    12,
+    "out[0, 1]",
+    "第 1 个字 o 的输出：<strong>[0.2337, 0.1887, −0.2140, −0.0191]<\/strong>。"
+   ],
+   [
+    13,
+    "moe.experts[0](X[1])",
+    "专家 0 单独算 o：<strong>[0.3286, 0.2654, −0.3008, −0.0268]<\/strong>。"
+   ],
+   [
+    14,
+    "w, i, _ = moe.router(X)",
+    "取出路由器给的权重。"
+   ],
+   [
+    15,
+    "w[1, 0] * moe.experts[0](X[1])",
+    "0.7112 × 专家₀(o) = <strong>[0.2337, 0.1887, −0.2140, −0.0191]<\/strong>：和 MoE 的输出一模一样。"
+   ],
+   [
+    16,
+    "(out[0, 1] - out[0, 4]).abs().max()",
+    "o 和 e 的特征一样，挑的专家、权重、输出都一样：差 <strong>0<\/strong>。"
+   ],
+   [
+    17,
+    "moe.router.top_k = 2",
+    "换成挑 2 个。"
+   ],
+   [
+    18,
+    "out2 = moe(X.view(1, 5, 4))",
+    "再算一次。"
+   ],
+   [
+    19,
+    "out2[0, 0]",
+    "\"T\" 的输出：<strong>[0.2091, −0.0067, 1.0726, 0.1190]<\/strong>。"
+   ],
+   [
+    20,
+    "w, i, _ = moe.router(X)",
+    "再取一次权重。"
+   ],
+   [
+    21,
+    "w[0], i[0]",
+    "\"T\" 挑了专家 1、3，权重 <strong>[0.5483, 0.3325]<\/strong>。"
+   ],
+   [
+    22,
+    "w[0, 0] * moe.experts[1](X[0]) + w[0, 1] * moe.experts[3](X[0])",
+    "0.548 × 专家₁(T) + 0.333 × 专家₃(T) = <strong>[0.2091, −0.0067, 1.0726, 0.1190]<\/strong>：一模一样。两份都加进了第 0 行。"
+   ]
+  ],
+  "callout": {
+   "type": "info",
+   "html": "<strong>为什么乘 50：<\/strong>刚初始化的专家，权重是 0.02 × randn，这 5 个字的输出实测最大才 2.9e-5，打印出来全是 0.000。乘 50 让标准差变成 1，只是为了看得清；路由、分组、加权的过程一点不变。"
+  }
+ },
+ {
+  "title": "5. 负载均衡 loss",
+  "range": "白板 1.4 节",
+  "summary": "三行公式拆开跑，再看两个极端、k = 2、梯度往哪儿推。",
+  "lines": [
+   [
+    1,
+    "from solutions.moe_solution import *",
+    "导入参考答案。"
+   ],
+   [
+    2,
+    "W_R = torch.tensor([[2.0, 0, 0, 0.5], [0, 2, 0, 0.5], [0, 0, 2, 0], [0, 0, 0, 2]])",
+    "白板的 W_r。"
+   ],
+   [
+    3,
+    "X = torch.tensor([[0.0, 1, 0, 1], [1, 0, 0, 0], [0, 0, 1, 0], [0, 1, 0, 0], [1, 0, 0, 0]])",
+    "\"To be\"。"
+   ],
+   [
+    4,
+    "router = Router(4, 4, top_k=1)",
+    "k = 1 的路由器。"
+   ],
+   [
+    5,
+    "router.proj.weight.data.copy_(W_R)",
+    "换成白板的 W_r。"
+   ],
+   [
+    6,
+    "weights, idx, probs = router(X)",
+    "idx = [1, 0, 2, 1, 0]。"
+   ],
+   [
+    7,
+    "torch.bincount(idx.reshape(-1), minlength=4)",
+    "<strong>[2, 2, 1, 0]<\/strong>：专家 0、1 各 2 个字，专家 2 一个，专家 3 没有。"
+   ],
+   [
+    8,
+    "torch.bincount(idx.reshape(-1))",
+    "不写 minlength：<strong>[2, 2, 1]<\/strong>，只数到出现过的最大编号。少了一格，下面和 P 相乘会报错：坑 7。"
+   ],
+   [
+    9,
+    "f = torch.bincount(idx.reshape(-1), minlength=4).float() / idx.numel()",
+    "除以名额总数 N × k = 5 × 1。"
+   ],
+   [
+    10,
+    "f",
+    "<strong>[0.4, 0.4, 0.2, 0]<\/strong>，加起来是 1。"
+   ],
+   [
+    11,
+    "P = probs.mean(dim=0)",
+    "probs 每一列的平均。"
+   ],
+   [
+    12,
+    "P",
+    "<strong>[0.3378, 0.3097, 0.2090, 0.1435]<\/strong>，带着梯度（<code>grad_fn=MeanBackward<\/code>）。"
+   ],
+   [
+    13,
+    "f * P",
+    "<strong>[0.1351, 0.1239, 0.0418, 0]<\/strong>。"
+   ],
+   [
+    14,
+    "load_balance_loss(probs, idx, 4)",
+    "4 × (0.1351 + 0.1239 + 0.0418 + 0) = <strong>1.2032<\/strong>。"
+   ],
+   [
+    15,
+    "load_balance_loss(torch.full((8, 4), 0.25), torch.arange(8).remainder(4).view(8, 1), 4)",
+    "8 个字平均分给 4 个专家，概率也都是 0.25：<strong>1<\/strong>。"
+   ],
+   [
+    16,
+    "load_balance_loss(torch.eye(4)[[0] * 8], torch.zeros(8, 1, dtype=torch.long), 4)",
+    "8 个字全挤到专家 0，概率也全给它（<code>torch.eye(4)[[0] * 8]<\/code> 是 8 行 [1, 0, 0, 0]）：<strong>4<\/strong> = E。"
+   ],
+   [
+    17,
+    "router.top_k = 2",
+    "换成每个字挑 2 个。"
+   ],
+   [
+    18,
+    "w2, i2, _ = router(X)",
+    "再路由一次。"
+   ],
+   [
+    19,
+    "torch.bincount(i2.reshape(-1), minlength=4), i2.numel()",
+    "<strong>[3, 5, 1, 1]<\/strong>，名额 <strong>10<\/strong> 个。"
+   ],
+   [
+    20,
+    "load_balance_loss(probs, i2, 4)",
+    "f = [0.3, 0.5, 0.1, 0.1]：<strong>1.1657<\/strong>。"
+   ],
+   [
+    21,
+    "4 * (torch.bincount(i2.reshape(-1), minlength=4) / i2.shape[0] * P).sum()",
+    "除以 N = 5 而不是 N × k = 10：<strong>2.3314<\/strong>，正好大一倍：坑 7。"
+   ],
+   [
+    22,
+    "Pg = P.detach().requires_grad_()",
+    "把 P 单独拿出来，看梯度。"
+   ],
+   [
+    23,
+    "(4 * (f * Pg).sum()).backward()",
+    "对 P 求导。"
+   ],
+   [
+    24,
+    "Pg.grad",
+    "<strong>[1.6, 1.6, 0.8, 0]<\/strong> = E × f。梯度下降往梯度的反方向走：f 越大的专家，P 被压得越狠；没人挑的专家 3 不压。",
+    "路由器学会少往挤的专家送。f 本身没有梯度，它是 topk 数出来的；P 一变，下一步谁被挑中跟着变，f 才变。"
+   ]
+  ]
+ },
+ {
+  "title": "6. 参数量：总参数和每个字用到的参数",
+  "range": "白板 1.1、1.5 节",
+  "summary": "用代码数一遍。<code>Day6LM<\/code> 是答案 L9 导入的 Day 6 模型。“每个字用到的” = 总参数 − 没挑中的专家：k = 1 时每层少算 3 个专家。",
+  "lines": [
+   [
+    1,
+    "from solutions.moe_solution import *",
+    "导入参考答案（里面有 <code>Day6LM<\/code>）。"
+   ],
+   [
+    2,
+    "npar = lambda m: sum(p.numel() for p in m.parameters())",
+    "数参数的小函数。"
+   ],
+   [
+    3,
+    "day6 = Day6LM(65, 128, n_layers=6, n_heads=8, n_kv_heads=2)",
+    "Day 6 的模型：d_model = 128，6 层，8 个 Q 头、2 个 KV 头，SwiGLU 中间层默认 352。"
+   ],
+   [
+    4,
+    "npar(day6)",
+    "<strong>1,067,712<\/strong>，和 <code>data/day6_model.pt<\/code> 一样。"
+   ],
+   [
+    5,
+    "npar(day6.blocks[0].mlp), npar(day6.blocks[0].attn)",
+    "一层的 SwiGLU <strong>135,168<\/strong> = 3 × 128 × 352，注意力 <strong>41,120<\/strong>。6 层 SwiGLU 一共 811,008 个，占 76%。"
+   ],
+   [
+    6,
+    "moe = MinimalLM(65, 128, n_layers=6, n_heads=8, n_kv_heads=2, n_experts=4, top_k=1, hidden_dim=88)",
+    "加餐的 MoE：每个专家中间层 88，4 个，挑 1 个。"
+   ],
+   [
+    7,
+    "npar(moe)",
+    "<strong>1,070,784<\/strong>。"
+   ],
+   [
+    8,
+    "npar(moe.blocks[0].mlp.experts[0]), npar(moe.blocks[0].mlp.router), npar(moe.blocks[0].mlp)",
+    "一个专家 <strong>33,792<\/strong> = 3 × 128 × 88；路由器 <strong>512<\/strong> = 4 × 128；一层 MoE <strong>135,680<\/strong> = 4 × 33,792 + 512。"
+   ],
+   [
+    9,
+    "npar(moe) - 6 * 3 * npar(moe.blocks[0].mlp.experts[0])",
+    "每个字用到的：每层只算 1 个专家，少算 3 个：<strong>462,528<\/strong>。"
+   ],
+   [
+    10,
+    "small = Day6LM(65, 128, n_layers=6, n_heads=8, n_kv_heads=2, hidden_dim=88)",
+    "小 dense：每层一个中间层 88 的 SwiGLU。"
+   ],
+   [
+    11,
+    "npar(small)",
+    "<strong>459,456<\/strong>。比 MoE 每个字用到的少 3,072 = 6 层 × 512，正好是路由器。"
+   ],
+   [
+    12,
+    "big = MinimalLM(65, 128, n_layers=6, n_heads=8, n_kv_heads=2, n_experts=8, top_k=2)",
+    "快问快答 1：8 个专家，每个和 Day 6 的 SwiGLU 一样大（352），每个字挑 2 个。"
+   ],
+   [
+    13,
+    "npar(big), npar(big) - 6 * 6 * npar(big.blocks[0].mlp.experts[0])",
+    "总参数 <strong>6,750,912<\/strong>，每个字用到的 <strong>1,884,864<\/strong>。只看 MLP：参数是 Day 6 的 8 倍，每个字的计算是 2 倍。"
+   ]
+  ],
+  "callout": {
+   "type": "info",
+   "html": "<strong>三个模型（d_model = 128，6 层，8 个 Q 头、2 个 KV 头）：<\/strong><table class='mini-table'><tr><th><\/th><th>每层的 MLP<\/th><th>总参数<\/th><th>每个字用到的<\/th><th>每个字每层 MLP 的乘法<\/th><\/tr><tr><td>小 dense<\/td><td>1 个 SwiGLU，中间层 88<\/td><td class='mono'>459,456<\/td><td class='mono'>459,456<\/td><td class='mono'>33,792<\/td><\/tr><tr class='hit'><td>MoE<\/td><td>4 个专家（每个中间层 88），挑 1 个<\/td><td class='mono'>1,070,784<\/td><td class='mono'>462,528<\/td><td class='mono'>33,792 + 512（路由器）<\/td><\/tr><tr><td>Day 6<\/td><td>1 个 SwiGLU，中间层 352<\/td><td class='mono'>1,067,712<\/td><td class='mono'>1,067,712<\/td><td class='mono'>135,168<\/td><\/tr><\/table>MoE 的总参数和 Day 6 差不多（多 6 × 512 = 3,072 个路由器参数），每个字用到的和小 dense 差不多（也只多这 3,072 个）。一个字过一个线性层，每个参数乘一次，所以“每个字用到的参数”≈“每个字要算的乘法”。<code>train_moe.py<\/code> 比的就是这三个，结果见实验 D。"
+  }
+ },
+ {
+  "title": "7. 真实大小：刚初始化的模型，一个 [32, 128] 的 batch",
+  "range": "train_moe.py 的设置",
+  "summary": "和 <code>train_moe.py<\/code> 一样的模型和 batch 大小，还没训练。",
+  "lines": [
+   [
+    1,
+    "from solutions.moe_solution import *",
+    "导入参考答案。"
+   ],
+   [
+    2,
+    "text = open(\"data/tinyshakespeare.txt\", encoding=\"utf-8\").read()",
+    "读莎士比亚。"
+   ],
+   [
+    3,
+    "tok = CharTokenizer(text)",
+    "字表，65 个字。"
+   ],
+   [
+    4,
+    "data = torch.tensor(tok.encode(text))",
+    "整段编成编号。"
+   ],
+   [
+    5,
+    "train = data[: int(0.9 * len(data))]",
+    "前 90% 当训练集，和 Day 6、<code>train_moe.py<\/code> 一样。"
+   ],
+   [
+    6,
+    "torch.manual_seed(0)",
+    "固定随机数。"
+   ],
+   [
+    7,
+    "moe = MinimalLM(65, 128, n_layers=6, n_heads=8, n_kv_heads=2, n_experts=4, top_k=1, hidden_dim=88)",
+    "<code>train_moe.py<\/code> 里的 MoE：6 层，每层 4 个专家（中间层 88），挑 1 个。"
+   ],
+   [
+    8,
+    "torch.manual_seed(0)",
+    "再固定一次，取 batch 用。"
+   ],
+   [
+    9,
+    "ix = torch.randint(len(train) - 129, (32,))",
+    "32 个起点。"
+   ],
+   [
+    10,
+    "x = torch.stack([train[i : i + 128] for i in ix])",
+    "<span class='shape-tag'>[32, 128]<\/span> 32 段，每段 128 个字。"
+   ],
+   [
+    11,
+    "logits = moe(x)",
+    "前向。每一层的 MoE 存下自己的 probs、idx。"
+   ],
+   [
+    12,
+    "x.shape, logits.shape",
+    "<strong>[32, 128]、[32, 128, 65]<\/strong>。"
+   ],
+   [
+    13,
+    "mlp = moe.blocks[0].mlp",
+    "第 1 层的 MoE。"
+   ],
+   [
+    14,
+    "mlp.probs.shape, mlp.idx.shape",
+    "<strong>[4096, 4]、[4096, 1]<\/strong>：N = 32 × 128 = 4,096 个字摊平了。"
+   ],
+   [
+    15,
+    "[torch.bincount(b.mlp.idx.flatten(), minlength=4).tolist() for b in moe.blocks]",
+    "每层 4 个专家各分到几个字：<strong>[[1388, 847, 1437, 424], [2410, 1301, 160, 225], [1697, 1202, 1050, 147], [259, 2852, 762, 223], [225, 945, 2617, 309], [1817, 288, 1045, 946]]<\/strong>。",
+    "每个专家一次算几百到两千多个字：一次矩阵乘法摞在一起算完。"
+   ],
+   [
+    16,
+    "[round(load_balance_loss(b.mlp.probs, b.mlp.idx, 4).item(), 3) for b in moe.blocks]",
+    "每层的 aux：<strong>[1.015, 1.113, 1.06, 1.129, 1.114, 1.055]<\/strong>。"
+   ],
+   [
+    17,
+    "moe.aux_loss()",
+    "加起来 <strong>6.4854<\/strong>。<code>train_step<\/code> 里 loss 多加 0.01 × 6.485 = 0.065。"
+   ]
+  ],
+  "callout": {
+   "type": "info",
+   "html": "<strong>还没训练，就已经不平均：<\/strong>第 2 层 4,096 个字里 2,410 个（59%）挑了专家 0，专家 2 只有 160 个（4%）。可那一层的 P 实测是 [0.293, 0.269, 0.213, 0.226]：每个字给 4 个专家的概率都在 0.25 上下，只是专家 0 常常多那么一点，<code>topk<\/code> 一挑就全归它。所以 aux 才 1.113：P 还接近平均，f × P 拉不大。负载均衡 loss 推的是 P，P 一变，谁“多一点”就跟着变。标签页 5 的实验 C 可以自己调 f、P 看 aux 怎么变。"
+  }
+ }
+];
+
+const MOE = {"combos": {"0000": {"k1": [[0.25], [0]], "k2": [[0.25, 0.25], [0, 1]], "probs": [0.25, 0.25, 0.25, 0.25]}, "0001": {"k1": [[0.6323], [3]], "k2": [[0.6323, 0.1411], [3, 1]], "probs": [0.1411, 0.1411, 0.0856, 0.6323]}, "0010": {"k1": [[0.7112], [2]], "k2": [[0.7112, 0.0963], [2, 1]], "probs": [0.0963, 0.0963, 0.7112, 0.0963]}, "0011": {"k1": [[0.4088], [2]], "k2": [[0.4088, 0.4088], [2, 3]], "probs": [0.0912, 0.0912, 0.4088, 0.4088]}, "0100": {"k1": [[0.7112], [1]], "k2": [[0.7112, 0.0963], [1, 0]], "probs": [0.0963, 0.7112, 0.0963, 0.0963]}, "0101": {"k1": [[0.5483], [1]], "k2": [[0.5483, 0.3325], [1, 3]], "probs": [0.0742, 0.5483, 0.045, 0.3325]}, "0110": {"k1": [[0.4404], [1]], "k2": [[0.4404, 0.4404], [1, 2]], "probs": [0.0596, 0.4404, 0.4404, 0.0596]}, "0111": {"k1": [[0.4258], [1]], "k2": [[0.4258, 0.2583], [1, 2]], "probs": [0.0576, 0.4258, 0.2583, 0.2583]}, "1000": {"k1": [[0.7112], [0]], "k2": [[0.7112, 0.0963], [0, 1]], "probs": [0.7112, 0.0963, 0.0963, 0.0963]}, "1001": {"k1": [[0.5483], [0]], "k2": [[0.5483, 0.3325], [0, 3]], "probs": [0.5483, 0.0742, 0.045, 0.3325]}, "1010": {"k1": [[0.4404], [0]], "k2": [[0.4404, 0.4404], [0, 2]], "probs": [0.4404, 0.0596, 0.4404, 0.0596]}, "1011": {"k1": [[0.4258], [0]], "k2": [[0.4258, 0.2583], [0, 2]], "probs": [0.4258, 0.0576, 0.2583, 0.2583]}, "1100": {"k1": [[0.4404], [0]], "k2": [[0.4404, 0.4404], [0, 1]], "probs": [0.4404, 0.4404, 0.0596, 0.0596]}, "1101": {"k1": [[0.3719], [0]], "k2": [[0.3719, 0.3719], [0, 1]], "probs": [0.3719, 0.3719, 0.0305, 0.2256]}, "1110": {"k1": [[0.3189], [0]], "k2": [[0.3189, 0.3189], [0, 1]], "probs": [0.3189, 0.3189, 0.3189, 0.0432]}, "1111": {"k1": [[0.3112], [0]], "k2": [[0.3112, 0.3112], [0, 1]], "probs": [0.3112, 0.3112, 0.1888, 0.1888]}}, "tobe": {"k1": {"idx": [[1], [0], [2], [1], [0]], "w": [[0.5483], [0.7112], [0.7112], [0.7112], [0.7112]], "groups": [{"rows": [1, 4], "slot": [0, 0], "w": [0.7112, 0.7112]}, {"rows": [0, 3], "slot": [0, 0], "w": [0.5483, 0.7112]}, {"rows": [2], "slot": [0], "w": [0.7112]}, {"rows": [], "slot": [], "w": []}], "aux": 1.2032}, "k2": {"idx": [[1, 3], [0, 1], [2, 1], [1, 0], [0, 1]], "w": [[0.5483, 0.3325], [0.7112, 0.0963], [0.7112, 0.0963], [0.7112, 0.0963], [0.7112, 0.0963]], "groups": [{"rows": [1, 3, 4], "slot": [0, 1, 0], "w": [0.7112, 0.0963, 0.7112]}, {"rows": [0, 1, 2, 3, 4], "slot": [0, 1, 1, 0, 1], "w": [0.5483, 0.0963, 0.0963, 0.7112, 0.0963]}, {"rows": [2], "slot": [0], "w": [0.7112]}, {"rows": [0], "slot": [1], "w": [0.3325]}], "aux": 1.1657}}, "init": [{"counts": [1388, 847, 1437, 424], "P": [0.2616, 0.2417, 0.2573, 0.2395], "aux": 1.0146}, {"counts": [2410, 1301, 160, 225], "P": [0.2926, 0.2685, 0.2127, 0.2262], "aux": 1.1128}, {"counts": [1697, 1202, 1050, 147], "P": [0.2756, 0.2633, 0.2588, 0.2023], "aux": 1.0603}, {"counts": [259, 2852, 762, 223], "P": [0.2177, 0.2996, 0.2556, 0.2271], "aux": 1.1291}, {"counts": [225, 945, 2617, 309], "P": [0.2336, 0.2568, 0.298, 0.2115], "aux": 1.1138}, {"counts": [1817, 288, 1045, 946], "P": [0.2856, 0.211, 0.2456, 0.2579], "aux": 1.0549}], "initAuxSum": 6.4854};
+const MOE_TRAIN = {"source": "tools/moe_train_output.txt", "device": "mps", "B": 32, "T": 128, "steps": 2000, "experts": 4, "top_k": 1, "hidden": 88, "params": {"小 dense": [459456, 459456], "MoE": [1070784, 462528], "Day 6": [1067712, 1067712]}, "curves": {"小 dense": [[0, null, 4.192, 1], [250, 2.276, 1.911, 13], [500, 1.615, 1.73, 24], [750, 1.491, 1.662, 36], [1000, 1.422, 1.628, 48], [1250, 1.372, 1.6, 59], [1500, 1.331, 1.562, 71], [1750, 1.301, 1.546, 83], [2000, 1.274, 1.545, 95]], "MoE": [[0, null, 4.189, 8], [250, 2.342, 1.913, 59], [500, 1.632, 1.748, 83], [750, 1.489, 1.654, 105], [1000, 1.415, 1.608, 127], [1250, 1.363, 1.582, 150], [1500, 1.321, 1.552, 171], [1750, 1.288, 1.544, 193], [2000, 1.262, 1.537, 214]]}, "final": {"小 dense": [1.269, 1.545, 0.276], "MoE": [1.256, 1.537, 0.281], "Day 6": [1.173, 1.532, 0.359]}, "time": {"小 dense": 95, "MoE": 214}, "aux": [1.081, 1.001], "eval_batches": 50, "off_steps": 300, "loads_on": [[0.238, 0.281, 0.235, 0.245], [0.273, 0.262, 0.219, 0.247], [0.247, 0.257, 0.255, 0.24], [0.261, 0.231, 0.242, 0.265], [0.249, 0.248, 0.266, 0.237], [0.247, 0.252, 0.266, 0.235]], "loads_off": [[0.6, 0.024, 0.365, 0.011], [0.322, 0.608, 0.009, 0.062], [0.104, 0.08, 0.651, 0.165], [0.037, 0.731, 0.173, 0.06], [0.153, 0.492, 0.297, 0.059], [0.32, 0.044, 0.187, 0.448]], "worst": [4, 73, 1], "n_val": 111540, "split": [{"layer": 1, "rows": [["小写元音", [0, 29, 16, 55]], ["小写辅音", [48, 25, 6, 21]], ["大写字母", [43, 55, 1, 0]], ["空格", [0, 2, 98, 0]], ["换行", [0, 100, 0, 0]], ["标点", [0, 42, 25, 33]]], "tops": [[0, 24, ["t", "s", "h", "m", "c", "T", "g", "b"]], [1, 29, ["↵", "n", "e", "l", "i", "d", "I", "a"]], [2, 23, ["␣", "i", "a", "w", "e", "h", "t", ":"]], [3, 24, ["o", "e", "a", "r", "y", ",", "u", "h"]]]}, {"layer": 6, "rows": [["小写元音", [41, 15, 14, 31]], ["小写辅音", [22, 31, 17, 30]], ["大写字母", [33, 46, 9, 12]], ["空格", [0, 1, 97, 2]], ["换行", [3, 82, 15, 0]], ["标点", [40, 35, 2, 23]]], "tops": [[0, 25, ["o", "a", "t", "e", "n", ":", "s", "i"]], [1, 26, ["↵", "e", "h", "t", ",", "d", "r", "y"]], [2, 26, ["␣", "h", "a", "w", "e", "i", "m", "r"]], [3, 23, ["e", "n", "i", "s", "t", "r", "a", "u"]]]}], "total_sec": 389};
+
+function escapeHtml(s) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+const PY_KEYWORDS = new Set([
+  "import", "from", "as", "class", "def", "return", "if", "else", "elif",
+  "for", "in", "not", "and", "or", "assert", "True", "False", "None",
+  "try", "except", "pass", "with", "lambda", "is", "raise"
+]);
+
+const PY_TOKEN_RE = /("""[\s\S]*?"""|"""[\s\S]*$|^[^"]*"""|f?"(?:\\.|[^"\\])*"|f?'(?:\\.|[^'\\])*'|#.*$|@[A-Za-z_][\w.]*|\b\d+(?:\.\d+)?(?:e[+-]?\d+)?\b|\b[A-Za-z_]\w*\b)/gm;
+
+function highlightPython(line, inDocstring) {
+  if (!line) return { html: "&nbsp;", inDocstring };
+  const tripleCount = (line.match(/"""/g) || []).length;
+  if (inDocstring) {
+    const nextState = tripleCount % 2 === 1 ? false : true;
+    return { html: `<span class="tok-str">${escapeHtml(line)}</span>`, inDocstring: nextState };
+  }
+  if (line.trimStart().startsWith('"""')) {
+    const nextState = tripleCount === 1 ? true : false;
+    return { html: `<span class="tok-str">${escapeHtml(line)}</span>`, inDocstring: nextState };
+  }
+
+  let out = "";
+  let last = 0;
+  let prevWord = "";
+  PY_TOKEN_RE.lastIndex = 0;
+  let m;
+  while ((m = PY_TOKEN_RE.exec(line)) !== null) {
+    if (m.index > last) out += escapeHtml(line.slice(last, m.index));
+    const tok = m[0];
+    const esc = escapeHtml(tok);
+    if (tok.startsWith("#")) {
+      out += `<span class="tok-cmt">${esc}</span>`;
+    } else if (tok.startsWith('"') || tok.startsWith("'") || tok.startsWith('f"') || tok.startsWith("f'")) {
+      out += `<span class="tok-str">${esc}</span>`;
+    } else if (tok.startsWith("@")) {
+      out += `<span class="tok-dec">${esc}</span>`;
+    } else if (/^\d/.test(tok)) {
+      out += `<span class="tok-num">${esc}</span>`;
+    } else if (PY_KEYWORDS.has(tok)) {
+      out += `<span class="tok-kw">${esc}</span>`;
+      prevWord = tok;
+    } else if (prevWord === "class") {
+      out += `<span class="tok-cls">${esc}</span>`;
+      prevWord = "";
+    } else if (prevWord === "def") {
+      out += `<span class="tok-fn">${esc}</span>`;
+      prevWord = "";
+    } else {
+      out += esc;
+      prevWord = "";
+    }
+    last = m.index + tok.length;
+  }
+  if (last < line.length) out += escapeHtml(line.slice(last));
+  return { html: out, inDocstring: false };
+}
+
+function renderSections(containerId, sections) {
+  const root = document.getElementById(containerId);
+  let inDoc = false;
+  root.innerHTML = sections.map(sec => {
+    const rows = sec.lines.map(([ln, code, note, example]) => {
+      const res = highlightPython(code, inDoc);
+      inDoc = res.inDocstring;
+      const isBlank = code.trim() === "";
+      const exBlock = example
+        ? `<div class="ex"><span class="ex-tag">举例</span>${example}</div>`
+        : "";
+      return `
+        <tr class="line-row ${isBlank ? "blank-row" : ""}" data-ln="${ln}">
+          <td class="code-cell"><div class="code-inner"><span class="ln">${ln}</span><span class="src">${res.html}</span></div></td>
+          <td class="note-cell">${isBlank ? "（空行）" : note + exBlock}</td>
+        </tr>
+      `;
+    }).join("");
+
+    const callout = [].concat(sec.callout || [])
+      .map(c => `<div class="callout ${c.type}">${c.html}</div>`)
+      .join("");
+
+    return `
+      <section class="section-card">
+        <div class="section-head">
+          <h2>${sec.title}</h2>
+          <span class="range">${sec.range}</span>
+        </div>
+        <div class="section-summary">${sec.summary}</div>
+        <table class="line-table"><tbody>${rows}</tbody></table>
+        ${callout}
+      </section>
+    `;
+  }).join("");
+
+  root.addEventListener("click", (e) => {
+    const row = e.target.closest(".line-row");
+    if (!row || row.classList.contains("blank-row")) return;
+    const wasSelected = row.classList.contains("selected");
+    root.querySelectorAll(".line-row.selected").forEach(r => r.classList.remove("selected"));
+    if (!wasSelected) row.classList.add("selected");
+  });
+}
+
+renderSections("tab-sol", SOL_SECTIONS);
+renderSections("tab-todo", TODO_SECTIONS);
+renderSections("tab-pit", PIT_SECTIONS);
+renderSections("tab-shape", SHAPE_SECTIONS);
+
+// Tabs
+document.querySelectorAll(".tab-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+  });
+});
+
+// Toggle Examples
+const toggleExBtn = document.getElementById("toggle-ex");
+toggleExBtn.addEventListener("click", () => {
+  const hidden = document.body.classList.toggle("hide-ex");
+  toggleExBtn.textContent = hidden ? "显示举例" : "隐藏举例";
+});
+// ---------- MoE 互动实验 ----------
+// MOE（实验数据）由生成脚本写在这段代码前面：路由器在 16 种特征组合上的 topk 结果、"To be" 的分组，都是 PyTorch 实跑的。
+const W_R = [[2, 0, 0, 0.5], [0, 2, 0, 0.5], [0, 0, 2, 0], [0, 0, 0, 2]];
+const FEAT_NAMES = ["元音", "辅音", "空格或标点", "大写"];
+const TOBE = ["T", "o", " ", "b", "e"];
+const TOBE_FEAT = { "T": [0, 1, 0, 1], "o": [1, 0, 0, 0], " ": [0, 0, 1, 0], "b": [0, 1, 0, 0], "e": [1, 0, 0, 0] };
+const NE = 4;
+const SUB = ["₀", "₁", "₂", "₃"];
+const f3 = v => (Math.abs(v) < 5e-4 ? 0 : v).toFixed(3);
+const f4 = v => (Math.abs(v) < 5e-5 ? 0 : v).toFixed(4);
+const num = v => { const s = String(+v.toFixed(4)); return s.startsWith("-") ? "−" + s.slice(1) : s; };
+const vecS = (a, fmt = num) => "[" + a.map(fmt).join(", ") + "]";
+const showCh = c => (c === " " ? "␣" : c);
+const nameCh = c => (c === " " ? "空格" : c);
+const nameDe = c => (c === " " ? "空格的" : c + " 的");
+const xc = (e, text) => `<span class="xc e${e}">${text === undefined ? "专家 " + e : text}</span>`;
+
+// 和 Router.forward 一样：打分 = W_r · x，再 stable_softmax（先减最大值）
+function route(x) {
+  const logits = W_R.map(row => row.reduce((s, w, j) => s + w * x[j], 0));
+  const m = Math.max(...logits);
+  const z = logits.map(v => v - m);
+  const ez = z.map(v => Math.exp(v));
+  const sum = ez.reduce((a, b) => a + b, 0);
+  return { logits, z, ez, sum, probs: ez.map(v => v / sum) };
+}
+// 挑哪几个：用 PyTorch 实测的 topk（MOE.combos）。概率一样时 torch.topk 挑谁不保证，这样页面和 PyTorch 一致
+function pick(x, k) { const [w, idx] = MOE.combos[x.join("")]["k" + k]; return { w, idx }; }
+// 第 k 个挑中的和没挑中的概率一样：并列
+function tiedWith(probs, idx) {
+  const last = probs[idx[idx.length - 1]];
+  return [0, 1, 2, 3].filter(e => !idx.includes(e) && Math.abs(probs[e] - last) < 1e-6);
+}
+
+// ===== 实验 A：路由器计算器 =====
+const raState = { x: [0, 1, 0, 1], k: 1 };
+function featLabel(x) {
+  const on = FEAT_NAMES.filter((_, j) => x[j]);
+  return on.length ? on.join("、") : "什么特征都没有";
+}
+function updateRa() {
+  const { x, k } = raState;
+  const r = route(x), { w, idx } = pick(x, k);
+  document.querySelectorAll(".ra-tok").forEach(b => b.classList.toggle("on", TOBE_FEAT[b.dataset.ch].join("") === x.join("")));
+  document.querySelectorAll(".ra-feat").forEach(b => { const on = x[+b.dataset.j] === 1; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+  document.querySelectorAll(".ra-k").forEach(b => b.classList.toggle("on", +b.dataset.k === k));
+  const same = TOBE.filter(c => TOBE_FEAT[c].join("") === x.join(""));
+  let h = "<tr><th>专家</th><th>W_r 这一行</th><th>打分 W_r · x</th><th>减最大值</th><th>e 的次方</th><th>概率</th><th>结果</th></tr>";
+  for (let e = 0; e < NE; e++) {
+    const j = idx.indexOf(e);
+    h += `<tr${j >= 0 ? ' class="hit"' : ""}><td>${xc(e)}</td><td class="mono">${vecS(W_R[e])}</td><td class="mono">${num(r.logits[e])}</td><td class="mono">${num(r.z[e])}</td><td class="mono">${f4(r.ez[e])}</td><td class="mono"><strong>${f3(r.probs[e])}</strong></td>` +
+      `<td>${j >= 0 ? `挑中（第 ${j + 1} 个选择），权重 <strong class="mono">${f3(w[j])}</strong>` : '<span class="no-calc">不算</span>'}</td></tr>`;
+  }
+  document.getElementById("ra-table").innerHTML = h;
+  document.getElementById("ra-bars").innerHTML = [0, 1, 2, 3].map(e => {
+    const on = idx.includes(e);
+    return `<div class="bar-item${on ? "" : " dim"}"><div class="char-box">${e}</div><div class="bar-track"><div class="bar-fill ef e${e}" style="width:${(r.probs[e] * 100).toFixed(1)}%"></div></div><div class="bar-pct">${f3(r.probs[e])}</div></div>`;
+  }).join("");
+  const wsum = w.reduce((a, b) => a + b, 0);
+  const terms = idx.map((e, j) => `${f3(w[j])} × 专家${SUB[e]}(x)`).join(" + ");
+  const skipped = [0, 1, 2, 3].filter(e => !idx.includes(e));
+  document.getElementById("ra-calc").innerHTML = `
+    <span class="k">x</span><span class="v">${vecS(x)}　${featLabel(x)}${same.length ? `（"To be" 里的 ${same.map(c => nameCh(c)).join("、")}）` : ""}</span>
+    <span class="k">打分 W_r · x</span><span class="v">${vecS(r.logits)}</span>
+    <span class="k">e 的次方加起来</span><span class="v">${f4(r.sum)}（减了最大值 ${num(Math.max(...r.logits))} 以后）</span>
+    <span class="k">probs</span><span class="v">${vecS(r.probs, f3)}</span>
+    <span class="k">topk(${k})</span><span class="v">idx = ${vecS(idx)}，weights = ${vecS(w, f3)}</span>
+    <span class="k">输出</span><span class="v"><strong>${terms}</strong></span>
+    <span class="k">权重加起来</span><span class="v">${f3(wsum)}${k === 1 ? "" : "（不是 1：不归一化）"}</span>
+    <span class="k">不算的专家</span><span class="v">${skipped.map(e => "专家 " + e).join("、")}：对这个字一个乘法也不做</span>`;
+  const note = document.getElementById("ra-note");
+  const msgs = [];
+  if (x.join("") === "0101" && k === 1) msgs.push("白板 1.2 节的 \"T\"：挑专家 1，输出 = 0.548 × 专家₁(x)。权重要乘进去：专家₁ 的输出让 loss 变小，梯度就顺着 0.548 传回路由器，把专家 1 的分往上推。挑哪个（topk）这一步没有梯度。");
+  if (x.join("") === "0101" && k === 2) msgs.push("白板 1.2 节：挑专家 1 和 3，权重 0.548 和 0.333，加起来 0.881。Mixtral 会把它们归一化成 [0.622, 0.378]；今天（OLMoE、Switch Transformer 的做法）不归一化。");
+  if (k === 1 && x.join("") !== "0101") msgs.push(`k = 1：只算专家 ${idx[0]}，权重 ${f3(w[0])}。要是归一化，权重永远是 1，路由器就收不到交叉熵的梯度了（坑 1）。`);
+  if (k === 2 && x.join("") !== "0101") msgs.push(`k = 2：权重 ${vecS(w, f3)}，加起来 ${f3(wsum)}；归一化的话是 ${vecS(w.map(v => v / wsum), f3)}。`);
+  if (x.join("") === "0000") msgs.push("4 个特征都没勾：打分全是 0，4 个专家的概率都是 0.25。");
+  const tie = tiedWith(r.probs, idx);
+  if (tie.length) {
+    note.className = "lab-note warn";
+    msgs.push(`<strong>并列：</strong>专家 ${idx[idx.length - 1]} 和 ${tie.map(e => "专家 " + e).join("、")} 的概率一样（${f3(r.probs[idx[idx.length - 1]])}），<code>torch.topk</code> 挑哪个没有保证。这里写的是这台 Mac 上 PyTorch 实测挑的。`);
+  } else note.className = "lab-note good";
+  note.innerHTML = msgs.join("<br>");
+}
+document.querySelectorAll(".ra-tok").forEach(b => b.addEventListener("click", () => { raState.x = TOBE_FEAT[b.dataset.ch].slice(); updateRa(); }));
+document.querySelectorAll(".ra-feat").forEach(b => b.addEventListener("click", () => { const j = +b.dataset.j; raState.x[j] = 1 - raState.x[j]; updateRa(); }));
+document.querySelectorAll(".ra-k").forEach(b => b.addEventListener("click", () => { raState.k = +b.dataset.k; updateRa(); }));
+updateRa();
+
+// ===== 实验 B：按专家分组 =====
+// step = 0：out 还是全 0；step = e + 1：循环做完了专家 e
+const gbState = { k: 1, step: 0, mode: "add" };
+const gbStep = document.getElementById("gb-step");
+const termH = (e, w, i, cls = "") => `<span class="term e${e}${cls}">${f3(w)} × 专家${SUB[e]}(${showCh(TOBE[i])})</span>`;
+function gbRows(k, step, mode) {
+  // 每一行到第 step 步为止收到的东西：[{e, w, lost, fresh}]
+  const g = MOE.tobe["k" + k].groups, rows = TOBE.map(() => []);
+  for (let e = 0; e < step; e++) {
+    g[e].rows.forEach((i, n) => {
+      if (mode === "assign") rows[i].forEach(t => { t.lost = true; });
+      rows[i].push({ e, w: g[e].w[n], lost: false, fresh: e === step - 1 });
+    });
+  }
+  return rows;
+}
+function updateGb() {
+  const { k, step, mode } = gbState, T = MOE.tobe["k" + k], g = T.groups;
+  gbStep.value = step;
+  document.getElementById("gb-step-val").textContent = step === 0 ? "还没开始" : step === 4 ? "做完" : `做完 e = ${step - 1}`;
+  document.querySelectorAll(".gb-k").forEach(b => b.classList.toggle("on", +b.dataset.k === k));
+  document.querySelectorAll(".gb-mode").forEach(b => b.classList.toggle("on", b.dataset.mode === mode));
+  document.getElementById("gb-prev").disabled = step === 0;
+  document.getElementById("gb-next").disabled = step === 4;
+  document.getElementById("gb-toks").innerHTML = TOBE.map((c, i) =>
+    `<div class="tok-card"><div class="pos">位置 ${i}</div><div class="ch">${showCh(c)}</div><div class="picks">${T.idx[i].map((e, j) => xc(e, `${e} · ${f3(T.w[i][j])}`)).join("")}</div></div>`).join("");
+  document.getElementById("gb-experts").innerHTML = g.map((G, e) => {
+    const st = e === step - 1 ? "cur" : e < step - 1 ? "done" : "todo";
+    const n = G.rows.length;
+    return `<div class="exp-card e${e} ${st}"><h4>${xc(e)} <span class="exp-st">${st === "cur" ? "这一步" : st === "done" ? "做完了" : "还没轮到"}</span></h4>
+      <div class="kv"><span>rows</span><span>${vecS(G.rows)}</span><span>slot</span><span>${vecS(G.slot)}</span>
+      <span>权重</span><span>${vecS(G.w, f3)}</span><span>x[rows]</span><span>${n ? G.rows.map(i => showCh(TOBE[i])).join("、") + `　[${n}, 4]` : "[0, 4]"}</span></div>
+      <div class="exp-n">${n ? `一次算 ${n} 个字` : "没有字：算 0 个，什么也不加"}</div></div>`;
+  }).join("");
+  const rows = gbRows(k, step, mode), full = gbRows(k, 4, "add");
+  let h = "<tr><th>位置</th><th>字</th><th>out 这一行（到现在为止）</th><th>做完时应该是</th></tr>";
+  rows.forEach((ts, i) => {
+    const got = ts.length ? ts.map(t => termH(t.e, t.w, i, (t.lost ? " lost" : "") + (t.fresh ? " fresh" : ""))).join(" + ") : '<span class="no-calc">0</span>';
+    const want = full[i].map(t => termH(t.e, t.w, i)).join(" + ");
+    const bad = step === 4 && ts.some(t => t.lost);
+    h += `<tr${bad ? ' class="bad"' : ts.some(t => t.fresh) ? ' class="hit"' : ""}><td class="mono">${i}</td><td class="mono">${showCh(TOBE[i])}</td><td>${got}</td><td>${want}</td></tr>`;
+  });
+  document.getElementById("gb-out").innerHTML = h;
+  const done = g.slice(0, step).reduce((s, G) => s + G.rows.length, 0);
+  document.getElementById("gb-calc").innerHTML = `
+    <span class="k">idx</span><span class="v">${vecS(T.idx.map(r => r.length === 1 ? r[0] : "[" + r.join(", ") + "]"), String)}　[5, ${k}]</span>
+    <span class="k">专家们已经算了</span><span class="v">${done} 个字（做完是 N × k = 5 × ${k} = ${5 * k}）</span>
+    <span class="k">每个专家都算全部字</span><span class="v">N × E = 5 × 4 = 20 个字（坑 5）</span>
+    <span class="k">这一步的代码</span><span class="v">${step === 0 ? "out = torch.zeros_like(x)" : mode === "add" ? `out.index_add_(0, ${vecS(g[step - 1].rows)}, weights[rows, slot, None] * expert(x[rows]))` : `out[${vecS(g[step - 1].rows)}] = weights[rows, slot, None] * expert(x[rows])`}</span>`;
+  const note = document.getElementById("gb-note");
+  note.className = "lab-note good";
+  let msg;
+  if (step === 0) msg = `<code>out = torch.zeros_like(x)</code>：[5, 4] 全 0。接下来按专家循环 4 次，不按字循环。`;
+  else {
+    const e = step - 1, G = g[e];
+    if (!G.rows.length) msg = `e = ${e}：<code>idx == ${e}</code> 全是 False，rows、slot 都是空的。<code>x[rows]</code> 是 [0, 4]，专家 ${e} 算 0 个字，${mode === "add" ? "<code>index_add_</code>" : "赋值"}什么也不动，不报错。`;
+    else msg = `e = ${e}：rows = ${vecS(G.rows)}（${G.rows.map(i => nameCh(TOBE[i])).join("、")}），slot = ${vecS(G.slot)}。专家 ${e} 把这 ${G.rows.length} 个字摞成 [${G.rows.length}, 4] 一次算完，每一行乘上自己的权重 ${vecS(G.w, f3)}，${mode === "add" ? "加到" : "放进"} out 的第 ${G.rows.join("、")} 行。` +
+      (G.slot.some(s => s > 0) ? ` slot 不全是 0：有的字把专家 ${e} 当第二选择，权重要去 weights 的第 2 列取。` : "");
+    if (step === 4) {
+      const lost = rows.map((ts, i) => [i, ts.filter(t => t.lost)]).filter(([, l]) => l.length);
+      if (lost.length) {
+        note.className = "lab-note warn";
+        msg += `<br><strong>做完了，可 ${lost.length} 行是错的：</strong>` + lost.map(([i, l]) => `${nameDe(TOBE[i])} ${l.map(t => termH(t.e, t.w, i)).join("、")} 被后来的专家覆盖了`).join("；") +
+          "。k = 1 时每个字只在一个专家的 rows 里，赋值碰巧对；k = 2 就错。测试 <code>test_moe_matches_per_token_reference</code> 用 k = 2 抓它（坑 3）。";
+      } else msg += `<br><strong>做完：</strong>每一行都收到了它挑中的 ${k} 个专家的输出，按权重加起来。专家们一共算了 ${5 * k} 个字。` + (k === 2 ? "\"T\" 收到两份：0.548 × 专家₁(T) + 0.333 × 专家₃(T)。o、空格、b、e 的第二选择是三个 0.0963 并列，<code>topk</code> 实测挑的是表里这些。" : "");
+    } else if (mode === "assign" && rows.some(ts => ts.some(t => t.lost))) {
+      note.className = "lab-note warn";
+      msg += " 划掉的是被后来的专家覆盖掉的：赋值只留最后一份。";
+    }
+  }
+  note.innerHTML = msg;
+}
+function gbSet(s) { gbState.step = Math.max(0, Math.min(4, s)); updateGb(); }
+gbStep.addEventListener("input", () => gbSet(parseInt(gbStep.value, 10) || 0));
+document.getElementById("gb-prev").addEventListener("click", () => gbSet(gbState.step - 1));
+document.getElementById("gb-next").addEventListener("click", () => gbSet(gbState.step + 1));
+document.querySelectorAll(".gb-k").forEach(b => b.addEventListener("click", () => { gbState.k = +b.dataset.k; updateGb(); }));
+document.querySelectorAll(".gb-mode").forEach(b => b.addEventListener("click", () => { gbState.mode = b.dataset.mode; updateGb(); }));
+updateGb();
+
+// ===== 实验 C：负载均衡 loss =====
+// counts：每个专家分到几个字（名额）；pw：P 的相对大小（自动归一化成加起来是 1）
+const LB_PRESETS = {
+  even: { counts: [5, 5, 5, 5], pw: [25000, 25000, 25000, 25000] },
+  tobe1: { counts: [2, 2, 1, 0], pw: [33784, 30965, 20900, 14351] },
+  tobe2: { counts: [3, 5, 1, 1], pw: [33784, 30965, 20900, 14351] },
+  full: { counts: [20, 0, 0, 0], pw: [100000, 0, 0, 0] },
+  init2: { counts: [12, 6, 1, 1], pw: [29260, 26850, 21270, 22620] },
+};
+const lbState = { counts: [2, 2, 1, 0], pw: [33784, 30965, 20900, 14351], follow: false };
+function lbCalc(counts, pw, follow) {
+  const n = counts.reduce((a, b) => a + b, 0);
+  const f = counts.map(c => (n ? c / n : 0));
+  const ps = pw.reduce((a, b) => a + b, 0);
+  const P = follow ? f.slice() : pw.map(v => (ps ? v / ps : 1 / NE));
+  const fp = f.map((v, e) => v * P[e]);
+  return { n, f, P, fp, aux: NE * fp.reduce((a, b) => a + b, 0), grad: f.map(v => NE * v) };
+}
+function lbGauge(aux) {
+  const L = 40, R = 720, Y = 46, X = v => L + (R - L) * Math.min(v, 4) / 4;
+  let g = `<line class="g-axis" x1="${L}" y1="${Y}" x2="${R}" y2="${Y}"></line>`;
+  for (let v = 0; v <= 4; v++) g += `<line class="g-axis" x1="${X(v)}" y1="${Y - 5}" x2="${X(v)}" y2="${Y + 5}"></line><text class="g-tick" x="${X(v)}" y="${Y + 20}" text-anchor="middle">${v}</text>`;
+  g += `<text class="g-lab" x="${X(1)}" y="${Y + 36}" text-anchor="middle">完全平均 = 1</text><text class="g-lab" x="${X(4)}" y="${Y + 36}" text-anchor="end">全挤到一个 = E = 4</text>`;
+  const x = X(aux);
+  g += `<rect class="g-fill" x="${L}" y="${Y - 3}" width="${Math.max(0, x - L).toFixed(1)}" height="6" rx="3"></rect>`;
+  g += `<circle class="g-dot" cx="${x.toFixed(1)}" cy="${Y}" r="7"></circle><text class="g-val" x="${x.toFixed(1)}" y="${Y - 14}" text-anchor="${x > R - 40 ? "end" : x < L + 40 ? "start" : "middle"}">aux = ${aux.toFixed(3)}</text>`;
+  return g;
+}
+function updateLb() {
+  const { counts, pw, follow } = lbState, r = lbCalc(counts, pw, follow);
+  for (let e = 0; e < NE; e++) {
+    document.getElementById(`lb-c${e}`).value = counts[e];
+    document.getElementById(`lb-c${e}-val`).textContent = `${counts[e]} 个字`;
+    const ps = document.getElementById(`lb-p${e}`);
+    ps.value = pw[e]; ps.disabled = follow;
+    document.getElementById(`lb-p${e}-val`).textContent = `P = ${r.P[e].toFixed(3)}`;
+  }
+  document.getElementById("lb-follow").classList.toggle("on", follow);
+  document.getElementById("lb-follow").setAttribute("aria-pressed", follow);
+  document.querySelectorAll(".lb-pre").forEach(b => {
+    const p = LB_PRESETS[b.dataset.p];
+    b.classList.toggle("on", !follow && p.counts.join() === counts.join() && p.pw.join() === pw.join());
+  });
+  const bar = (v, e) => `<div class="bar-track mini"><div class="bar-fill ef e${e}" style="width:${(Math.min(v, 1) * 100).toFixed(1)}%"></div></div>`;
+  let h = "<tr><th>专家</th><th>分到几个字</th><th>f（数出来的）</th><th>P（概率的平均）</th><th>f × P</th><th>对 P 的梯度 E × f</th></tr>";
+  for (let e = 0; e < NE; e++) {
+    h += `<tr><td>${xc(e)}</td><td class="mono">${counts[e]}</td><td><div class="cellbar">${bar(r.f[e], e)}<span class="mono">${r.f[e].toFixed(3)}</span></div></td><td><div class="cellbar">${bar(r.P[e], e)}<span class="mono">${r.P[e].toFixed(3)}</span></div></td><td class="mono">${r.fp[e].toFixed(3)}</td><td class="mono">${r.grad[e].toFixed(2)}</td></tr>`;
+  }
+  h += `<tr class="hit"><td>合计</td><td class="mono">${r.n}</td><td class="mono">${r.f.reduce((a, b) => a + b, 0).toFixed(3)}</td><td class="mono">${r.P.reduce((a, b) => a + b, 0).toFixed(3)}</td><td class="mono">${r.fp.reduce((a, b) => a + b, 0).toFixed(3)}</td><td></td></tr>`;
+  document.getElementById("lb-table").innerHTML = h;
+  document.getElementById("lb-svg").innerHTML = lbGauge(r.aux);
+  document.getElementById("lb-calc").innerHTML = `
+    <span class="k">aux = E × Σ f × P</span><span class="v">4 × (${r.fp.map(v => v.toFixed(3)).join(" + ")}) = <strong>${r.aux.toFixed(3)}</strong></span>
+    <span class="k">训练时加进 loss 的</span><span class="v">0.01 × ${r.aux.toFixed(3)} = ${(0.01 * r.aux).toFixed(4)}（一层；6 层各算一个加起来）</span>`;
+  const note = document.getElementById("lb-note");
+  const fmax = Math.max(...r.f), emaxs = [0, 1, 2, 3].filter(e => Math.abs(r.f[e] - fmax) < 1e-9);
+  let msg, cls = "good";
+  if (!r.n) { msg = "一个字都没有：f 没法算。至少给一个专家 1 个字。"; cls = "warn"; }
+  else if (Math.abs(r.aux - 1) < 5e-4 && r.f.every(v => Math.abs(v - 0.25) < 1e-9)) msg = "分得完全平均：f、P 都是 1/4，aux = 4 × 4 × 1/16 = 1。这是 f 平均时能到的最小值（P 怎么调都一样）。";
+  else if (Math.abs(r.aux - 4) < 5e-4) { msg = "全挤到一个专家，概率也全给它：aux = E = 4，最大。参数是 4 份，用上的只有 1 份。"; cls = "warn"; }
+  else if (r.aux < 1 - 5e-4) { msg = `aux = ${r.aux.toFixed(3)}，比 1 还小：f 大的专家 P 反而小。真实训练里很少这样，因为 f 就是按 probs 挑最大的数出来的，P 大的专家 f 一般也大。`; cls = "warn"; }
+  else {
+    msg = `最挤的是专家 ${emaxs.join("、")}（f = ${fmax.toFixed(3)}），对 P 的梯度 ${(NE * fmax).toFixed(2)} 最大：梯度下降把${emaxs.length > 1 ? "它们" : "它"}的 P 压得最狠，路由器学会少往${emaxs.length > 1 ? "它们" : "它"}那儿送。f 本身没有梯度，P 一变，下一步谁被挑中跟着变。`;
+    if (r.f.some(v => v === 0)) msg += ` 专家 ${r.f.map((v, e) => (v === 0 ? e : -1)).filter(e => e >= 0).join("、")} 一个字都没分到，f = 0，梯度 0：不压。`;
+    if (fmax > 0.5 && !follow && Math.max(...r.P) < 0.3) msg += " f 很不平均，P 却还接近 0.25：aux 拉不大。刚初始化的模型就是这样（下表）。";
+  }
+  note.className = "lab-note " + cls;
+  note.innerHTML = msg;
+}
+for (let e = 0; e < NE; e++) {
+  document.getElementById(`lb-c${e}`).addEventListener("input", ev => { lbState.counts[e] = parseInt(ev.target.value, 10) || 0; updateLb(); });
+  document.getElementById(`lb-p${e}`).addEventListener("input", ev => { lbState.pw[e] = parseInt(ev.target.value, 10) || 0; updateLb(); });
+}
+document.getElementById("lb-follow").addEventListener("click", () => { lbState.follow = !lbState.follow; updateLb(); });
+document.querySelectorAll(".lb-pre").forEach(b => b.addEventListener("click", () => {
+  const p = LB_PRESETS[b.dataset.p];
+  lbState.counts = p.counts.slice(); lbState.pw = p.pw.slice(); lbState.follow = false; updateLb();
+}));
+document.getElementById("lb-init").innerHTML = "<tr><th>层</th><th>4 个专家各分到几个字（4,096 个）</th><th>f 最大</th><th>P</th><th>aux</th></tr>" +
+  MOE.init.map((L, i) => `<tr><td>第 ${i + 1} 层</td><td class="mono">${vecS(L.counts, String)}</td><td class="mono">${(Math.max(...L.counts) / 4096).toFixed(3)}</td><td class="mono">${vecS(L.P, v => v.toFixed(3))}</td><td class="mono">${L.aux.toFixed(3)}</td></tr>`).join("") +
+  `<tr class="hit"><td>6 层加起来</td><td></td><td></td><td></td><td class="mono">${MOE.initAuxSum.toFixed(3)}</td></tr>`;
+updateLb();
+
+// ===== 实验 D：训练结果 =====
+// MOE_TRAIN 由生成脚本从 tools/moe_train_output.txt 解析出来；文件还没有时是 null，只显示占位说明。
+const T_NAMES = ["小 dense", "MoE", "Day 6"];
+const T_CLS = { "小 dense": "c-dense", "MoE": "c-moe", "Day 6": "c-day6" };
+const comma = v => v.toLocaleString("en-US");
+const pct0 = v => Math.round(v * 100) + "%";
+const trState = { mode: "val", layer: 0 };
+
+function trModels() {
+  const t = MOE_TRAIN, dev = { mps: "MPS", cuda: "GPU", cpu: "CPU" }[t.device] || t.device;
+  const mlp = { "小 dense": `1 个 SwiGLU，中间层 ${t.hidden}`, "MoE": `${t.experts} 个专家（每个中间层 ${t.hidden}），挑 ${t.top_k} 个`, "Day 6": "1 个 SwiGLU，中间层 352" };
+  let h = `<tr><th>模型</th><th>每层的 MLP</th><th>总参数</th><th>每个字用到的</th><th>训练集 loss</th><th>验证集 loss</th><th>差</th><th>训练用时</th></tr>`;
+  for (const n of T_NAMES) {
+    const [tr, va, gap] = t.final[n], [np, na] = t.params[n];
+    h += `<tr${n === "MoE" ? ' class="hit"' : ""}><td>${n}</td><td>${mlp[n]}</td><td class="mono">${comma(np)}</td><td class="mono">${comma(na)}</td>` +
+      `<td class="mono">${tr.toFixed(3)}</td><td class="mono"><strong>${va.toFixed(3)}</strong></td><td class="mono">${gap.toFixed(3)}</td>` +
+      `<td>${n in t.time ? t.time[n] + " 秒" : "（不重新训练）"}</td></tr>`;
+  }
+  document.getElementById("tr-models").innerHTML = h;
+  const v = n => t.final[n][1], ratio = t.time["MoE"] / t.time["小 dense"];
+  const vs = T_NAMES.map(v), spread = Math.max(...vs) - Math.min(...vs);
+  document.getElementById("tr-body").innerHTML = `<p class="desc" style="margin:0;">这次是在 ${dev} 上跑的，${comma(t.steps)} 步，每步 ${t.B} 段 × ${t.T} 个字，整个脚本 ${t.total_sec} 秒。表里的 loss 是训练完以后三个模型在同样的 ${t.eval_batches} 个 batch 上算的。</p>`;
+  document.getElementById("tr-models-note").innerHTML =
+    `MoE 每个字用到的参数比小 dense 只多 ${comma(t.params["MoE"][1] - t.params["小 dense"][1])}（6 层路由器），总参数和 Day 6 差不多。` +
+    `验证集 loss：小 dense ${v("小 dense").toFixed(3)}，MoE ${v("MoE").toFixed(3)}，Day 6 ${v("Day 6").toFixed(3)}，最多差 ${spread.toFixed(3)}。这是其中一次。同样的设置我们一共跑了三次：MoE 1.537、1.542、1.549，小 dense 1.545、1.542、1.540，分不出高下。就算随机种子一样，GPU、MPS 上每次算的顺序也有一点点不同，最后的 loss 会差 0.01 左右。` +
+    `<br>训练用时 MoE 是小 dense 的 ${ratio.toFixed(1)} 倍（${t.time["MoE"]} 秒对 ${t.time["小 dense"]} 秒）：每个字的乘法差不多，多出来的时间花在路由、分组和 <code>index_add_</code> 上（标签页 3 坑 5 有一层前向的实测）。` +
+    `“差”是验证集减训练集：Day 6 的 ${t.final["Day 6"][2].toFixed(3)} 最大，它的 MLP 大 4 倍，训练集 loss 低得多（${t.final["Day 6"][0].toFixed(3)}），验证集只低一点。`;
+}
+
+// “MoE − 小 dense”从哪一步起一直是负的（MoE 一直低）
+function trDiffText(series) {
+  const d = series["MoE"].map((q, i) => [q[0], q[1] - series["小 dense"][i][1]]);
+  let k = d.length;
+  while (k > 0 && d[k - 1][1] < 0) k--;
+  const f = v => Math.abs(v).toFixed(3);
+  if (k === d.length) return `最后一个点 MoE 没有比小 dense 低（差 ${f(d.at(-1)[1])}）。`;
+  const tail = d.slice(k).map(r => r[1]), head = d.slice(0, k).map(r => r[1]);
+  return (k === 0 ? "每个点 MoE 都比小 dense 低一点" : `第 ${d[k][0]} 步以后 MoE 一直比小 dense 低一点`) +
+    `（最多低 ${f(Math.min(...tail))}，最后低 ${f(tail.at(-1))}）` + (head.length ? `；之前 MoE 有时高（最多高 ${f(Math.max(...head))}）。` : "。") + "这只是一次的结果：另跑的两次，最后 MoE 一次和小 dense 一样，一次反而高 0.009。" +
+    "两条线始终挨得很近。";
+}
+
+function trCurve() {
+  const t = MOE_TRAIN, mode = trState.mode, col = mode === "val" ? 2 : 1;
+  const W = 720, H = 300, L = 52, R = 150, TP = 16, BT = 40;
+  const pts = n => t.curves[n].filter(r => r[0] > 0 && r[col] !== null).map(r => [r[0], r[col]]);
+  const series = { "小 dense": pts("小 dense"), "MoE": pts("MoE") };
+  const ref = t.final["Day 6"][mode === "val" ? 1 : 0];
+  const all = [...series["小 dense"], ...series["MoE"]].map(p => p[1]).concat([ref]);
+  const stepY = Math.max(...all) - Math.min(...all) > 0.6 ? 0.2 : 0.1;
+  const y0 = Math.floor((Math.min(...all) - 0.02) / stepY) * stepY, y1 = Math.ceil((Math.max(...all) + 0.02) / stepY) * stepY;
+  const xs = series["MoE"].map(p => p[0]), x0 = xs[0], x1 = xs[xs.length - 1];
+  const X = s => L + (s - x0) / (x1 - x0) * (W - L - R), Y = v => TP + (y1 - v) / (y1 - y0) * (H - TP - BT);
+  let g = "";
+  for (let v = y0; v <= y1 + 1e-9; v += stepY) g += `<line class="c-grid" x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}"/><text class="c-tick" x="${L - 8}" y="${Y(v) + 4}" text-anchor="end">${v.toFixed(1)}</text>`;
+  for (const s of xs) g += `<text class="c-tick" x="${X(s)}" y="${H - BT + 18}" text-anchor="middle">${s}</text>`;
+  g += `<text class="c-lab" x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">训练步数</text>`;
+  g += `<line class="c-day6" x1="${L}" x2="${W - R}" y1="${Y(ref)}" y2="${Y(ref)}" stroke-width="1.5" stroke-dasharray="6 4"/>`;
+  for (const n of ["小 dense", "MoE"]) {
+    const p = series[n];
+    g += `<polyline class="c-line ${T_CLS[n]}" style="fill:none" points="${p.map(q => X(q[0]) + "," + Y(q[1])).join(" ")}"/>`;
+    for (const q of p) g += `<circle class="c-dot ${T_CLS[n]}" cx="${X(q[0])}" cy="${Y(q[1])}" r="4"/>`;
+  }
+  // 线尾的名字：挨得太近就上下推开
+  const ends = [["小 dense", series["小 dense"].at(-1)[1]], ["MoE", series["MoE"].at(-1)[1]], ["Day 6", ref]]
+    .map(([n, v]) => ({ n, v, y: Y(v) })).sort((a, b) => a.y - b.y);
+  for (let i = 1; i < ends.length; i++) ends[i].y = Math.max(ends[i].y, ends[i - 1].y + 15);
+  const over = ends.at(-1).y - (H - BT);
+  if (over > 0) ends.forEach(e => { e.y -= over; });
+  for (const e of ends) g += `<text class="c-end" x="${W - R + 10}" y="${e.y + 4}">${e.n} ${e.v.toFixed(3)}</text>`;
+  g += `<line class="c-cross" id="tr-cross" x1="0" x2="0" y1="${TP}" y2="${H - BT}" style="display:none"/>`;
+  g += `<rect id="tr-hit" x="${L}" y="${TP}" width="${W - L - R}" height="${H - TP - BT}" fill="transparent"/>`;
+  document.getElementById("tr-svg").innerHTML = g;
+  const sw = (cls, dash) => `<svg width="22" height="10" aria-hidden="true"><line class="${cls}" x1="1" x2="21" y1="5" y2="5" stroke-width="2"${dash ? ' stroke-dasharray="5 3"' : ""}/>${dash ? "" : `<circle class="${cls}" cx="11" cy="5" r="3.5"/>`}</svg>`;
+  document.getElementById("tr-legend").innerHTML =
+    `<span>${sw("c-dense")}小 dense（中间层 ${t.hidden}）</span><span>${sw("c-moe")}MoE（${t.experts} 个专家，挑 ${t.top_k} 个）</span><span>${sw("c-day6", true)}Day 6（训练好的，不重新训练：一条横线）</span>`;
+  // 表格：和图是同一份数
+  const name = mode === "val" ? "验证集" : "训练集";
+  let h = `<tr><th>${name} loss</th>${xs.map(s => `<th class="mono">${s}</th>`).join("")}</tr>`;
+  for (const n of ["小 dense", "MoE"]) h += `<tr><td>${n}</td>${series[n].map(q => `<td class="mono">${q[1].toFixed(3)}</td>`).join("")}</tr>`;
+  h += `<tr class="hit"><td>MoE − 小 dense</td>${series["MoE"].map((q, i) => { const d = q[1] - series["小 dense"][i][1]; return `<td class="mono">${d > 0 ? "+" : d < 0 ? "−" : ""}${Math.abs(d).toFixed(3)}</td>`; }).join("")}</tr>`;
+  document.getElementById("tr-curve-table").innerHTML = h;
+  const v0 = T_NAMES.slice(0, 2).map(n => t.curves[n][0][2].toFixed(3));
+  document.getElementById("tr-curve-note").innerHTML = mode === "val"
+    ? `验证集 loss：每 ${xs[1] - xs[0]} 步在验证集上算一次。第 0 步（还没训练）两个模型是 ${v0[0]}、${v0[1]}，接近 ln 65 = 4.174（65 个字平均猜），没画进图里。${trDiffText(series)}`
+    : `训练集 loss：每个点是前 ${xs[1] - xs[0]} 步训练时交叉熵的平均（MoE 只算交叉熵，不含 aux）。第 ${xs[0]} 步的点平均了刚开始那段很差的 loss，所以比同一步的验证集 loss 还高；第 0 步还没有训练 loss，脚本打印成 —。Day 6 的横线是它训练好以后在训练集上的 loss。`;
+  // 悬停：竖线 + 两个模型这一步的 loss
+  const hit = document.getElementById("tr-hit"), tip = document.getElementById("tr-tip"), cross = document.getElementById("tr-cross");
+  if (hit && hit.addEventListener && hit.getBoundingClientRect) {
+    hit.addEventListener("mousemove", ev => {
+      const svg = document.getElementById("tr-svg"), r = svg.getBoundingClientRect(), sx = (ev.clientX - r.left) * W / r.width;
+      let i = 0; xs.forEach((s, j) => { if (Math.abs(X(s) - sx) < Math.abs(X(xs[i]) - sx)) i = j; });
+      cross.setAttribute("x1", X(xs[i])); cross.setAttribute("x2", X(xs[i])); cross.style.display = "";
+      tip.innerHTML = `第 ${xs[i]} 步 · ${name}<br>小 dense <span class="mono">${series["小 dense"][i][1].toFixed(3)}</span><br>MoE <span class="mono">${series["MoE"][i][1].toFixed(3)}</span><br>Day 6 <span class="mono">${ref.toFixed(3)}</span>`;
+      tip.style.display = "block";
+      const px = X(xs[i]) * r.width / W;
+      tip.style.left = (px > r.width / 2 ? px - tip.offsetWidth - 12 : px + 12) + "px";
+      tip.style.top = (TP * r.height / H + 4) + "px";
+    });
+    hit.addEventListener("mouseleave", () => { tip.style.display = "none"; cross.style.display = "none"; });
+  }
+}
+
+function trLoads() {
+  const t = MOE_TRAIN;
+  const panel = (title, sub, L) => `<div class="tr-panel"><h5>${title} <span>${sub}</span></h5>` + L.map((row, i) =>
+    `<div class="ld-row"><span>第 ${i + 1} 层</span><div class="ld-bar" role="img" aria-label="第 ${i + 1} 层：${row.map((v, e) => "专家 " + e + " " + pct0(v)).join("，")}">` +
+    row.map((v, e) => `<div class="ld-seg e${e}" style="flex:${Math.max(v, 0.004)} 1 0" title="第 ${i + 1} 层 · 专家 ${e}：${(v * 100).toFixed(1)}%"><div class="ld-fill"></div><div class="ld-pct">${v >= 0.07 ? pct0(v) : ""}</div></div>`).join("") +
+    `</div></div>`).join("") + `</div>`;
+  document.getElementById("tr-loads").innerHTML =
+    `<div style="grid-column:1/-1;font-size:12.5px;color:var(--muted);">${[0, 1, 2, 3].map(e => xc(e)).join(" ")}　验证集上同一个 batch（${t.B} × ${t.T} = ${comma(t.B * t.T)} 个字）；平均分是每个 25%；不到 7% 的段不写数字，鼠标停上去能看到。</div>` +
+    panel("加负载均衡", `aux_coef = 0.01，训练 ${comma(t.steps)} 步（上面那个 MoE）`, t.loads_on) +
+    panel("不加", `aux_coef = 0，训练 ${t.off_steps} 步`, t.loads_off);
+  const on = t.loads_on.flat(), [li, pct, we] = t.worst;
+  const small = t.loads_off.map((r, i) => [i + 1, Math.min(...r)]).filter(r => r[1] < 0.05);
+  document.getElementById("tr-loads-note").innerHTML =
+    `加了：6 层 × ${t.experts} 个专家，每个都在 ${(Math.min(...on) * 100).toFixed(1)}%–${(Math.max(...on) * 100).toFixed(1)}% 之间。每层平均的 aux 从开头的 ${t.aux[0].toFixed(3)} 降到最后 100 步的 ${t.aux[1].toFixed(3)}（1 是完全平均）。` +
+    `<br>不加：才 ${t.off_steps} 步，第 ${li} 层 ${pct}% 的字挤到专家 ${we}；` +
+    (small.length ? `有 ${small.length} 层，某个专家分到不到 5% 的字，几乎闲着（${small.map(r => `第 ${r[0]} 层 ${(r[1] * 100).toFixed(1)}%`).join("，")}）。` : "") +
+    `两边训练步数不一样（脚本为了省时间，不加的只训练 ${t.off_steps} 步），要看的是：没有负载均衡，很快就挤成这样。被选得多的专家学得多，下次更容易被选中，越挤越厉害。`;
+}
+
+function trSplit() {
+  const t = MOE_TRAIN, L = t.split[trState.layer];
+  let h = `<tr><th>这一类字</th>${[0, 1, 2, 3].map(e => `<th>${xc(e)}</th>`).join("")}</tr>`;
+  for (const [g, p] of L.rows) {
+    h += `<tr><td>${g}</td>${p.map((v, e) => `<td class="hm" style="background:color-mix(in srgb, var(--heat) ${Math.round(v * 0.7)}%, var(--surface))">${v}%</td>`).join("")}</tr>`;
+  }
+  document.getElementById("tr-heat").innerHTML = h;
+  document.getElementById("tr-tops").innerHTML = `<div style="grid-column:1/-1;">每个专家最常管的字（按次数，<span class="chip">␣</span> 是空格，<span class="chip">↵</span> 是换行）：</div>` +
+    L.tops.map(([e, share, chars]) => `<div>${xc(e)}<span>管 ${share}% 的字：</span>${chars.map(c => `<span class="chip">${c.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</span>`).join("")}</div>`).join("");
+  const conc = [];
+  for (const [g, p] of L.rows) {
+    const o = p.map((v, e) => [v, e]).sort((a, b) => b[0] - a[0]);
+    if (o[0][0] >= 90) conc.push(`${g} ${o[0][0]}% 去专家 ${o[0][1]}`);
+    else if (o[0][0] + o[1][0] >= 90) conc.push(`${g} ${o[0][0] + o[1][0]}% 去专家 ${o[0][1]} 和 ${o[1][1]}`);
+  }
+  document.getElementById("tr-split-note").innerHTML =
+    `第 ${L.layer} 层，整个验证集 ${comma(t.n_val)} 个字。` + (conc.length ? `分得最干脆的：${conc.join("；")}。` : "") +
+    `每一行是这一类字分到 4 个专家的比例（四舍五入，加起来约 100%），颜色越浓比例越大。4 个专家各管 ${L.tops.map(r => r[1] + "%").join("、")} 的字：负载均衡只管总量平均，不管哪类字去哪儿。` +
+    `没人告诉路由器什么是空格、什么是元音，这些分工是训练出来的。` + (trState.layer === 0 ? "第 1 层的输入离字本身的嵌入最近。" : "第 6 层的输入已经过了 6 次注意力，混进了前文。");
+}
+
+function trSet() {
+  document.querySelectorAll(".tr-mode").forEach(b => b.classList.toggle("on", b.dataset.mode === trState.mode));
+  document.querySelectorAll(".tr-layer").forEach(b => b.classList.toggle("on", +b.dataset.i === trState.layer));
+  trCurve(); trSplit();
+}
+
+(function renderTrain() {
+  const box = document.getElementById("tr-body"), main = document.getElementById("tr-main");
+  if (!box) return;
+  if (!MOE_TRAIN) {
+    if (main) main.hidden = true;
+    box.innerHTML = `<div class="placeholder"><strong>待补：</strong>训练输出 <code>tools/moe_train_output.txt</code> 还没有生成。生成方法：<code>python train_moe.py --impl solutions.moe_solution &gt; tools/moe_train_output.txt</code>。有了以后这里放 4 样东西：<ol>
+      <li>三个模型（小 dense、MoE、Day 6）的参数、每个字用到的参数、验证集 loss、训练用时（第 1 部分）；</li>
+      <li>训练曲线：小 dense 和 MoE 每记录一次的训练、验证 loss，Day 6 的验证 loss 画成一条横线（第 1 部分）；</li>
+      <li>每一层每个专家分到几成的字：加负载均衡和不加，并排对比（第 1、2 部分）；</li>
+      <li>专家分工：第 1 层、第 6 层，每一类字（元音、辅音、大写、空格、换行、标点）分到各个专家的比例，和每个专家最常管的字（第 3 部分）。</li></ol>
+      参数量已经用代码数过（标签页 4 第 6 节）：小 dense 459,456，MoE 1,070,784（每个字用到 462,528），Day 6 1,067,712。别的数都要等训练跑完。</div>`;
+    return;
+  }
+  trModels(); trLoads(); trSet();
+  document.querySelectorAll(".tr-mode").forEach(b => b.addEventListener("click", () => { trState.mode = b.dataset.mode; trSet(); }));
+  document.querySelectorAll(".tr-layer").forEach(b => b.addEventListener("click", () => { trState.layer = +b.dataset.i; trSet(); }));
+})();
+</script>
+</body>
+</html>
